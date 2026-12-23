@@ -42,5 +42,24 @@ app; os scripts ficam aqui para poder refazer qualquer uma.
 - `res/drawable-nodpi/obj_<nome>.webp`: objeto ou ícone, 320 x 320, fundo transparente, o objeto
   ocupando uns 88% do quadro.
 - `res/drawable-nodpi/humor_<id>.webp`: a cara do filhote em cada humor, 320 x 320.
-- `res/drawable-nodpi/cenario_<id>.webp`: fundo de 1080 x 2160, com o chão a partir de 70% da altura e o
-  meio livre para o filhote.
+- `res/drawable-nodpi/cenario_<id>.webp`: fundo de 1080 x 2160, com o meio livre para o filhote. O chão
+  encontra o fundo a 64% da altura e o filhote pisa por volta de 75% (é onde estão o tapete e a toalha).
+
+### O passeio
+
+Quatro camadas que rolam para o lado, cada uma no seu passo, e emendam nelas mesmas. Todas na mesma
+escala: 1080 px de imagem são a largura da tela.
+
+| Arquivo | Tamanho | Onde vai |
+| --- | --- | --- |
+| `passeio_ceu` | 1080 x 2160 | tela cheia |
+| `passeio_longe` | 2160 x 700, transparente | a base encosta no topo do chão |
+| `passeio_perto` | 2160 x 700, transparente | por cima do chão, entrando 40 px nele: a base se desmancha na grama |
+| `passeio_chao` | 2160 x 640 | embaixo; a calçada vai de 17% a 62% da altura dele, e o filhote pisa a uns 36% |
+
+### Refazer os cenários
+
+```
+blender -b -P arte/cenarios/render.py -- <pasta> --amostras 64 [nome ...]
+arte/cenarios/publicar.sh <pasta>
+```
