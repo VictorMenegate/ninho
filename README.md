@@ -49,7 +49,7 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 
 **Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
 
-**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
 
 **Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A Function avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
 

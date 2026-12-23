@@ -94,6 +94,8 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
 private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()) {
     val pendentes by remember(s.casalId) { quantosEsperam(s) }.collectAsStateWithLifecycle(0)
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
+    // Quem já está na tela vê a novidade acontecer ali mesmo.
+    LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { it.rota == nav.atual }?.let(Novidades::vista) }
     AnimatedContent(
         nav.atual,
         Modifier.fillMaxSize(),
@@ -131,7 +133,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         exit = slideOutVertically(tween(120)) { it },
     ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = pendentes) }
     FaixaDeNovidade(
-        novidade, s.corDoOutro.forte,
+        novidade?.takeIf { it.rota != nav.atual }, s.corDoOutro.forte,
         abrir = { nav.abrir(it.rota); Novidades.vista(it) },
         sumiu = Novidades::vista,
         Modifier.align(Alignment.TopCenter),
