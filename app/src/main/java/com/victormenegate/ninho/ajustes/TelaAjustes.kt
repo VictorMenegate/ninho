@@ -150,10 +150,11 @@ fun AjustesConteudo(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Cartao(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(104.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
+            // Do tamanho que deixa "Mudar nome" inteiro na tela mais estreita.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(88.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
                     var vez by remember { mutableIntStateOf(0) }
-                    FilhoteAnimado(Animacao.FELIZ, Modifier.size(96.dp), vestindo, vez) { vez++ }
+                    FilhoteAnimado(Animacao.FELIZ, Modifier.size(82.dp), vestindo, vez) { vez++ }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(filhote, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
