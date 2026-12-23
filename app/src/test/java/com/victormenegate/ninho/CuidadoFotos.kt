@@ -15,6 +15,7 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.brincar.BanhoConteudo
 import com.victormenegate.ninho.filhote.brincar.ComerConteudo
+import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -42,11 +43,10 @@ class CuidadoFotos : Fotos() {
     )
 
     @Composable
-    private fun Banho(filhote: Filhote) = BanhoConteudo(
-        filhote, Contrato.de(LocalContext.current), agora, 42,
-        cuidar = { banhos++; Premio(10, 2, subiu = false, aprendeu = false) },
-        aoVoltar = {},
-    )
+    private fun Banho(
+        filhote: Filhote, ensinar: Boolean = false,
+        cuidar: suspend () -> Premio = { banhos++; Premio(10, 2, subiu = false, aprendeu = false) },
+    ) = BanhoConteudo(filhote, Contrato.de(LocalContext.current), agora, 42, cuidar, aoVoltar = {}, ensinar = ensinar)
 
     private fun no(descricao: String) = tela.onNodeWithContentDescription(descricao)
 
@@ -75,6 +75,24 @@ class CuidadoFotos : Fotos() {
         assertEquals(2, comidas.size)
     }
 
+    @Test fun `dedo parado na boca da uma comida so`() {
+        foto("comer-dedo-parado") { Comer(filhote(barriga = 10)) }
+        val quadro = no("Golden").fetchSemanticsNode().boundsInRoot
+        val boca = quadro.topLeft + Offset(quadro.width * BOCA.x, quadro.height * BOCA.y + 92f)
+        val cenoura = no("Cenoura, 3")
+        cenoura.performTouchInput { down(center); moveBy((boca - centro("Cenoura, 3")) * .5f) }
+        repeat(60) { i ->
+            tela.onNodeWithContentDescription("Cenoura", substring = true)
+                .performTouchInput { if (i == 0) moveBy((boca - centro("Cenoura, 3")) * .5f) else moveBy(Offset(if (i % 2 == 0) 4f else -4f, 0f)) }
+            tela.mainClock.advanceTimeBy(100)
+        }
+        assertEquals(listOf("cenoura"), comidas)
+        // Soltou, pode dar outra.
+        tela.onNodeWithContentDescription("Cenoura", substring = true).performTouchInput { up() }
+        no("Ração, à vontade").performTouchInput { click() }
+        assertEquals(listOf("cenoura", "racao"), comidas)
+    }
+
     @Test fun cheio() {
         foto("comer-roxo", Paleta.ROXO) { Comer(filhote(barriga = 100).copy(cenario = "quintal")) }
         no("Ração, à vontade").performTouchInput { click() }
@@ -85,7 +103,7 @@ class CuidadoFotos : Fotos() {
     }
 
     @Test fun banho() {
-        foto("banho") { Banho(filhote()) }
+        foto("banho", depoisMs = 1_300) { Banho(filhote(), ensinar = true) }
         no("Esponja").performTouchInput { click() }
         no("Golden").performTouchInput {
             down(Offset(width * .3f, height * .7f))
@@ -95,7 +113,7 @@ class CuidadoFotos : Fotos() {
         denovo("banho-espuma", 300)
         no("Golden").performTouchInput { up() }
         tocarEnquantoHouver("Esponja")
-        tela.mainClock.advanceTimeBy(1_000)
+        denovo("banho-ensaboado", 1_000)
         no("Golden").performTouchInput {
             down(Offset(width * .3f, height * .3f))
             moveTo(Offset(width * .45f, height * .4f))
@@ -106,6 +124,27 @@ class CuidadoFotos : Fotos() {
         denovo("banho-sacudindo", 250)
         denovo("banho-pronto", 3_500)
         assertEquals(1, banhos)
+    }
+
+    /** O outro deu banho antes, ou a resposta do nosso se perdeu: repetir daria o mesmo não por uma hora. */
+    @Test fun `banho que o servidor ja tem termina limpo`() {
+        foto("banho-ja-dado") { Banho(filhote()) { throw FalhaDeRegra("muito-cedo") } }
+        tocarEnquantoHouver("Esponja")
+        tocarEnquantoHouver("Chuveiro")
+        denovo("banho-ja-dado", 3_500)
+        tela.onNodeWithText("Cheirosinho!").assertExists()
+        tela.onNodeWithText("Voltar").assertExists()
+        tela.onNodeWithText("De novo").assertDoesNotExist()
+    }
+
+    @Test fun `sem internet da para secar de novo`() {
+        foto("banho-sem-internet") { Banho(filhote()) { banhos++; error("sem internet") } }
+        tocarEnquantoHouver("Esponja")
+        tocarEnquantoHouver("Chuveiro")
+        denovo("banho-sem-internet", 3_500)
+        tela.onNodeWithText("De novo").performTouchInput { click() }
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(2, banhos)
     }
 
     private fun tocarEnquantoHouver(descricao: String) = repeat(3) {

@@ -70,9 +70,7 @@ import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
-import com.victormenegate.ninho.filhote.casa.Fala
 import com.victormenegate.ninho.filhote.casa.Particulas
-import com.victormenegate.ninho.filhote.casa.Pensamento
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
@@ -87,7 +85,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -136,6 +133,8 @@ fun ComerConteudo(
 
     var naMao by remember { mutableStateOf<Item?>(null) }
     var perto by remember { mutableStateOf(false) }
+    // Uma mordida por gesto: com o dedo parado na boca dele, a mochila se esvaziava sozinha.
+    val mordeu = remember { booleanArrayOf(false) }
     var comendo by remember { mutableStateOf(false) }
     var voando by remember { mutableStateOf<Item?>(null) }
     // Sem folga, a mola passa um segundo acertando centésimos de pixel antes da primeira mordida.
@@ -230,7 +229,7 @@ fun ComerConteudo(
     val comidas = remember(contrato) { contrato.itens.filter { it.tipo == TipoDeItem.COMIDA } }
     val acimaDoDedo = with(densidade) { ACIMA_DO_DEDO.toPx() }
     fun arrastar(item: Item, dedo: Offset, palco: Palco) {
-        if (tarefa.ocupada) return
+        if (tarefa.ocupada || mordeu[0]) return
         val boca = palco.naTela(BOCA.x, BOCA.y)
         val onde = dedo - Offset(0f, acimaDoDedo)
         val alcance = alcance(onde, boca, palco.lado)
@@ -239,6 +238,7 @@ fun ComerConteudo(
         escopo.launch { posicao.snapTo(onde) }
         // Encostou na boca, ele já pega: não precisa soltar.
         if (alcance == Alcance.NA_BOCA && !estaCheio) {
+            mordeu[0] = true
             naMao = null
             perto = false
             dar(item, onde, boca)
@@ -246,6 +246,7 @@ fun ComerConteudo(
     }
 
     fun soltar(item: Item, dedo: Offset, origem: Offset, palco: Palco) {
+        mordeu[0] = false
         if (naMao == null) return
         naMao = null
         perto = false
@@ -307,10 +308,7 @@ fun ComerConteudo(
                 estaCheio -> null
                 else -> "Me dá?"
             }
-            if (balao != null) {
-                val altura = with(densidade) { palco.naTela(0f, .1f).y.toDp() }
-                Pensamento(Fala(balao), null, Modifier.align(Alignment.TopEnd).padding(end = 16.dp).offset(y = altura))
-            }
+            if (balao != null) FalaNoPalco(palco, balao)
         },
         frente = {
             CamadaDe(migalhas, Modifier.fillMaxSize())

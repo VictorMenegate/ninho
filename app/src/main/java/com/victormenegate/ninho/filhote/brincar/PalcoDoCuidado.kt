@@ -66,9 +66,13 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
+import com.victormenegate.ninho.filhote.casa.Fala
 import com.victormenegate.ninho.filhote.casa.Festa
+import com.victormenegate.ninho.filhote.casa.Pensamento
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
+import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.escuroEmCima
+import com.victormenegate.ninho.filhote.casa.saindoDe
 import com.victormenegate.ninho.filhote.casa.tamanhoNoNivel
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
@@ -144,6 +148,10 @@ internal fun FilhoteNoPalco(
     )
 }
 
+/** O que ele diz ou pensa, logo acima do alto da cabeça, para nunca tapar o rosto. */
+@Composable
+internal fun FalaNoPalco(palco: Palco, texto: String) = Pensamento(Fala(texto), null, Modifier.saindoDe(palco.naTela(.6f, .12f)))
+
 /** Voltar, o medidor do que está sendo cuidado e os contadores que recebem o prêmio. */
 @Composable
 internal fun TopoDoCuidado(
@@ -191,7 +199,7 @@ internal fun TopoDoCuidado(
     val contados by animateIntAsState(ossinhos, spring(stiffness = 120f), label = "ossinhos")
     Row(
         Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS).height(48.dp).clip(CircleShape).background(Color.White)
-            .padding(horizontal = 11.dp).clearAndSetSemantics { contentDescription = "$ossinhos ossinhos" },
+            .padding(horizontal = 11.dp).clearAndSetSemantics { contentDescription = contar(ossinhos, "ossinho", "ossinhos") },
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

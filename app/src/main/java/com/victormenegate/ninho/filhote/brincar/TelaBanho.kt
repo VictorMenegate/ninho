@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +50,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,10 +77,9 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
-import com.victormenegate.ninho.filhote.casa.Fala
 import com.victormenegate.ninho.filhote.casa.Particulas
-import com.victormenegate.ninho.filhote.casa.Pensamento
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
+import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
@@ -91,10 +90,10 @@ import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -105,8 +104,13 @@ fun TelaBanho(s: Sessao.Juntos, nav: Navegador) {
     val contrato = remember { Contrato.de(contexto) }
     val agora = lembrarAgora()
     val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
+    val licao = lembrarPrimeiraVez("banho")
     val ele = filhote ?: return Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-    BanhoConteudo(ele, contrato, agora, s.ossinhos, cuidar = { CuidadorDaNuvem.cuidar(Acao.BANHO) }, aoVoltar = nav::voltar)
+    BanhoConteudo(
+        ele, contrato, agora, s.ossinhos,
+        cuidar = { CuidadorDaNuvem.cuidar(Acao.BANHO) }, aoVoltar = nav::voltar,
+        ensinar = licao.ensinar, aoAprender = licao::aprendeu,
+    )
 }
 
 private enum class Passo(val figura: Int, val nome: String) {
@@ -127,6 +131,8 @@ fun BanhoConteudo(
     ossinhos: Int,
     cuidar: suspend () -> Premio,
     aoVoltar: () -> Unit,
+    ensinar: Boolean = false,
+    aoAprender: () -> Unit = {},
 ) = Box(Modifier.fillMaxSize()) {
     val densidade = LocalDensity.current
     val tremor = LocalHapticFeedback.current
@@ -139,17 +145,24 @@ fun BanhoConteudo(
     var espuma by remember { mutableStateOf(emptySet<Int>()) }
     var mao by remember { mutableStateOf<Offset?>(null) }
     var premiado by remember { mutableStateOf(false) }
+    /** O servidor recusou porque ele já está limpo: o outro deu banho antes, ou a resposta do nosso se perdeu. */
+    var jaDado by remember { mutableStateOf(false) }
+    var ferramentaEm by remember { mutableStateOf(Offset.Zero) }
     // Só servem entre um toque e outro.
     val antes = remember { arrayOf<Offset?>(null) }
     val andado = remember { floatArrayOf(0f) }
 
     val nivel = filhote.nivel(contrato)
     val falta = filhote.esperaMs(Acao.BANHO, contrato, agora)
-    val jaCheiroso = passo == Passo.ENSABOAR && espuma.isEmpty() && falta > 0
+    val jaCheiroso = when (passo) {
+        Passo.ENSABOAR -> espuma.isEmpty() && falta > 0
+        Passo.PRONTO -> !premiado && (jaDado || falta > 0)
+        else -> false
+    }
     val pronto = passo == Passo.PRONTO && !tarefa.ocupada || jaCheiroso
     val limpeza = if (premiado) 100 else filhote.quanto(Necessidade.BANHO, contrato, agora)
 
-    fun secar(palco: Palco) = tarefa.fazer({ if (it == "muito-cedo") "Já tomou banho" else null }) {
+    fun secar(palco: Palco) = tarefa.fazer({ jaDado = it == "muito-cedo"; null }) {
         passo = Passo.SACUDIR
         mao = null
         try {
@@ -194,6 +207,7 @@ fun BanhoConteudo(
     fun passar(dedo: Offset, palco: Palco) {
         if (passo != Passo.ENSABOAR && passo != Passo.ENXAGUAR || jaCheiroso) return
         mao = dedo
+        aoAprender()
         // A água sai do chuveiro, que fica acima do dedo.
         val ponto = palco.noQuadro(dedo)
         val de = antes[0] ?: ponto
@@ -231,14 +245,14 @@ fun BanhoConteudo(
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
             ) {
                 if (pronto) {
-                    if (jaCheiroso) Etiqueta("Outro banho em ${(falta + 59_999) / 60_000} min", cor = Color.White, icone = R.drawable.obj_esponja)
-                    if (passo == Passo.PRONTO && !premiado) {
+                    if (jaCheiroso && falta > 0) Etiqueta("Outro banho em ${minutos(falta)}", cor = Color.White, icone = R.drawable.obj_esponja)
+                    if (!premiado && !jaCheiroso) {
                         Etiqueta(tarefa.erro ?: "Sem internet", cor = Color.White)
                         BotaoGordo("De novo", { secar(palco) }, Modifier.widthIn(min = 220.dp), Mel)
                     } else BotaoGordo(if (premiado) "Oba!" else "Voltar", aoVoltar, Modifier.widthIn(min = 220.dp))
                 } else {
                     Box(
-                        Modifier.size(104.dp).semantics {
+                        Modifier.size(104.dp).onGloballyPositioned { ferramentaEm = it.boundsInRoot().center }.semantics {
                             contentDescription = if (passo == Passo.ENXAGUAR) "Chuveiro" else "Esponja"
                             role = Role.Button
                             onClick { bocado(palco); true }
@@ -283,10 +297,7 @@ fun BanhoConteudo(
                 pronto && (premiado || jaCheiroso) -> "Cheirosinho!"
                 else -> null
             }
-            if (balao != null) {
-                val altura = with(densidade) { palco.naTela(0f, .06f).y.toDp() }
-                Pensamento(Fala(balao), null, Modifier.align(Alignment.TopEnd).padding(end = 16.dp).offset(y = altura))
-            }
+            if (balao != null) FalaNoPalco(palco, balao)
         },
         frente = { palco ->
             CamadaDe(soltas, Modifier.fillMaxSize())
@@ -303,6 +314,9 @@ fun BanhoConteudo(
                         IntOffset((dedo.x - meio).roundToInt(), (dedo.y - meio - sobe).roundToInt())
                     }.size(96.dp),
                 )
+            }
+            if (ensinar && passo == Passo.ENSABOAR && dedo == null && !jaCheiroso) {
+                DedoDaDica(2_000, de = { ferramentaEm }, ate = { palco.naTela(.45f, .6f) })
             }
             CamadaDaFesta(festa, vestindo = filhote.vestindo)
         },
@@ -359,27 +373,35 @@ private fun Passos(atual: Passo, quanto: Float) = Row(
     }
 }
 
-/** Três bolhas por quadradinho coberto, sempre nos mesmos lugares: desenhar não cria nada. */
-private val BOLHAS: List<FloatArray> = Random(3).let { sorte ->
-    CORPO.map { c ->
-        FloatArray(9) {
-            when (it % 3) {
-                0 -> c.x + (sorte.nextFloat() - .5f) * .08f
-                1 -> c.y + (sorte.nextFloat() - .5f) * .08f
-                else -> .022f + sorte.nextFloat() * .022f
-            }
-        }
+/** Centro e raio, em frações do quadro. */
+private class Bolha(val x: Float, val y: Float, val raio: Float) {
+    /** Em cima de olhos, focinho ou boca. */
+    val noRosto get() = hypot((x - .53f) / .17f, (y - .33f) / .14f) < 1
+}
+
+/** Um topete no alto da cabeça e uma barbicha embaixo da boca. */
+private val ENFEITES = listOf(
+    Bolha(.44f, .13f, .042f), Bolha(.62f, .13f, .042f), Bolha(.5f, .09f, .05f), Bolha(.57f, .08f, .05f), Bolha(.53f, .03f, .045f), Bolha(.56f, -.02f, .03f),
+    Bolha(.46f, .5f, .04f), Bolha(.61f, .5f, .04f), Bolha(.53f, .52f, .048f), Bolha(.5f, .58f, .036f), Bolha(.56f, .58f, .036f), Bolha(.53f, .63f, .03f),
+)
+
+/** As bolhas de cada quadradinho, sempre nos mesmos lugares. O rosto fica de fora: a graça é ver a cara dele. */
+private val BOLHAS: List<List<Bolha>> = Random(3).let { sorte ->
+    val doCorpo = CORPO.map { c ->
+        MutableList(3) {
+            Bolha(c.x + (sorte.nextFloat() - .5f) * .08f, c.y + (sorte.nextFloat() - .5f) * .08f, .022f + sorte.nextFloat() * .022f)
+        }.apply { removeAll { it.noRosto } }
     }
+    // Presos ao quadradinho mais perto, chegam e saem com ele.
+    for (b in ENFEITES) doCorpo[CORPO.indices.minBy { (CORPO[it] - Offset(b.x, b.y)).getDistance() }] += b
+    doCorpo
 }
 
 @Composable
 private fun Espuma(espuma: Set<Int>, palco: Palco) = Spacer(
     Modifier.fillMaxSize().drawBehind {
         val borda = Stroke(1.5.dp.toPx())
-        for (i in espuma) {
-            val b = BOLHAS[i]
-            for (k in 0 until 9 step 3) bolha(palco.naTela(b[k], b[k + 1]), b[k + 2] * palco.lado, borda, 1f)
-        }
+        for (i in espuma) for (b in BOLHAS[i]) bolha(palco.naTela(b.x, b.y), b.raio * palco.lado, borda, 1f)
     },
 )
 
