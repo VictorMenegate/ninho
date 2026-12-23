@@ -173,6 +173,30 @@ def moldura():
     return madeira + passe + cantos
 
 
+def camera():
+    corpo = caixa((0, 0, -.12), (2.1, .8, 1.36), .26, CORAL)
+    corpo += caixa((0, 0, -.16), (2.13, .83, .54), .25, BRANCO)
+    corpo += caixa((.02, 0, .62), (.78, .62, .4), .14, CORAL)
+    botao = girar(arredondar([(0, 0), (.2, 0), (.2, .2), (0, .2)], .08, fechado=False), MEL)
+    corpo += mover(botao, (-.72, 0, .52))
+    # Aros para fora, um dentro do outro, até o vidro.
+    def aro(raio, y, grosso, cor):
+        return tubo([(raio * math.cos(t), y, -.14 + raio * math.sin(t)) for t in np.linspace(0, 2 * pi, 60)[:-1]], grosso, cor, fechado=True)
+    lente = aro(.5, -.5, .13, MEL) + esfera((0, -.4, -.14), (.5, .2, .5), NOITE) + esfera((0, -.5, -.14), (.33, .17, .33), CEU)
+    lente += esfera((-.13, -.66, .0), (.09, .04, .09), BRANCO)
+    return corpo + lente + esfera((.74, -.36, .36), (.13, .1, .1), "FFE9A8")
+
+
+def album():
+    capa = placa(retangulo(1.72, 2.06, .24), .52, .1, CEU)
+    folhas = mover(placa(retangulo(1.62, 1.92, .16), .36, .05, BRANCO), (.1, 0, 0))
+    lombada = mover(placa(retangulo(.36, 2.08, .14), .56, .1, AZUL), (-.74, 0, 0))
+    figurinha = mover(inflar(contorno_estrela(5, .74, .42, .2), .14, BRANCO, borda=.6), (.16, -.26, .02))
+    figurinha += mover(inflar(contorno_estrela(5, .56, .3, .16), .17, MEL, borda=.4), (.16, -.34, .02))
+    return capa + folhas + lombada + mover(figurinha, giro=(0, 8, 0))
+
+
 OBJETOS = dict(pata=pata, lapis=lapis, ossinho=ossinho, calendario=calendario, coracao=coracao_grande, estrela=estrela, sacola=sacola,
                envelope=envelope, presente=presente, engrenagem=engrenagem, lista=lista, fogo=fogo, mala=mala, alianca=alianca,
-               lua=lua, sol=sol, balao=balao, borboleta=borboleta, moldura=moldura)
+               lua=lua, sol=sol, balao=balao, borboleta=borboleta, moldura=moldura,
+               camera=camera, album=album)

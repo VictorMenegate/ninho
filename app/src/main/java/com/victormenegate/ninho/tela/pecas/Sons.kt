@@ -20,7 +20,7 @@ enum class Som(@param:RawRes val arquivo: Int) {
     AU(R.raw.som_au), LATIDO(R.raw.som_latido), ROSNADO(R.raw.som_rosnado), RONCO(R.raw.som_ronco),
     MORDIDA(R.raw.som_mordida), BOLHA(R.raw.som_bolha), AGUA(R.raw.som_agua), SACODE(R.raw.som_sacode),
     QUIQUE(R.raw.som_quique), PULO(R.raw.som_pulo), MERGULHO(R.raw.som_mergulho), PUXAO(R.raw.som_puxao),
-    TERRA(R.raw.som_terra),
+    TERRA(R.raw.som_terra), FOTO(R.raw.som_foto),
 }
 
 /** Toca por cima da música que estiver tocando e fica quieto com o celular no silencioso. */
