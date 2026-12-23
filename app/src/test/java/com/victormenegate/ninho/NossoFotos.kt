@@ -1,0 +1,116 @@
+package com.victormenegate.ninho
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.victormenegate.ninho.afazeres.Afazer
+import com.victormenegate.ninho.afazeres.FormDoAfazer
+import com.victormenegate.ninho.datas.Data
+import com.victormenegate.ninho.datas.EscolherDia
+import com.victormenegate.ninho.datas.FormDaData
+import com.victormenegate.ninho.humor.Humor
+import com.victormenegate.ninho.humor.HumorConteudo
+import com.victormenegate.ninho.humor.HumorDoDia
+import com.victormenegate.ninho.nosso.NossoConteudo
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
+import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NossoFotos : Fotos() {
+    private val hoje = LocalDate.parse("2026-12-23")
+    private val datas = listOf(
+        Data("n", "Natal na casa da vó", LocalDate.parse("2020-12-25"), true, "presente", "ana"),
+        Data("a", "Nosso namoro", LocalDate.parse("2023-05-14"), true, "coracao", "ana"),
+        Data("v", "Viagem para a praia com um nome bem comprido", LocalDate.parse("2027-01-10"), false, "mala", "beto"),
+        Data("p", "Show", LocalDate.parse("2026-11-01"), false, "estrela", "beto"),
+    )
+    private val planos = listOf(
+        Afazer("1", "Ver o pôr do sol no parque", dia = hoje),
+        Afazer("2", "Cozinhar aquela receita de lasanha que a gente viu e nunca teve coragem de tentar"),
+        Afazer("3", "Comprar ração do cachorro", feito = true, feitoPor = "beto"),
+    )
+    private val humores = listOf(HumorDoDia("beto", hoje, Humor.APAIXONADO, "Saudade de você o dia inteiro"))
+
+    @Composable
+    private fun ComBarra(conteudo: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) { conteudo() }
+        BarraDeBaixo(Rota.NOSSO, {})
+    }
+
+    /** A rolagem só anda com o relógio solto. */
+    private fun rolarAte(texto: String) = tela.onNodeWithText(texto).also {
+        tela.mainClock.autoAdvance = true
+        it.performScrollTo()
+        tela.mainClock.autoAdvance = false
+    }
+
+    @Test fun cheio() {
+        var lista by mutableStateOf(planos)
+        foto("nosso-cheio") {
+            ComBarra {
+                NossoConteudo(ana, hoje, humores, datas, lista, aoMarcar = { id, feito ->
+                    lista = lista.map { if (it.id == id) it.copy(feito = feito, feitoPor = "ana".takeIf { feito }) else it }
+                })
+            }
+        }
+        rolarAte("Ver o pôr do sol no parque").performClick()
+        denovo("nosso-riscando", 450)
+        assertEquals(true, lista.first().feito)
+        tela.mainClock.advanceTimeBy(1_500)
+        rolarAte("Feitos (2)").performClick()
+        tela.mainClock.advanceTimeBy(800)
+        rolarAte("Esconder feitos")
+        denovo("nosso-feitos")
+    }
+
+    @Test fun vazio() = foto("nosso-vazio-roxo", Paleta.ROXO) { ComBarra { NossoConteudo(beto, hoje, emptyList(), emptyList(), emptyList()) } }
+
+    @Test fun festa() = foto("nosso-hoje", depoisMs = 1_500) {
+        val meu = HumorDoDia("ana", hoje, Humor.FELIZ, "")
+        ComBarra { NossoConteudo(ana, hoje, listOf(meu), listOf(datas[0].copy(titulo = "Nosso namoro", dia = hoje)) + datas.drop(1), planos) }
+    }
+
+    @Test fun humor() {
+        var salvo: Pair<Humor, String>? = null
+        val historia = (0L..13L).flatMap { i ->
+            listOfNotNull(
+                HumorDoDia("ana", hoje.minusDays(i), Humor.entries[(i % 6).toInt()], "").takeIf { i % 4 != 0L },
+                HumorDoDia("beto", hoje.minusDays(i), Humor.entries[((i + 2) % 6).toInt()], "").takeIf { i % 5 != 2L },
+            )
+        }
+        foto("humor") { HumorConteudo(ana, hoje, historia) { h, f -> salvo = h to f } }
+        tela.onNodeWithContentDescription("Tranquilo").performClick()
+        denovo("humor-escolhido")
+        tela.onNodeWithText("Salvar").performClick()
+        assertEquals(Humor.TRANQUILO to "", salvo)
+    }
+
+    @Test fun formData() = foto("nosso-form-data") {
+        Box(Modifier.background(Color.White)) { ConteudoDaFolha("Editar data") { FormDaData(datas[1], {}, {}) } }
+    }
+
+    @Test fun formPlano() = foto("nosso-form-plano", Paleta.ROXO) {
+        Box(Modifier.background(Color.White)) { ConteudoDaFolha("Fazer juntos") { FormDoAfazer(Afazer("", ""), hoje, {}, {}) } }
+    }
+
+    @Test fun calendario() {
+        foto("nosso-calendario-base") { EscolherDia(hoje, {}, {}) }
+        tela.onNode(isDialog()).captureRoboImage("build/fotos/nosso-calendario.png")
+    }
+}
