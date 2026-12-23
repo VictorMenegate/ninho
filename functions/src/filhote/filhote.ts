@@ -19,7 +19,16 @@ import {
   type Necessidade,
 } from './contrato.js';
 
-export type Motivo = 'muito-cedo' | 'sem-comida' | 'cheio' | 'nivel-baixo' | 'ja-tem' | 'nao-tem' | 'lugar-errado' | 'nome-invalido';
+export type Motivo =
+  | 'muito-cedo'
+  | 'sem-comida'
+  | 'cheio'
+  | 'nivel-baixo'
+  | 'ja-tem'
+  | 'nao-tem'
+  | 'lugar-errado'
+  | 'nome-invalido'
+  | 'ja-achou';
 export type Truque = (typeof TRUQUES)[number];
 export type Avisar = (casalId: string, autor: string, montar: (deNome: string) => Aviso) => Promise<unknown>;
 
@@ -27,7 +36,7 @@ export type Avisar = (casalId: string, autor: string, montar: (deNome: string) =
 export type Cuidado =
   | { acao: 'comer'; comida: Item }
   | { acao: 'truque'; truque: Truque }
-  | { acao: Exclude<Acao, 'comer' | 'truque'> };
+  | { acao: Exclude<Acao, 'comer' | 'truque' | 'tesouro'> };
 
 type Casal = Awaited<ReturnType<typeof meuCasal>>;
 
@@ -45,7 +54,7 @@ const FEITOS_GUARDADOS = 12;
  * Abre o filhote do casal numa transação e grava o que `mudar` deixou nele.
  * Com um `id` já atendido não muda nada: devolve o que respondeu da primeira vez.
  */
-function comFilhote<T>(
+export function comFilhote<T>(
   db: Firestore,
   uid: string,
   mudar: (f: Filhote, casal: Casal, tx: Transaction) => T,
@@ -64,6 +73,40 @@ function comFilhote<T>(
   });
 }
 
+/** O que todo cuidado faz: o tempo que passou, o efeito, a experiência, quem foi e o dia da sequência. */
+export function registrar(f: Filhote, { ref, doc }: Casal, tx: Transaction, uid: string, acao: Acao, efeito: Item['efeito'], agora: number) {
+  for (const n of Object.keys(HORAS_ATE_ZERO) as Necessidade[]) {
+    const valor = caiuAte(n, f.necessidades[n], agora) + (efeito?.[n] ?? 0);
+    f.necessidades[n] = { valor: Math.min(100, Math.max(0, valor)), em: agora };
+  }
+
+  const antes = nivel(f.xp);
+  f.xp += ACOES[acao].xp;
+  f.ultimas[acao] = agora;
+  f.ultimo = { uid, acao, em: agora };
+
+  const hoje = diaEm(fusoValido(doc.get('fuso')), agora);
+  const ultimoDia = doc.get(new FieldPath('sequencia', 'ultimoDia')) as string | null | undefined;
+  if (ultimoDia !== hoje) {
+    const dias = ultimoDia === diaAnterior(hoje) ? (doc.get('sequencia.dias') as number) + 1 : 1;
+    tx.update(ref, { sequencia: { dias, ultimoDia: hoje } });
+  }
+  return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes };
+}
+
+type Feito = ReturnType<typeof registrar> & { aprendeu?: Truque | null };
+
+/** Conta para o outro que ele subiu de nível ou aprendeu um truque. */
+export async function contar(r: Feito, uid: string, avisar: Avisar) {
+  if (!r.subiu && !r.aprendeu) return;
+  const titulo = r.aprendeu ? `${r.nome} aprendeu um truque` : `${r.nome} subiu de nível`;
+  const texto = [r.aprendeu?.nome, r.subiu ? `Nível ${r.nivel}` : null].filter(Boolean).join('. ');
+  // O cuidado já está gravado: push que falha não pode virar erro na tela.
+  await avisar(r.casalId, uid, () => ({ tipo: 'filhote', titulo, texto, tela: 'casa' })).catch((e) =>
+    console.warn('aviso do filhote', e),
+  );
+}
+
 export async function cuidar(
   db: Firestore,
   eu: Pessoa,
@@ -74,14 +117,14 @@ export async function cuidar(
 ) {
   const regra = ACOES[pedido.acao];
   let repetido = true;
-  const mudar = (f: Filhote, { ref, doc }: Casal, tx: Transaction) => {
+  const mudar = (f: Filhote, casal: Casal, tx: Transaction) => {
     repetido = false;
     const ultima = f.ultimas[pedido.acao];
     // Truque novo se treina quantas vezes quiser; só repetir o que ele já sabe tem espera.
     const treinando = pedido.acao === 'truque' && (f.truques[pedido.truque.id] ?? 0) < VEZES_PARA_APRENDER;
     if (!treinando && ultima !== undefined && agora < ultima + regra.esperaMin * 60_000) throw new ErroDeRegra<Motivo>('muito-cedo');
 
-    let efeito = regra.efeito;
+    let efeito: Item['efeito'] = regra.efeito;
     let aprendeu: Truque | null = null;
     if (pedido.acao === 'comer') {
       const { id, preco } = pedido.comida;
@@ -94,7 +137,7 @@ export async function cuidar(
         if (tem === 1) delete f.mochila[id];
         else f.mochila[id] = tem - 1;
       }
-      efeito = pedido.comida.efeito ?? {};
+      efeito = pedido.comida.efeito;
     }
     if (pedido.acao === 'truque') {
       const { truque } = pedido;
@@ -104,38 +147,12 @@ export async function cuidar(
       if (vezes === VEZES_PARA_APRENDER) aprendeu = truque;
     }
 
-    for (const n of Object.keys(HORAS_ATE_ZERO) as Necessidade[]) {
-      const valor = caiuAte(n, f.necessidades[n], agora) + (efeito[n] ?? 0);
-      f.necessidades[n] = { valor: Math.min(100, Math.max(0, valor)), em: agora };
-    }
-
-    const antes = nivel(f.xp);
-    f.xp += regra.xp;
-    f.ultimas[pedido.acao] = agora;
-    f.ultimo = { uid: eu.uid, acao: pedido.acao, em: agora };
-
-    if (regra.ossinhos) mexerOssinhos(tx, doc, eu.uid, regra.ossinhos);
-
-    const hoje = diaEm(fusoValido(doc.get('fuso')), agora);
-    const ultimoDia = doc.get(new FieldPath('sequencia', 'ultimoDia')) as string | null | undefined;
-    if (ultimoDia !== hoje) {
-      const dias = ultimoDia === diaAnterior(hoje) ? (doc.get('sequencia.dias') as number) + 1 : 1;
-      tx.update(ref, { sequencia: { dias, ultimoDia: hoje } });
-    }
-
-    return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes, aprendeu };
+    if (regra.ossinhos) mexerOssinhos(tx, casal.doc, eu.uid, regra.ossinhos);
+    return { ...registrar(f, casal, tx, eu.uid, pedido.acao, efeito, agora), aprendeu };
   };
   const r = await comFilhote(db, eu.uid, mudar, id);
 
-  if (!repetido && (r.subiu || r.aprendeu)) {
-    const titulo = r.aprendeu ? `${r.nome} aprendeu um truque` : `${r.nome} subiu de nível`;
-    const texto = [r.aprendeu?.nome, r.subiu ? `Nível ${r.nivel}` : null].filter(Boolean).join('. ');
-    // O cuidado já está gravado: push que falha não pode virar erro na tela.
-    await avisar(r.casalId, eu.uid, () => ({ tipo: 'filhote', titulo, texto, tela: 'casa' })).catch((e) =>
-      console.warn('aviso do filhote', e),
-    );
-  }
-
+  if (!repetido) await contar(r, eu.uid, avisar);
   return { xp: regra.xp, ossinhos: regra.ossinhos, subiu: r.subiu, aprendeu: r.aprendeu !== null };
 }
 
