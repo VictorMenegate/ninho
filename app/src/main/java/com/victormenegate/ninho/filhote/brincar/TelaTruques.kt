@@ -175,8 +175,8 @@ fun TruquesConteudo(
 
     val truque = contrato.truques.firstOrNull { it.id == escolhido }
     val treinando = truque != null && !filhote.sabe(truque.id, contrato)
-    /** O servidor manda esperar entre um treino e outro; o nosso último conta antes de o banco avisar. */
-    fun esperaEm(quando: Long) = maxOf(
+    /** Só o truque já sabido tem espera; o nosso último conta antes de o banco avisar. */
+    fun esperaEm(quando: Long) = if (treinando) 0L else maxOf(
         filhote.esperaMs(Acao.TRUQUE, contrato, quando),
         treinadoEm?.let { it + contrato.acoes.getValue(Acao.TRUQUE).esperaMin * 60_000L - quando } ?: 0,
     )

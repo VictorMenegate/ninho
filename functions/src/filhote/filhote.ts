@@ -57,7 +57,9 @@ export async function cuidar(db: Firestore, eu: Pessoa, pedido: Cuidado, avisar:
   const regra = ACOES[pedido.acao];
   const r = await comFilhote(db, eu.uid, (f, { ref, doc }, tx) => {
     const ultima = f.ultimas[pedido.acao];
-    if (ultima !== undefined && agora < ultima + regra.esperaMin * 60_000) throw new ErroDeRegra<Motivo>('muito-cedo');
+    // Truque novo se treina quantas vezes quiser; só repetir o que ele já sabe tem espera.
+    const treinando = pedido.acao === 'truque' && (f.truques[pedido.truque.id] ?? 0) < VEZES_PARA_APRENDER;
+    if (!treinando && ultima !== undefined && agora < ultima + regra.esperaMin * 60_000) throw new ErroDeRegra<Motivo>('muito-cedo');
 
     let efeito = regra.efeito;
     let aprendeu: Truque | null = null;

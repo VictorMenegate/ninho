@@ -24,7 +24,7 @@ private const val PATAS = 10f
 
 /** Até onde ele alcança, para os lados e para cima. */
 private const val ALCANCE = 42f
-private const val CORPO = 125f
+private const val ALTURA_DELE = 125f
 
 const val COMPRIMENTO = VELOCIDADE * 40f
 
@@ -121,7 +121,7 @@ fun andar(c: Caminhada, trilha: Trilha, apertou: Boolean = false, segurando: Boo
         if (i in feitas) return@forEachIndexed
         val dx = coisa.x - x
         val aconteceu = when (coisa.tipo) {
-            Achado.OSSO, Achado.CORACAO -> dx in -ALCANCE..ALCANCE && coisa.h in h..h + CORPO
+            Achado.OSSO, Achado.CORACAO -> dx in -ALCANCE..ALCANCE && coisa.h in h..h + ALTURA_DELE
             Achado.BORBOLETA -> dx < 110f
             Achado.ESQUILO, Achado.FLOR -> dx < 70f
             Achado.POCA -> h < 8f && x + PATAS > coisa.x - coisa.largura / 2 && x - PATAS < coisa.x + coisa.largura / 2

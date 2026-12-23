@@ -129,6 +129,10 @@ describe('cuidar', () => {
     expect((await cuidar(db, ana, sentar, avisar, T0)).aprendeu).toBe(true);
     expect((await cuidar(db, ana, sentar, avisar, T0 + MIN)).aprendeu).toBe(false);
     expect((await ler()).truques).toEqual({ sentar: 6 });
+    await expect(cuidar(db, ana, sentar, avisar, T0 + MIN + 1)).rejects.toThrow('muito-cedo');
+    // Truque que ele ainda não sabe não espera.
+    await cuidar(db, ana, { acao: 'truque', truque: truque('pata') }, avisar, T0 + MIN + 1);
+    await cuidar(db, ana, { acao: 'truque', truque: truque('pata') }, avisar, T0 + MIN + 2);
     expect(avisos).toEqual([
       { autor: 'ana', aviso: { tipo: 'filhote', titulo: 'Golden aprendeu um truque', texto: 'Senta', tela: 'casa' } },
     ]);
