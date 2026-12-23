@@ -43,7 +43,8 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
 
 /**
  * Desenho vetorial articulado, lido de `assets/filhote/<nome>.json` (gerado por `arte/filhote`):
- * ossos em árvore e formas em ordem de pintura, cada uma presa a um osso.
+ * ossos em árvore e formas em ordem de pintura, cada uma presa a um osso. É um só por corpo no app inteiro,
+ * e o widget e as figurinhas o desenham fora da linha da tela: um de cada vez.
  */
 class Boneco(json: JSONObject) {
     private class Osso(val nome: String, val pai: Osso?, val px: Float, val py: Float, val base: Matrix?) {
@@ -141,6 +142,7 @@ class Boneco(json: JSONObject) {
     }
 
     /** Onde um ponto preso a [osso] foi parar, em fração do quadro. */
+    @Synchronized
     fun ponto(pose: Pose, osso: String, x: Float, y: Float): Offset {
         articular(1f, pose)
         val p = floatArrayOf(x, y)
@@ -149,6 +151,7 @@ class Boneco(json: JSONObject) {
     }
 
     /** A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. */
+    @Synchronized
     fun desenhar(tela: Canvas, tamanho: Float, pose: Pose, roupas: List<RoupaPosta> = emptyList()) {
         articular(tamanho, pose)
         formas.forEachIndexed { i, f ->

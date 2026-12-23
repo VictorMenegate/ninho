@@ -69,12 +69,12 @@ class CasaFotos : Fotos() {
     private fun Casa(
         s: Sessao.Juntos, filhote: Filhote,
         desenho: Desenho? = coracao, data: Data? = natal, humor: Humor? = Humor.FELIZ, contei: Boolean = true,
-        recado: Recado? = null, premio: Premio = Premio(2, 0, subiu = false, aprendeu = false),
+        recado: Recado? = null, premio: Premio = Premio(2, 0, subiu = false, aprendeu = false), figurinhaNova: Boolean = false,
     ) = Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             CasaConteudo(
                 s, filhote, Contrato.de(LocalContext.current), agora, { abertas += it }, { cuidados += it; premio },
-                desenho = desenho, data = data, humorDoOutro = humor, conteiMeuHumor = contei, recado = recado,
+                desenho = desenho, data = data, humorDoOutro = humor, conteiMeuHumor = contei, recado = recado, figurinhaNova = figurinhaNova,
             )
         }
         BarraDeBaixo(Rota.CASA, {})
@@ -92,7 +92,7 @@ class CasaFotos : Fotos() {
             Fotos.beto.copy(ossinhos = 1250), filhote(barriga = 18, banho = 45, carinho = 26).copy(
                 nome = "Bartolomeu", xp = 290, cenario = "estrelas", ultimo = null, vestindo = mapOf(Lugar.CABECA to "coroa"),
             ),
-            desenho = null, data = null, humor = null, contei = false,
+            desenho = null, data = null, humor = null, contei = false, figurinhaNova = true,
         )
     }
 

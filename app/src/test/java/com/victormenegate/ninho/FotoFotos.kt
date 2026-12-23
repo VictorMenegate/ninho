@@ -1,0 +1,131 @@
+package com.victormenegate.ninho
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.foto.CampoDaLegenda
+import com.victormenegate.ninho.foto.Cena
+import com.victormenegate.ninho.foto.Enquadre
+import com.victormenegate.ninho.foto.FotoConteudo
+import com.victormenegate.ninho.foto.Moldura
+import com.victormenegate.ninho.foto.PoseDaFoto
+import com.victormenegate.ninho.foto.dentro
+import com.victormenegate.ninho.foto.revelar
+import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
+import java.io.File
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.annotation.Config
+
+class FotoFotos : Fotos() {
+    private val contexto = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val dia = LocalDate.of(2026, 12, 23)
+    private val filhote = Filhote(
+        nome = "Golden", nasceu = 0, xp = 105, necessidades = emptyMap(), vestindo = mapOf(Lugar.PESCOCO to "gravata"),
+    )
+    private val tiradas = mutableListOf<Cena>()
+    private var mandadas = 0
+    private var guardadas = 0
+
+    @Composable
+    private fun Tela(s: Sessao.Juntos, f: Filhote = filhote, ensinar: Boolean = false) = FotoConteudo(
+        s, f, dia, {}, { tiradas += it; revelar(contexto, it) }, { mandadas++ }, { guardadas++ }, ensinar = ensinar,
+    )
+
+    private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
+
+    @Test fun tirar() {
+        foto("foto-visor") { Tela(ana, ensinar = true) }
+        tocar("Dá a pata")
+        denovo("foto-pata", 600)
+        tocar("Tirar foto")
+        denovo("foto-clarao", 60)
+        denovo("foto-caindo", 260)
+        denovo("foto-revelando", 500)
+        denovo("foto-pronta", 2_500)
+        assertEquals(PoseDaFoto.PATA, tiradas.single().pose)
+        tela.onNodeWithText("Guardar").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Compartilhar").performClick()
+        denovo("foto-guardada")
+        tela.onNodeWithText("Guardada").assertExists()
+        assertEquals(1 to 1, guardadas to mandadas)
+        tela.onNodeWithText("Outra").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithText("Compartilhar").assertDoesNotExist()
+    }
+
+    /** Pinça e arrasto mudam o que sai na foto. */
+    @Test fun perto() {
+        val rei = filhote.copy(cenario = "praia", vestindo = mapOf(Lugar.CABECA to "coroa", Lugar.PESCOCO to "bandana-roxa"))
+        foto("foto-perto-roxo", Paleta.ROXO) { Tela(beto, rei) }
+        tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput {
+            down(0, center - Offset(60f, 0f)); down(1, center + Offset(60f, 0f))
+            repeat(10) { moveBy(0, Offset(-9f, 0f)); moveBy(1, Offset(9f, 0f)) }
+            up(0); up(1)
+        }
+        tocar("Moldura branca, trocar")
+        denovo("foto-perto-roxo", 600)
+        tocar("Tirar foto")
+        tela.mainClock.advanceTimeBy(300)
+        assertTrue(tiradas.single().enquadre.zoom > 1.5f)
+        assertEquals(Moldura.CORACOES, tiradas.single().moldura)
+    }
+
+    @Test fun `tocar nele troca a pose`() {
+        foto("foto-tocou") { Tela(ana) }
+        tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput { click() }
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithContentDescription("Ele dá a pata. Arraste para mudar de lugar").assertExists()
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun baixa() {
+        foto("foto-baixa") { Tela(ana, filhote.copy(cenario = "neve", vestindo = mapOf(Lugar.CABECA to "gorro", Lugar.PESCOCO to "cachecol"))) }
+        tocar("Tirar foto")
+        denovo("foto-baixa-pronta", 3_000)
+    }
+
+    @Test fun legenda() = foto("foto-legenda") {
+        Box(Modifier.background(Color.White)) { ConteudoDaFolha("Legenda") { CampoDaLegenda("Primeiro Natal do nosso bebê", {}) {} } }
+    }
+
+    /** Toda moldura e toda pose, já como arquivo. */
+    @Test fun arquivos() {
+        val base = Cena(
+            "sala", mapOf(Lugar.PESCOCO to "gravata"), PoseDaFoto.CONTENTE, Enquadre(), Moldura.BRANCA, "Golden", dia, Paleta.AZUL, Paleta.ROXO,
+        )
+        val roupas = mapOf(Lugar.CABECA to "festa", Lugar.ROSTO to "oculos")
+        val varias = listOf(
+            base,
+            base.copy(moldura = Moldura.CORACOES, pose = PoseDaFoto.PULANDO, vestindo = roupas, legenda = "Parabéns!"),
+            base.copy(moldura = Moldura.LISTRAS, pose = PoseDaFoto.DEITADO, cenario = "praia", legenda = "Primeira praia do nosso bebê"),
+            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.DORMINDO, cenario = "estrelas", legenda = "Boa noite"),
+            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.PATA, cenario = "quintal", enquadre = Enquadre(.4f, 1.5f, 2f).dentro(PoseDaFoto.PATA), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeira praia do nosso bebê"),
+            base.copy(moldura = Moldura.BRANCA, pose = PoseDaFoto.SENTADO, cenario = "neve", enquadre = Enquadre(.7f, .8f, .6f), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeiro Natal do nosso bebê"),
+        )
+        val folha = Bitmap.createBitmap(540 * 3, 675 * 2, Bitmap.Config.ARGB_8888)
+        val tela = android.graphics.Canvas(folha)
+        varias.forEachIndexed { i, c ->
+            val foto = Bitmap.createScaledBitmap(revelar(contexto, c), 530, 662, true)
+            tela.drawBitmap(foto, (i % 3 * 540 + 5).toFloat(), (i / 3 * 675 + 5).toFloat(), null)
+        }
+        File("build/fotos/foto-arquivos.png").apply { parentFile?.mkdirs() }.outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

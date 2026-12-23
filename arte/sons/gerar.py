@@ -116,6 +116,14 @@ def envio():
     return juntar((0, sobe / np.abs(sobe).max() * np.sin(np.pi * p) ** 1.5, .9), (.27, nota(do_re(12), .4, .07), .5))
 
 
+def foto():
+    """Máquina de brinquedo: a cortina abre, fecha, e um sininho."""
+    def clique(s):
+        return ruido(s, 1300, 7000) * env(tempo(s), .001, .008)
+    return juntar((0, clique(.05), 1), (.004, estalo(260, 140, .06, .015), .7), (.1, clique(.06), .8), (.104, estalo(200, 110, .06, .015), .6),
+                  (.13, nota(do_re(24), .35, .05), .3))
+
+
 def ronco():
     s = 1.1
     t = tempo(s)
@@ -150,6 +158,7 @@ SONS = {
     "estrela": (nota(do_re(19), .5, .08), .4),
     "ronco": (ronco(), .35),
     "terra": (juntar(*((c, ruido(.07, 300, 2600) * env(tempo(.07), .004, .016), v) for c, v in ((0, 1), (.05, .6), (.09, .8)))), .45),
+    "foto": (foto(), .5),
 }
 
 
