@@ -11,6 +11,8 @@ export const JANELA_ERROS_MS = 60 * 60_000;
 
 export type Motivo = 'ja-tem-casal' | 'codigo-invalido' | 'proprio-codigo' | 'muitas-tentativas';
 
+export type Cor = 'azul' | 'roxo';
+
 const sortear = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 export async function criarConvite(db: Firestore, eu: Pessoa, agora = Date.now(), gerar = sortear) {
@@ -87,10 +89,11 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
   return r;
 }
 
-export async function trocarCores(db: Firestore, eu: Pessoa) {
+/** Com [quero], repetir um pedido que ficou sem resposta não desfaz a troca. Sem ele, só inverte. */
+export async function trocarCores(db: Firestore, eu: Pessoa, quero?: Cor) {
   await db.runTransaction(async (tx) => {
     const { ref, doc, outro } = await meuCasal(db, tx, eu.uid);
-    const minha = (doc.get('cores') as Record<string, string> | undefined)?.[eu.uid] ?? 'azul';
-    tx.update(ref, { cores: { [eu.uid]: minha === 'azul' ? 'roxo' : 'azul', [outro]: minha } });
+    const nova = quero ?? (doc.get(`cores.${eu.uid}`) === 'roxo' ? 'azul' : 'roxo');
+    tx.update(ref, { cores: { [eu.uid]: nova, [outro]: nova === 'azul' ? 'roxo' : 'azul' } });
   });
 }

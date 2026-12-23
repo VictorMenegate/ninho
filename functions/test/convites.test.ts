@@ -78,4 +78,12 @@ describe('convites', () => {
     expect((await db.doc(`casais/${casalId}`).get()).get('cores')).toEqual({ ana: 'roxo', beto: 'azul' });
     await expect(trocarCores(db, caio)).rejects.toThrow('sem-casal');
   });
+
+  it('pedir a mesma cor duas vezes não desfaz a troca', async () => {
+    const { codigo } = await criarConvite(db, ana);
+    const { casalId } = await aceitarConvite(db, beto, codigo);
+    await trocarCores(db, beto, 'azul');
+    await trocarCores(db, beto, 'azul');
+    expect((await db.doc(`casais/${casalId}`).get()).get('cores')).toEqual({ ana: 'roxo', beto: 'azul' });
+  });
 });
