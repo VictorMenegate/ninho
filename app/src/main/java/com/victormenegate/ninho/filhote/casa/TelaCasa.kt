@@ -54,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.album.lembrarAlbum
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.datasDe
 import com.victormenegate.ninho.datas.porPerto
@@ -126,9 +127,11 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
         Esperando()
         return
     }
+    val album = lembrarAlbum(s, ele, contrato, agora)
     CasaConteudo(
         s, ele, contrato, agora, nav::abrir,
         cuidar = { CuidadorDaNuvem.cuidar(it) },
+        figurinhaNova = album.temNova,
         desenho = desenho?.desenho,
         data = datas.porPerto(hoje).firstOrNull { it.proxima(hoje) != null },
         humorDoOutro = humoresDeHoje?.firstOrNull { it.autor == s.outroUid && it.dia == hoje }?.humor,
@@ -170,6 +173,7 @@ fun CasaConteudo(
     conteiMeuHumor: Boolean = true,
     recado: Recado? = null,
     aoLerRecado: (Recado) -> Unit = {},
+    figurinhaNova: Boolean = false,
     olhar: Olhar = lembrarOlhar(),
 ) = BoxWithConstraints(modifier.fillMaxSize().chamarOlhar(olhar)) {
     val hoje = diaDe(agora, s)
@@ -295,6 +299,10 @@ fun CasaConteudo(
     HumorDeHoje(
         s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
         Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
+    )
+    Lembrancas(
+        figurinhaNova, abrir,
+        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = alturaDeBaixo + 6.dp).then(deDia),
     )
     // No alto da cabeça, do lado de fora do chapéu.
     val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .175f).toPx()) }

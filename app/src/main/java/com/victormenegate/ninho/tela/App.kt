@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.ajustes.TelaAjustes
+import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
 import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
 import com.victormenegate.ninho.datas.agendarLembretes
@@ -43,6 +44,7 @@ import com.victormenegate.ninho.filhote.brincar.TelaComer
 import com.victormenegate.ninho.filhote.brincar.TelaPasseio
 import com.victormenegate.ninho.filhote.brincar.TelaTruques
 import com.victormenegate.ninho.filhote.casa.TelaCasa
+import com.victormenegate.ninho.foto.TelaFoto
 import com.victormenegate.ninho.humor.TelaHumor
 import com.victormenegate.ninho.loja.TelaLoja
 import com.victormenegate.ninho.nosso.TelaNosso
@@ -122,6 +124,8 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
                 Rota.CABO -> TelaCabo(s, nav)
                 Rota.PASSEIO -> TelaPasseio(s, nav)
                 Rota.TRUQUES -> TelaTruques(s, nav)
+                Rota.ALBUM -> TelaAlbum(s, nav)
+                Rota.FOTO -> TelaFoto(s, nav)
             }
         }
     }
