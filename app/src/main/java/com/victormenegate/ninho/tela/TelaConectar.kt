@@ -67,6 +67,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.granulado
 import kotlinx.coroutines.CancellationException
@@ -287,6 +288,7 @@ fun FestaDoEncontro(s: Sessao.Juntos) {
 
 @Composable
 fun EncontroConteudo(s: Sessao.Juntos, aoFechar: () -> Unit) {
+    RelogioClaro()
     val chegada = remember { Animatable(0f) }
     LaunchedEffect(Unit) { chegada.animateTo(1f, spring(dampingRatio = .55f, stiffness = 120f)) }
     // O azul vem da esquerda, como na metade de cima da entrada.

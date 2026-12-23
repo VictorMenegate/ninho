@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,11 +29,16 @@ import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.tela.paleta
 
 private val ABAS = listOf(
-    Triple(Rota.CASA, "Golden", R.drawable.obj_pata),
+    Triple(Rota.CASA, "Casa", R.drawable.obj_pata),
     Triple(Rota.DESENHAR, "Desenhar", R.drawable.obj_lapis),
     Triple(Rota.PEDIDOS, "Pedidos", R.drawable.obj_ossinho),
     Triple(Rota.NOSSO, "Nosso", R.drawable.obj_calendario),
 )
+
+/** Fora o recuo dos botões do sistema. */
+val ALTURA_DA_BARRA = 84.dp
+
+val Rota.temBarra: Boolean get() = aba && this != Rota.DESENHAR
 
 /** As quatro portas do app. Desenhar abre em tela cheia, então a barra some nela. */
 @Composable
@@ -41,6 +47,7 @@ fun BarraDeBaixo(atual: Rota, abrir: (Rota) -> Unit, modifier: Modifier = Modifi
         .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
         .background(Color.White)
         .navigationBarsPadding()
+        .height(ALTURA_DA_BARRA)
         .padding(horizontal = 10.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
 ) {

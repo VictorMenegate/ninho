@@ -73,6 +73,7 @@ import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -176,6 +177,7 @@ fun CamadaDaFesta(festa: Festa, modifier: Modifier = Modifier, vestindo: Map<Lug
 @Composable
 fun SubiuDeNivel(nivel: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) {
     val contexto = LocalContext.current
+    RelogioClaro()
     val truque = remember(nivel) { Contrato.de(contexto).truques.firstOrNull { it.nivel == nivel } }
     val giro by rememberInfiniteTransition(label = "raios")
         .animateFloat(0f, 360f, infiniteRepeatable(tween(48_000, easing = LinearEasing)), label = "giro")

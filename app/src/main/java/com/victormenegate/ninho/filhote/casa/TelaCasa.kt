@@ -82,6 +82,7 @@ import com.victormenegate.ninho.recados.recados
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async

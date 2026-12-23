@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,26 +33,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.victormenegate.ninho.BuildConfig
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.granulado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 fun TelaEntrar() {
+    RelogioClaro()
     val tela = LocalActivity.current
-    // Fundo escuro: os ícones da barra de status precisam ficar claros só aqui.
-    DisposableEffect(tela) {
-        val barra = tela?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        barra?.isAppearanceLightStatusBars = false
-        onDispose { barra?.isAppearanceLightStatusBars = true }
-    }
     val escopo = rememberCoroutineScope()
     var ocupado by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf<String?>(null) }

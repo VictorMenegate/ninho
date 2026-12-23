@@ -1,9 +1,7 @@
 package com.victormenegate.ninho.filhote.casa
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -20,7 +18,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -59,15 +56,4 @@ fun Modifier.sangrar(): Modifier = layout { medivel, limites ->
 fun ImageBitmap.escuroEmCima(): Boolean {
     val bitmap = asAndroidBitmap()
     return (1..5).map { Color(bitmap.getPixel(bitmap.width * it / 6, bitmap.height / 40)).luminance() }.average() < .3
-}
-
-/** Hora e bateria em branco enquanto o fundo é escuro. */
-@Composable
-fun RelogioClaro(claro: Boolean) {
-    val janela = LocalActivity.current?.window ?: return
-    DisposableEffect(janela, claro) {
-        val barras = WindowCompat.getInsetsController(janela, janela.decorView)
-        barras.isAppearanceLightStatusBars = !claro
-        onDispose { barras.isAppearanceLightStatusBars = true }
-    }
 }

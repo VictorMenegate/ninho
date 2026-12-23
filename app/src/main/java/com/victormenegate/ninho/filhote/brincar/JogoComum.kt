@@ -59,7 +59,6 @@ import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Festa
 import com.victormenegate.ninho.filhote.casa.Particulas
-import com.victormenegate.ninho.filhote.casa.RelogioClaro
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
@@ -69,6 +68,7 @@ import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
