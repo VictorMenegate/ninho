@@ -1,0 +1,57 @@
+package com.victormenegate.ninho
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.setValue
+
+/** O [id] viaja nos avisos do servidor, nos widgets e nos atalhos. */
+enum class Rota(val id: String, val aba: Boolean = false) {
+    CASA("casa", aba = true),
+    DESENHAR("desenhar", aba = true),
+    PEDIDOS("pedidos", aba = true),
+    NOSSO("nosso", aba = true),
+    DESENHOS("desenhos"),
+    HUMOR("humor"),
+    LOJA("loja"),
+    RECADO("recado"),
+    AJUSTES("ajustes"),
+    COMER("comer"),
+    BANHO("banho"),
+    BOLINHA("bolinha"),
+    CABO("cabo"),
+    PASSEIO("passeio"),
+    TRUQUES("truques"),
+    ;
+
+    companion object {
+        fun de(id: String?): Rota? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** Pilha de telas. A primeira é sempre a casa: voltar de qualquer lugar termina no filhote. */
+class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
+    private var pilha by mutableStateOf(inicio)
+
+    val atual: Rota get() = pilha.last()
+    val podeVoltar: Boolean get() = pilha.size > 1
+
+    fun abrir(rota: Rota) {
+        pilha = when {
+            rota == Rota.CASA -> listOf(Rota.CASA)
+            rota.aba -> listOf(Rota.CASA, rota)
+            else -> pilha - rota + rota
+        }
+    }
+
+    fun voltar() {
+        if (podeVoltar) pilha = pilha.dropLast(1)
+    }
+
+    companion object {
+        val Guardar = Saver<Navegador, List<String>>(
+            save = { n -> n.pilha.map { it.id } },
+            restore = { ids -> Navegador(ids.mapNotNull(Rota::de).ifEmpty { listOf(Rota.CASA) }) },
+        )
+    }
+}

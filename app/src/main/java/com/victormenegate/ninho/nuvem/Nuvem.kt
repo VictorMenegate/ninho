@@ -8,10 +8,12 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -26,6 +28,8 @@ import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.Traco
 import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
+import com.victormenegate.ninho.tela.Paleta
+import java.util.TimeZone
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,16 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
-sealed interface Sessao {
-    data object Carregando : Sessao
-    data object Fora : Sessao
-    data class SemCasal(val uid: String) : Sessao
-    data class Juntos(val uid: String, val casalId: String, val outroUid: String, val outroNome: String) : Sessao
-}
-
 data class DesenhoGuardado(val id: String, val autor: String, val em: Long, val desenho: Desenho)
-
-class FalhaDeConvite(val motivo: String) : Exception(motivo)
 
 object Nuvem {
     private const val TAG = "Nuvem"
@@ -136,7 +131,7 @@ object Nuvem {
         awaitClose { auth.removeAuthStateListener(ouvinte) }
     }.distinctUntilChanged()
 
-    private fun documento(caminho: String): Flow<DocumentSnapshot> = callbackFlow {
+    fun documento(caminho: String): Flow<DocumentSnapshot> = callbackFlow {
         val ouvinte = db.document(caminho).addSnapshotListener { d, erro ->
             if (erro != null) Log.w(TAG, "ouvindo $caminho", erro)
             // Vazio vindo do cache só quer dizer que ainda não chegou do servidor.
@@ -145,11 +140,44 @@ object Nuvem {
         awaitClose { ouvinte.remove() }
     }
 
+    fun lista(consulta: Query): Flow<List<DocumentSnapshot>> = callbackFlow {
+        val ouvinte = consulta.addSnapshotListener { q, erro ->
+            if (erro != null) Log.w(TAG, "ouvindo lista", erro)
+            if (q != null) trySend(q.documents)
+        }
+        awaitClose { ouvinte.remove() }
+    }
+
+    /** Coleção dentro do casal: `noCasal(s, "datas")`. */
+    fun noCasal(s: Sessao.Juntos, colecao: String): CollectionReference = db.collection("casais/${s.casalId}/$colecao")
+
+    /**
+     * Escrita direta, sem esperar o servidor: sem internet o Firestore guarda e manda depois,
+     * e a tela já mostra o valor novo.
+     */
+    fun semEsperar(oque: String, escrita: Task<*>) {
+        escrita.addOnFailureListener { Log.w(TAG, oque, it) }
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun juntos(uid: String, casal: DocumentSnapshot): Sessao.Juntos? {
         val outro = (casal.get("membros") as? List<String>)?.firstOrNull { it != uid } ?: return null
-        val nome = (casal.get("nomes") as? Map<String, String>)?.get(outro) ?: return null
-        return Sessao.Juntos(uid, casal.id, outro, nome)
+        val nomes = casal.get("nomes") as? Map<String, String> ?: return null
+        val cores = casal.get("cores") as? Map<String, String> ?: emptyMap()
+        val ossinhos = casal.get("ossinhos") as? Map<String, Number> ?: emptyMap()
+        return Sessao.Juntos(
+            uid = uid,
+            casalId = casal.id,
+            meuNome = nomes[uid] ?: return null,
+            outroUid = outro,
+            outroNome = nomes[outro] ?: return null,
+            minhaCor = Paleta.de(cores[uid]),
+            corDoOutro = Paleta.de(cores[outro]),
+            ossinhos = ossinhos[uid]?.toInt() ?: 0,
+            ossinhosDoOutro = ossinhos[outro]?.toInt() ?: 0,
+            sequencia = Sequencia(casal.getLong("sequencia.dias")?.toInt() ?: 0, casal.getString("sequencia.ultimoDia")),
+            fuso = casal.getString("fuso") ?: "America/Sao_Paulo",
+        )
     }
 
     /** Leitura única, para quando o app acorda em segundo plano. */
@@ -164,49 +192,49 @@ object Nuvem {
     data class Convite(val codigo: String, val expiraEm: Long)
 
     suspend fun criarConvite(): Convite {
-        val r = chamar("criarConvite", null)
+        val r = chamar("criarConvite")
         return Convite(r["codigo"] as String, (r["expiraEm"] as Number).toLong())
     }
 
     suspend fun aceitarConvite(codigo: String) {
-        chamar("aceitarConvite", mapOf("codigo" to codigo))
+        chamar("aceitarConvite", mapOf("codigo" to codigo, "fuso" to TimeZone.getDefault().id))
     }
 
+    suspend fun trocarCores() {
+        chamar("trocarCores")
+    }
+
+    // ---- servidor ----
+
+    /** Chama uma Function. Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo. */
     @Suppress("UNCHECKED_CAST")
-    private suspend fun chamar(nome: String, dados: Any?): Map<String, Any?> = try {
-        funcoes.getHttpsCallable(nome).call(dados).await().data as Map<String, Any?>
+    suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = try {
+        funcoes.getHttpsCallable(nome).call(dados).await().data as? Map<String, Any?> ?: emptyMap()
     } catch (e: FirebaseFunctionsException) {
         val motivo = (e.details as? Map<String, Any?>)?.get("motivo") as? String
-        throw if (motivo != null) FalhaDeConvite(motivo) else e
+        throw if (motivo != null) FalhaDeRegra(motivo) else e
     }
 
     // ---- desenhos ----
 
-    private fun desenhos(casalId: String) = db.collection("casais/$casalId/desenhos")
-
-    /** Sem internet, o Firestore guarda e manda quando voltar; por isso não se espera o servidor. */
-    fun enviar(s: Sessao.Juntos, desenho: Desenho) {
-        desenhos(s.casalId).add(
+    fun enviar(s: Sessao.Juntos, desenho: Desenho) = semEsperar(
+        "enviando desenho",
+        noCasal(s, "desenhos").add(
             mapOf(
                 "autor" to s.uid,
                 "papel" to desenho.papel,
                 "tracos" to desenho.tracos.paraTexto(),
                 "criadoEm" to FieldValue.serverTimestamp(),
             ),
-        ).addOnFailureListener { Log.w(TAG, "enviando desenho", it) }
-    }
+        ),
+    )
 
-    fun recentes(casalId: String): Flow<List<DesenhoGuardado>> = callbackFlow {
-        val ouvinte = desenhos(casalId).orderBy("criadoEm", Query.Direction.DESCENDING).limit(30)
-            .addSnapshotListener { q, erro ->
-                if (erro != null) Log.w(TAG, "ouvindo desenhos", erro)
-                if (q != null) trySend(q.documents.mapNotNull(::ler))
-            }
-        awaitClose { ouvinte.remove() }
-    }
+    fun recentes(s: Sessao.Juntos): Flow<List<DesenhoGuardado>> =
+        lista(noCasal(s, "desenhos").orderBy("criadoEm", Query.Direction.DESCENDING).limit(30))
+            .map { it.mapNotNull(::ler) }
 
     suspend fun ultimoDoOutro(s: Sessao.Juntos): DesenhoGuardado? =
-        desenhos(s.casalId).whereEqualTo("autor", s.outroUid)
+        noCasal(s, "desenhos").whereEqualTo("autor", s.outroUid)
             .orderBy("criadoEm", Query.Direction.DESCENDING).limit(1)
             .get(Source.SERVER).await().documents.firstOrNull()?.let(::ler)
 

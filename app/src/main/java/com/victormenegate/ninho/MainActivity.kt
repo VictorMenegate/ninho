@@ -10,26 +10,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.victormenegate.ninho.tela.App
-import com.victormenegate.ninho.tela.TemaNinho
 
 class MainActivity : ComponentActivity() {
-    private var desenhando by mutableStateOf(false)
+    /** Tela pedida por um aviso, widget ou atalho; o app consome assim que puder abrir. */
+    private var pedida by mutableStateOf<Rota?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        desenhando = savedInstanceState?.getBoolean(DESENHAR) ?: intent.getBooleanExtra(DESENHAR, false)
-        setContent { TemaNinho { App(desenhando) { desenhando = it } } }
+        if (savedInstanceState == null) pedida = rotaDe(intent)
+        setContent { App(pedida) { pedida = null } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasExtra(DESENHAR)) desenhando = intent.getBooleanExtra(DESENHAR, false)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(DESENHAR, desenhando)
+        rotaDe(intent)?.let { pedida = it }
     }
 
     override fun onStart() {
@@ -42,16 +37,18 @@ class MainActivity : ComponentActivity() {
         naFrente = false
     }
 
+    private fun rotaDe(intent: Intent) = Rota.de(intent.getStringExtra(TELA))
+
     companion object {
-        private const val DESENHAR = "desenhar"
+        private const val TELA = "tela"
 
         @Volatile var naFrente = false
             private set
 
-        fun abrir(c: Context, desenhar: Boolean): Intent = Intent(c, MainActivity::class.java)
-            // Ação própria: sem ela, widget e notificação dividiriam o mesmo PendingIntent.
-            .setAction(if (desenhar) "ninho.DESENHAR" else "ninho.VER")
-            .putExtra(DESENHAR, desenhar)
+        fun abrir(c: Context, rota: Rota): Intent = Intent(c, MainActivity::class.java)
+            // Ação própria por tela: sem ela, dois avisos dividiriam o mesmo PendingIntent.
+            .setAction("ninho.${rota.name}")
+            .putExtra(TELA, rota.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

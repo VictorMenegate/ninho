@@ -27,11 +27,89 @@ service cloud.firestore {
 
       allow get: if request.auth != null && request.auth.uid in resource.data.membros;
 
+      // O que mexe em ossinhos ou no filhote passa pelas Functions; o app só lê.
+      match /filhote/{doc} { allow read: if souDoCasal(); }
+      match /pedidos/{pedido} { allow read: if souDoCasal(); }
+      match /guardados/{vale} { allow read: if souDoCasal(); }
+      match /recados/{recado} { allow read: if souDoCasal(); }
+
+      match /humores/{id} {
+        allow read: if souDoCasal();
+        allow create, update: if souDoCasal() && humorValido(id, request.resource.data);
+      }
+
+      match /datas/{data} {
+        allow read, delete: if souDoCasal();
+        allow create: if souDoCasal() && dataValida(request.resource.data)
+          && request.resource.data.autor == request.auth.uid;
+        allow update: if souDoCasal() && dataValida(request.resource.data)
+          && request.resource.data.autor == resource.data.autor;
+      }
+
+      match /afazeres/{afazer} {
+        allow read, delete: if souDoCasal();
+        allow create: if souDoCasal() && afazerValido(request.resource.data)
+          && request.resource.data.autor == request.auth.uid;
+        allow update: if souDoCasal() && afazerValido(request.resource.data)
+          && request.resource.data.autor == resource.data.autor;
+      }
+
+      // Vale que uma pessoa oferece para a outra comprar com ossinhos.
+      match /vales/{vale} {
+        allow read: if souDoCasal();
+        allow create: if souDoCasal() && valeValido(request.resource.data);
+        allow delete: if souDoCasal() && resource.data.de == request.auth.uid;
+      }
+
       match /desenhos/{desenho} {
         allow read: if souDoCasal();
         allow create: if souDoCasal() && desenhoValido(request.resource.data);
         allow delete: if souDoCasal() && resource.data.autor == request.auth.uid;
       }
+    }
+
+    function texto(t, maximo) {
+      return t is string && t.size() > 0 && t.size() <= maximo;
+    }
+
+    function dia(d) {
+      return d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function humorValido(id, d) {
+      return d.keys().hasOnly(['autor', 'dia', 'humor', 'frase', 'em'])
+        && d.autor == request.auth.uid
+        && dia(d.dia)
+        && id == d.dia + '_' + request.auth.uid
+        && d.humor in ['apaixonado', 'feliz', 'tranquilo', 'cansado', 'triste', 'bravo']
+        && d.frase is string && d.frase.size() <= 140
+        && d.em == request.time;
+    }
+
+    function dataValida(d) {
+      return d.keys().hasOnly(['titulo', 'dia', 'todoAno', 'icone', 'autor', 'em'])
+        && texto(d.titulo, 60)
+        && dia(d.dia)
+        && d.todoAno is bool
+        && texto(d.icone, 20)
+        && d.em is timestamp;
+    }
+
+    function afazerValido(d) {
+      return d.keys().hasOnly(['texto', 'feito', 'dia', 'autor', 'feitoPor', 'em'])
+        && texto(d.texto, 120)
+        && d.feito is bool
+        && (d.dia == null || dia(d.dia))
+        && (d.feitoPor == null || d.feitoPor == request.auth.uid || d.feitoPor == resource.data.feitoPor)
+        && d.em is timestamp;
+    }
+
+    function valeValido(d) {
+      return d.keys().hasOnly(['titulo', 'preco', 'de', 'em'])
+        && texto(d.titulo, 60)
+        && d.preco is int && d.preco >= 1 && d.preco <= 200
+        && d.de == request.auth.uid
+        && d.em == request.time;
     }
 
     function desenhoValido(d) {

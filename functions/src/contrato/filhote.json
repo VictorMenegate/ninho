@@ -1,0 +1,45 @@
+{
+  "horasAteZero": { "barriga": 30, "energia": 40, "carinho": 36, "banho": 96 },
+  "acoes": {
+    "carinho": { "esperaMin": 1, "xp": 2, "ossinhos": 0, "efeito": { "carinho": 12 } },
+    "comer": { "esperaMin": 0, "xp": 3, "ossinhos": 0, "efeito": {} },
+    "banho": { "esperaMin": 60, "xp": 10, "ossinhos": 2, "efeito": { "banho": 100, "energia": -4 } },
+    "dormir": { "esperaMin": 90, "xp": 8, "ossinhos": 0, "efeito": { "energia": 100 } },
+    "bolinha": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 14, "energia": -10, "barriga": -5, "banho": -6 } },
+    "cabo": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 14, "energia": -8, "barriga": -4 } },
+    "passeio": { "esperaMin": 60, "xp": 15, "ossinhos": 5, "efeito": { "carinho": 20, "energia": -18, "barriga": -10, "banho": -15 } },
+    "truque": { "esperaMin": 1, "xp": 4, "ossinhos": 0, "efeito": { "carinho": 5, "energia": -2 } }
+  },
+  "truques": [
+    { "id": "sentar", "nome": "Senta", "nivel": 1 },
+    { "id": "pata", "nome": "Dá a pata", "nivel": 1 },
+    { "id": "latir", "nome": "Fala", "nivel": 2 },
+    { "id": "deitar", "nome": "Deita", "nivel": 3 },
+    { "id": "rolar", "nome": "Rola", "nivel": 4 }
+  ],
+  "vezesParaAprender": 5,
+  "xpPorNivel": 40,
+  "itens": [
+    { "id": "racao", "tipo": "comida", "nome": "Ração", "preco": 0, "efeito": { "barriga": 45 } },
+    { "id": "cenoura", "tipo": "comida", "nome": "Cenoura", "preco": 2, "efeito": { "barriga": 20, "carinho": 5 } },
+    { "id": "biscoito", "tipo": "comida", "nome": "Biscoito", "preco": 3, "efeito": { "barriga": 15, "carinho": 15 } },
+    { "id": "melancia", "tipo": "comida", "nome": "Melancia", "preco": 4, "efeito": { "barriga": 25, "carinho": 10 } },
+    { "id": "osso", "tipo": "comida", "nome": "Osso", "preco": 6, "efeito": { "barriga": 30, "carinho": 25 } },
+    { "id": "bolo", "tipo": "comida", "nome": "Bolo", "preco": 12, "efeito": { "barriga": 60, "carinho": 40 } },
+    { "id": "flor", "tipo": "roupa", "lugar": "cabeca", "nome": "Flor", "preco": 10 },
+    { "id": "laco", "tipo": "roupa", "lugar": "cabeca", "nome": "Laço", "preco": 12 },
+    { "id": "festa", "tipo": "roupa", "lugar": "cabeca", "nome": "Chapéu de festa", "preco": 18 },
+    { "id": "gorro", "tipo": "roupa", "lugar": "cabeca", "nome": "Gorro", "preco": 25 },
+    { "id": "coroa", "tipo": "roupa", "lugar": "cabeca", "nome": "Coroa", "preco": 60 },
+    { "id": "oculos", "tipo": "roupa", "lugar": "rosto", "nome": "Óculos", "preco": 25 },
+    { "id": "bandana-azul", "tipo": "roupa", "lugar": "pescoco", "nome": "Bandana azul", "preco": 15 },
+    { "id": "bandana-roxa", "tipo": "roupa", "lugar": "pescoco", "nome": "Bandana roxa", "preco": 15 },
+    { "id": "gravata", "tipo": "roupa", "lugar": "pescoco", "nome": "Gravatinha", "preco": 18 },
+    { "id": "cachecol", "tipo": "roupa", "lugar": "pescoco", "nome": "Cachecol", "preco": 22 },
+    { "id": "sala", "tipo": "cenario", "nome": "Sala", "preco": 0 },
+    { "id": "quintal", "tipo": "cenario", "nome": "Quintal", "preco": 40 },
+    { "id": "praia", "tipo": "cenario", "nome": "Praia", "preco": 60 },
+    { "id": "neve", "tipo": "cenario", "nome": "Neve", "preco": 60 },
+    { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 }
+  ]
+}

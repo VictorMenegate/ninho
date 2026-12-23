@@ -1,4 +1,4 @@
-package com.victormenegate.ninho.tela
+package com.victormenegate.ninho.desenho
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
@@ -9,8 +9,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import com.victormenegate.ninho.desenho.Desenho
-import com.victormenegate.ninho.desenho.Pintor
 
 @Composable
 fun Folha(desenho: Desenho, modifier: Modifier = Modifier) {

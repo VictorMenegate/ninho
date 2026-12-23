@@ -68,7 +68,7 @@ fun TelaEntrar() {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Lago).safeDrawingPadding().padding(28.dp),
+        Modifier.fillMaxSize().background(paleta.forte.face).safeDrawingPadding().padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
@@ -78,7 +78,7 @@ fun TelaEntrar() {
         Spacer(Modifier.weight(1f))
         erro?.let { Text(it, Modifier.padding(bottom = 12.dp), color = Color.White) }
 
-        val cores = ButtonDefaults.buttonColors(containerColor = Mel, contentColor = Tinta)
+        val cores = ButtonDefaults.buttonColors(containerColor = Mel.face, contentColor = Mel.texto)
         if (BuildConfig.EMULADOR) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (nome in listOf("Ana", "Beto")) {

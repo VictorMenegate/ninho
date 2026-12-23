@@ -1,22 +1,15 @@
 import { randomInt } from 'node:crypto';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { meuCasal, type Pessoa } from '../comum/chamada.js';
+import { fusoValido } from '../comum/dias.js';
+import { ErroDeRegra } from '../comum/erros.js';
+import { novoFilhote } from '../filhote/contrato.js';
 
 export const VALIDADE_MS = 10 * 60_000;
 export const MAX_ERROS = 8;
 export const JANELA_ERROS_MS = 60 * 60_000;
 
 export type Motivo = 'ja-tem-casal' | 'codigo-invalido' | 'proprio-codigo' | 'muitas-tentativas';
-
-export class ErroDeConvite extends Error {
-  constructor(readonly motivo: Motivo) {
-    super(motivo);
-  }
-}
-
-export interface Pessoa {
-  uid: string;
-  nome: string;
-}
 
 const sortear = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
@@ -28,7 +21,7 @@ export async function criarConvite(db: Firestore, eu: Pessoa, agora = Date.now()
     const convite = db.doc(`convites/${codigo}`);
     const criado = await db.runTransaction(async (tx) => {
       const [u, c] = await tx.getAll(usuario, convite);
-      if (u!.get('casalId')) throw new ErroDeConvite('ja-tem-casal');
+      if (u!.get('casalId')) throw new ErroDeRegra<Motivo>('ja-tem-casal');
       if (c!.exists && c!.get('expira').toMillis() > agora) return false;
 
       const anterior = u!.get('convite') as string | undefined;
@@ -42,7 +35,7 @@ export async function criarConvite(db: Firestore, eu: Pessoa, agora = Date.now()
   throw new Error('nenhum código livre');
 }
 
-export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, agora = Date.now()) {
+export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, fuso?: unknown, agora = Date.now()) {
   const meu = db.doc(`usuarios/${eu.uid}`);
   const minhasTentativas = db.doc(`tentativas/${eu.uid}`);
   const convite = db.doc(`convites/${codigo}`);
@@ -74,8 +67,14 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
     tx.create(casal, {
       membros: [dono, eu.uid],
       nomes: { [dono]: c!.get('nome'), [eu.uid]: eu.nome },
+      // Quem convida começa azul; os dois trocam nos ajustes.
+      cores: { [dono]: 'azul', [eu.uid]: 'roxo' },
+      ossinhos: { [dono]: 0, [eu.uid]: 0 },
+      sequencia: { dias: 0, ultimoDia: null },
+      fuso: fusoValido(fuso),
       criadoEm: FieldValue.serverTimestamp(),
     });
+    tx.create(casal.collection('filhote').doc('atual'), novoFilhote(agora));
     tx.set(outro, { casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
     tx.set(meu, { nome: eu.nome, casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
     tx.delete(convite);
@@ -84,6 +83,14 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
     return { casalId: casal.id };
   });
 
-  if ('motivo' in r) throw new ErroDeConvite(r.motivo);
+  if ('motivo' in r) throw new ErroDeRegra<Motivo>(r.motivo);
   return r;
+}
+
+export async function trocarCores(db: Firestore, eu: Pessoa) {
+  await db.runTransaction(async (tx) => {
+    const { ref, doc, outro } = await meuCasal(db, tx, eu.uid);
+    const minha = (doc.get('cores') as Record<string, string> | undefined)?.[eu.uid] ?? 'azul';
+    tx.update(ref, { cores: { [eu.uid]: minha === 'azul' ? 'roxo' : 'azul', [outro]: minha } });
+  });
 }

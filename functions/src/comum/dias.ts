@@ -1,0 +1,24 @@
+export const FUSO_PADRAO = 'America/Sao_Paulo';
+
+export function fusoValido(fuso: unknown): string {
+  if (typeof fuso !== 'string' || fuso.length > 60) return FUSO_PADRAO;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: fuso });
+    return fuso;
+  } catch {
+    return FUSO_PADRAO;
+  }
+}
+
+/** Dia do calendário no fuso do casal, como `2026-12-23`. */
+export function diaEm(fuso: string, agora: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    agora,
+  );
+}
+
+export function diaAnterior(dia: string): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}

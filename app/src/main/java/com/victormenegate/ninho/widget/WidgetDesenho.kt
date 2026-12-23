@@ -31,6 +31,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.victormenegate.ninho.MainActivity
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.aviso.Recebido
 
 class WidgetDesenho : GlanceAppWidget() {
@@ -40,8 +41,8 @@ class WidgetDesenho : GlanceAppWidget() {
         Box(
             modifier = GlanceModifier.fillMaxSize()
                 .cornerRadius(28.dp)
-                .background(recebido?.let { Color(it.papel) } ?: Color(0xFFEDF4F1))
-                .clickable(actionStartActivity(MainActivity.abrir(context, desenhar = true))),
+                .background(recebido?.let { Color(it.papel) } ?: Color(0xFFE3EFFF))
+                .clickable(actionStartActivity(MainActivity.abrir(context, Rota.DESENHAR))),
             contentAlignment = Alignment.Center,
         ) {
             if (recebido == null) {
@@ -68,7 +69,7 @@ class WidgetDesenho : GlanceAppWidget() {
     }
 
     private fun texto(tamanho: Int) =
-        TextStyle(color = ColorProvider(Color(0xFF1D3B40)), fontSize = tamanho.sp, fontWeight = FontWeight.Medium)
+        TextStyle(color = ColorProvider(Color(0xFF24304D)), fontSize = tamanho.sp, fontWeight = FontWeight.Medium)
 }
 
 class ReceptorDoWidget : GlanceAppWidgetReceiver() {

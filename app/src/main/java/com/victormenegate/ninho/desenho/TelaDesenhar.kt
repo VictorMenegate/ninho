@@ -1,4 +1,4 @@
-package com.victormenegate.ninho.tela
+package com.victormenegate.ninho.desenho
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,17 +42,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.victormenegate.ninho.desenho.Desenho
-import com.victormenegate.ninho.desenho.LADO
-import com.victormenegate.ninho.desenho.MAX_TEXTO
-import com.victormenegate.ninho.desenho.Traco
-import com.victormenegate.ninho.desenho.paraTexto
+import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.paleta
 import kotlin.math.abs
 
+private val Tinta = Color(0xFF24304D)
 private val CANETAS = listOf(
-    "Tinta" to Tinta, "Coral" to Coral, "Mel" to Mel, "Folha" to Color(0xFF4F9D5B),
+    "Tinta" to Tinta, "Coral" to Color(0xFFE8655A), "Mel" to Color(0xFFFFC145), "Folha" to Color(0xFF4F9D5B),
     "Céu" to Color(0xFF3F8FD2), "Uva" to Color(0xFF8A5BB8), "Branco" to Color.White,
 )
 private val PAPEIS = listOf(
@@ -71,7 +70,8 @@ class Rascunho : ViewModel() {
 }
 
 @Composable
-fun TelaDesenhar(s: Sessao.Juntos, r: Rascunho = viewModel(), fechar: () -> Unit) {
+fun TelaDesenhar(s: Sessao.Juntos, nav: Navegador, r: Rascunho = viewModel()) {
+    val fechar = nav::voltar
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -123,7 +123,7 @@ fun TelaDesenhar(s: Sessao.Juntos, r: Rascunho = viewModel(), fechar: () -> Unit
             },
             Modifier.fillMaxWidth().heightIn(min = 60.dp),
             enabled = r.tracos.isNotEmpty(),
-            colors = ButtonDefaults.buttonColors(containerColor = Mel, contentColor = Tinta),
+            colors = ButtonDefaults.buttonColors(containerColor = Mel.face, contentColor = Mel.texto),
         ) { Text("Mandar") }
     }
 }
@@ -176,7 +176,7 @@ private fun Bolinha(nome: String, escolhida: Boolean, cor: Color, aoTocar: () ->
 ) {
     Box(
         Modifier.size(lado).background(cor, CircleShape)
-            .border(if (escolhida) 3.dp else 1.dp, if (escolhida) Lago else MaterialTheme.colorScheme.outline, CircleShape),
+            .border(if (escolhida) 3.dp else 1.dp, if (escolhida) paleta.forte.face else MaterialTheme.colorScheme.outline, CircleShape),
         contentAlignment = Alignment.Center,
     ) { dentro() }
 }

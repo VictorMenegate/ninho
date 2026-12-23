@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { diaAnterior, diaEm, fusoValido } from '../src/comum/dias.js';
+
+describe('dias', () => {
+  it('usa o fuso do casal, não o do servidor', () => {
+    const agora = Date.parse('2026-12-24T01:30:00Z');
+    expect(diaEm('America/Sao_Paulo', agora)).toBe('2026-12-23');
+    expect(diaEm('Europe/Lisbon', agora)).toBe('2026-12-24');
+  });
+
+  it('volta um dia por cima de mês, ano e bissexto', () => {
+    expect(diaAnterior('2027-01-01')).toBe('2026-12-31');
+    expect(diaAnterior('2028-03-01')).toBe('2028-02-29');
+  });
+
+  it('troca fuso inventado pelo padrão', () => {
+    expect(fusoValido('Asia/Tokyo')).toBe('Asia/Tokyo');
+    for (const ruim of ['Marte/Base', '', null, 3]) expect(fusoValido(ruim)).toBe('America/Sao_Paulo');
+  });
+});

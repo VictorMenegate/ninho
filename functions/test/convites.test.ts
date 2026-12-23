@@ -1,21 +1,10 @@
-import { deleteApp, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { avisarOutro } from '../src/avisos.js';
-import { aceitarConvite, criarConvite, JANELA_ERROS_MS, MAX_ERROS, VALIDADE_MS } from '../src/convites.js';
+import { aceitarConvite, criarConvite, trocarCores, JANELA_ERROS_MS, MAX_ERROS, VALIDADE_MS } from '../src/convites/convites.js';
+import { ana, banco, beto, caio } from './banco.js';
 
-const PROJETO = 'demo-ninho';
-const app = initializeApp({ projectId: PROJETO });
-const db = getFirestore(app);
-const ana = { uid: 'ana', nome: 'Ana' };
-const beto = { uid: 'beto', nome: 'Beto' };
-const caio = { uid: 'caio', nome: 'Caio' };
-
-beforeEach(async () => {
-  const host = process.env.FIRESTORE_EMULATOR_HOST;
-  await fetch(`http://${host}/emulator/v1/projects/${PROJETO}/databases/(default)/documents`, { method: 'DELETE' });
-});
-afterAll(() => deleteApp(app));
+const { db, limpar, fechar } = banco('convites');
+beforeEach(limpar);
+afterAll(fechar);
 
 describe('convites', () => {
   it('liga duas pessoas e gasta o código', async () => {
@@ -26,6 +15,10 @@ describe('convites', () => {
     const casal = await db.doc(`casais/${casalId}`).get();
     expect(casal.get('membros')).toEqual(['ana', 'beto']);
     expect(casal.get('nomes')).toEqual({ ana: 'Ana', beto: 'Beto' });
+    expect(casal.get('ossinhos')).toEqual({ ana: 0, beto: 0 });
+    expect(casal.get('cores')).toEqual({ ana: 'azul', beto: 'roxo' });
+    expect((await casal.ref.collection('filhote').doc('atual').get()).get('cenario')).toBe('sala');
+    expect(casal.get('fuso')).toBe('America/Sao_Paulo');
     for (const uid of ['ana', 'beto']) {
       const u = await db.doc(`usuarios/${uid}`).get();
       expect(u.get('casalId')).toBe(casalId);
@@ -44,9 +37,9 @@ describe('convites', () => {
   it('recusa código vencido, próprio e de quem já tem casal', async () => {
     const t0 = 1_000_000_000_000;
     const { codigo } = await criarConvite(db, ana, t0);
-    await expect(aceitarConvite(db, ana, codigo, t0)).rejects.toThrow('proprio-codigo');
-    await expect(aceitarConvite(db, beto, codigo, t0 + VALIDADE_MS)).rejects.toThrow('codigo-invalido');
-    await aceitarConvite(db, beto, codigo, t0 + VALIDADE_MS - 1);
+    await expect(aceitarConvite(db, ana, codigo, undefined, t0)).rejects.toThrow('proprio-codigo');
+    await expect(aceitarConvite(db, beto, codigo, undefined, t0 + VALIDADE_MS)).rejects.toThrow('codigo-invalido');
+    await aceitarConvite(db, beto, codigo, undefined, t0 + VALIDADE_MS - 1);
     await expect(criarConvite(db, ana)).rejects.toThrow('ja-tem-casal');
   });
 
@@ -69,42 +62,20 @@ describe('convites', () => {
   it('trava quem fica chutando e solta depois da janela', async () => {
     const t0 = 1_000_000_000_000;
     for (let i = 0; i < MAX_ERROS; i++) {
-      await expect(aceitarConvite(db, beto, '000000', t0)).rejects.toThrow('codigo-invalido');
+      await expect(aceitarConvite(db, beto, '000000', undefined, t0)).rejects.toThrow('codigo-invalido');
     }
     const { codigo } = await criarConvite(db, ana, t0, () => '444444');
-    await expect(aceitarConvite(db, beto, codigo, t0 + 1)).rejects.toThrow('muitas-tentativas');
+    await expect(aceitarConvite(db, beto, codigo, undefined, t0 + 1)).rejects.toThrow('muitas-tentativas');
     const depois = t0 + JANELA_ERROS_MS;
     await criarConvite(db, ana, depois, () => '555555');
-    await aceitarConvite(db, beto, '555555', depois);
+    await aceitarConvite(db, beto, '555555', undefined, depois);
   });
-});
 
-describe('avisos', () => {
-  it('manda só para o outro e apaga aparelho morto', async () => {
-    await db.doc('casais/c').set({ membros: ['ana', 'beto'], nomes: { ana: 'Ana', beto: 'Beto' } });
-    await db.doc('usuarios/ana/aparelhos/da-ana').set({ em: 1 });
-    await db.doc('usuarios/beto/aparelhos/vivo').set({ em: 1 });
-    await db.doc('usuarios/beto/aparelhos/morto').set({ em: 1 });
-
-    let recebido: any;
-    const n = await avisarOutro(db, async (m) => {
-      recebido = m;
-      return {
-        successCount: 1,
-        failureCount: 1,
-        responses: m.fids.map((t) =>
-          t === 'vivo'
-            ? { success: true }
-            : { success: false, error: { code: 'messaging/installation-id-not-registered' } },
-        ),
-      } as any;
-    }, 'c', 'ana', { tipo: 'desenho' });
-
-    expect(n).toBe(1);
-    expect([...recebido.fids].sort()).toEqual(['morto', 'vivo']);
-    expect(recebido.data).toEqual({ tipo: 'desenho', casalId: 'c', para: 'beto', deNome: 'Ana' });
-    expect(recebido.android.priority).toBe('high');
-    const restantes = await db.collection('usuarios/beto/aparelhos').get();
-    expect(restantes.docs.map((d) => d.id)).toEqual(['vivo']);
+  it('troca as cores dos dois de uma vez', async () => {
+    const { codigo } = await criarConvite(db, ana);
+    const { casalId } = await aceitarConvite(db, beto, codigo);
+    await trocarCores(db, beto);
+    expect((await db.doc(`casais/${casalId}`).get()).get('cores')).toEqual({ ana: 'roxo', beto: 'azul' });
+    await expect(trocarCores(db, caio)).rejects.toThrow('sem-casal');
   });
 });

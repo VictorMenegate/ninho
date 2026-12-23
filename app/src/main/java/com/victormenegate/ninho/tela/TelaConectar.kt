@@ -34,7 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.victormenegate.ninho.nuvem.FalhaDeConvite
+import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Nuvem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -65,7 +65,7 @@ fun TelaConectar() {
             acao()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: FalhaDeConvite) {
+        } catch (e: FalhaDeRegra) {
             erro = when (e.motivo) {
                 "proprio-codigo" -> "Esse código é seu. Quem digita é a outra pessoa."
                 "muitas-tentativas" -> "Muitas tentativas. Espere uma hora."
@@ -86,20 +86,20 @@ fun TelaConectar() {
     ) {
         Text("Conectar vocês dois", style = MaterialTheme.typography.headlineSmall)
 
-        Surface(shape = MaterialTheme.shapes.large, color = Mel) {
+        Surface(shape = MaterialTheme.shapes.large, color = Mel.face) {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val codigo = meuCodigo?.takeIf { agora < expiraEm }
-                Text("Mande seu código", style = MaterialTheme.typography.titleMedium, color = Tinta)
+                Text("Mande seu código", style = MaterialTheme.typography.titleMedium, color = paleta.tinta)
                 if (codigo != null) {
                     val falta = (expiraEm - agora) / 1000
                     Text(
                         "${codigo.take(3)} ${codigo.drop(3)}",
                         style = MaterialTheme.typography.displaySmall.copy(fontSize = 52.sp, lineHeight = 56.sp),
-                        color = Tinta,
+                        color = paleta.tinta,
                     )
-                    Text("Vale por %d:%02d".format(falta / 60, falta % 60), color = Tinta)
+                    Text("Vale por %d:%02d".format(falta / 60, falta % 60), color = paleta.tinta)
                 }
-                val cores = ButtonDefaults.buttonColors(containerColor = Tinta, disabledContainerColor = Tinta, disabledContentColor = Nevoa)
+                val cores = ButtonDefaults.buttonColors(containerColor = paleta.tinta)
                 Button(
                     onClick = {
                         if (codigo == null) tentar {

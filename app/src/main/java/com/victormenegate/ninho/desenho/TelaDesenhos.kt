@@ -1,4 +1,4 @@
-package com.victormenegate.ninho.tela
+package com.victormenegate.ninho.desenho
 
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
@@ -48,20 +48,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.aviso.Recebido
 import com.victormenegate.ninho.aviso.receber
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.widget.ReceptorDoWidget
 import kotlinx.coroutines.launch
 
 @Composable
-fun TelaCasa(s: Sessao.Juntos, desenhar: () -> Unit) {
+fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador) {
     val contexto = LocalContext.current
     val escopo = rememberCoroutineScope()
-    val fluxo = remember(s.casalId) { Nuvem.recentes(s.casalId) }
+    val fluxo = remember(s.casalId) { Nuvem.recentes(s) }
     val recentes by fluxo.collectAsStateWithLifecycle(null)
     val doOutro = recentes?.firstOrNull { it.autor == s.outroUid }
 
@@ -127,9 +130,9 @@ fun TelaCasa(s: Sessao.Juntos, desenhar: () -> Unit) {
         }
 
         Button(
-            desenhar,
+            { nav.abrir(Rota.DESENHAR) },
             Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 60.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Mel, contentColor = Tinta),
+            colors = ButtonDefaults.buttonColors(containerColor = Mel.face, contentColor = Mel.texto),
         ) { Text("Desenhar para ${s.outroNome}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
