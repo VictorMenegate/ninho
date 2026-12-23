@@ -102,6 +102,9 @@ fun FilhoteAnimado(
 
 const val CHAO = .92f
 
+/** Meio da boca, em fração do quadro, com ele sentado de frente. */
+val BOCA = Offset(.54f, .38f)
+
 private fun DrawScope.vestir(imagem: ImageBitmap, a: Ancora) {
     val largura = a.escala * size.width
     val altura = largura * imagem.height / imagem.width
