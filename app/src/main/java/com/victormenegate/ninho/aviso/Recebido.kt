@@ -6,11 +6,13 @@ import android.graphics.BitmapFactory
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import com.victormenegate.ninho.desenho.paraBitmap
+import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.WidgetDesenho
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,33 +37,50 @@ object Recebido {
         return Atual(notas(c).getString("nome", "").orEmpty(), notas(c).getInt("papel", -1), imagem)
     }
 
-    /** Busca o último desenho do outro. Devolve algo só quando ele é novo neste aparelho. */
-    suspend fun sincronizar(c: Context): Atual? = trava.withLock {
+    /** Busca o último desenho do outro e chama [avisar] se ele for novidade neste aparelho. */
+    suspend fun sincronizar(c: Context, avisar: (Atual) -> Unit) = trava.withLock {
         withContext(Dispatchers.IO) {
-            val sessao = Nuvem.sessaoAgora() ?: return@withContext null
-            val ultimo = Nuvem.ultimoDoOutro(sessao) ?: return@withContext null
-            if (ultimo.id == notas(c).getString("id", null)) return@withContext null
-
-            val imagem = ultimo.desenho.paraBitmap(LADO_PX)
-            // Troca de uma vez, para o widget nunca pegar meio arquivo.
-            val novo = File(c.filesDir, "recebido.tmp")
-            novo.outputStream().use { imagem.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            check(novo.renameTo(arquivo(c)))
-            notas(c).edit(commit = true) {
-                putString("id", ultimo.id)
-                putString("nome", sessao.outroNome)
-                putInt("papel", ultimo.desenho.papel)
-            }
-            mudou(c)
-            Atual(sessao.outroNome, ultimo.desenho.papel, imagem)
+            val sessao = Nuvem.sessaoAgora() ?: return@withContext
+            val ultimo = Nuvem.ultimoDoOutro(sessao)
+            // Daqui em diante vai até o fim: gravado e não avisado, o desenho nunca mais seria novidade.
+            withContext(NonCancellable) { if (guardar(c, sessao.outroNome, ultimo, avisar)) mudou(c) }
         }
+    }
+
+    /**
+     * Devolve se o widget tem o que redesenhar. Novidade é o desenho feito depois do último que este
+     * aparelho viu: apagado o mais novo, o anterior volta ao widget calado.
+     */
+    internal fun guardar(c: Context, nome: String, ultimo: DesenhoGuardado?, avisar: (Atual) -> Unit): Boolean {
+        val notas = notas(c)
+        if (ultimo?.id == notas.getString("id", null)) return false
+        if (ultimo == null) {
+            arquivo(c).delete()
+            notas.edit(commit = true) { remove("id") }
+            return true
+        }
+        val imagem = ultimo.desenho.paraBitmap(LADO_PX)
+        // Troca de uma vez, para o widget nunca pegar meio arquivo.
+        val novo = File(c.filesDir, "recebido.tmp")
+        novo.outputStream().use { imagem.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        check(novo.renameTo(arquivo(c)))
+        // Num celular novo, o que já existia antes dele também não é novidade.
+        val visto = notas.getLong("em", c.packageManager.getPackageInfo(c.packageName, 0).firstInstallTime)
+        notas.edit(commit = true) {
+            putString("id", ultimo.id)
+            putString("nome", nome)
+            putInt("papel", ultimo.desenho.papel)
+            putLong("em", maxOf(visto, ultimo.em))
+        }
+        if (ultimo.em > visto) avisar(Atual(nome, ultimo.desenho.papel, imagem))
+        return true
     }
 
     /** Chamado ao sair da conta: limpa o que todos os widgets guardam. */
     suspend fun esquecer(c: Context) {
         trava.withLock {
             arquivo(c).delete()
-            notas(c).edit(commit = true) { clear() }
+            notas(c).edit(commit = true) { clear().putLong("em", System.currentTimeMillis()) }
             mudou(c)
         }
         Retrato.esquecer(c)

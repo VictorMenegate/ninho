@@ -1,7 +1,6 @@
 <resources>
-    <color name="papel">#EDF4F1</color>
-    <color name="mel">#F4B63F</color>
-    <color name="fundo_icone">#2F6F73</color>
+    <!-- O creme do app: não é a cor de nenhum dos dois, e a tela de carregar é igual. -->
+    <color name="papel">#FFF6E3</color>
     <style name="Theme.Ninho" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/papel</item>
     </style>

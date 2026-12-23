@@ -21,8 +21,7 @@ class CarimboTest {
 
     @Test fun `desfazer tira o carimbo inteiro`() {
         val r = Rascunho()
-        r.marcar()
-        r.tracos.addAll(Carimbo.PATA.tracos(500, 500, 100, -1))
+        r.colar(Carimbo.PATA.tracos(500, 500, 100, -1))
         r.desfazer()
         assertTrue(r.tracos.isEmpty())
     }

@@ -7,11 +7,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.util.Log
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,7 +29,12 @@ import com.google.firebase.messaging.RemoteMessage
 import com.victormenegate.ninho.MainActivity
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.BOCA
+import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.atualizarRetrato
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -49,9 +57,15 @@ class Mensageiro : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val dados = message.data
         if (dados["para"] != Nuvem.uid) return
-        if (dados["tipo"] != "desenho") {
-            dados["titulo"]?.let { notificar(this, CASAL, it, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA) }
-            runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } }
+        val tipo = dados["tipo"].orEmpty()
+        if (tipo != "desenho") {
+            fun atualizar() {
+                runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } }
+            }
+            // A figura do aviso de humor é o próprio humor, que só chega ao aparelho na releitura.
+            if (tipo == "humor") atualizar()
+            dados["titulo"]?.let { notificar(this, CASAL, it, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA, tipo = tipo) }
+            if (tipo != "humor") atualizar()
             return
         }
         // O processo pode morrer quando este método volta, então a busca acontece aqui dentro.
@@ -67,9 +81,7 @@ class Mensageiro : FirebaseMessagingService() {
 
 /** Devolve false quando não deu para falar com o servidor. */
 suspend fun receber(c: Context): Boolean = try {
-    Recebido.sincronizar(c)?.let {
-        notificar(c, DESENHOS, "${it.nome} desenhou pra você", null, Rota.DESENHOS, it.imagem)
-    }
+    Recebido.sincronizar(c) { notificar(c, DESENHOS, "${it.nome} desenhou pra você", null, Rota.DESENHO, it.imagem) }
     true
 } catch (e: CancellationException) {
     throw e
@@ -114,23 +126,60 @@ fun criarCanais(c: Context) = c.getSystemService(NotificationManager::class.java
 
 const val LEMBRETES = "lembretes"
 
-/** Um aviso por [canal] e tela: o novo troca o antigo em vez de empilhar. Com o app na frente, nada aparece. */
-fun notificar(c: Context, canal: String, titulo: String, texto: String?, rota: Rota, imagem: Bitmap? = null) {
-    if (MainActivity.naFrente) return
+/**
+ * Um aviso por [tipo]: o novo troca o antigo em vez de empilhar. Devolve se apareceu: com o app na
+ * frente ou sem permissão, não.
+ */
+fun notificar(
+    c: Context, canal: String, titulo: String, texto: String?, rota: Rota, imagem: Bitmap? = null, tipo: String = canal,
+): Boolean {
+    if (MainActivity.naFrente) return false
     val pode = ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
-    if (Build.VERSION.SDK_INT >= 33 && pode != PackageManager.PERMISSION_GRANTED) return
+    if (Build.VERSION.SDK_INT >= 33 && pode != PackageManager.PERMISSION_GRANTED) return false
 
+    val retrato = Retrato.ler(c)
+    // Lembrete é de quem lê; todo o resto foi a outra pessoa que mandou.
+    val cor = (if (canal == LEMBRETES) retrato?.minhaCor else retrato?.corDoOutro) ?: Paleta.AZUL
     val abrir = PendingIntent.getActivity(c, 0, MainActivity.abrir(c, rota), PendingIntent.FLAG_IMMUTABLE)
     val aviso = NotificationCompat.Builder(c, canal)
         .setSmallIcon(R.drawable.ic_aviso)
-        .setColor(ContextCompat.getColor(c, R.color.mel))
+        .setColor(cor.forte.face.toArgb())
         .setContentTitle(titulo)
         .setContentText(texto)
         .setContentIntent(abrir)
         .setAutoCancel(true)
+        .setLargeIcon(imagem ?: selo(c, tipo, retrato, cor))
     if (imagem != null) {
-        aviso.setLargeIcon(imagem)
-            .setStyle(NotificationCompat.BigPictureStyle().bigPicture(imagem).bigLargeIcon(null as Bitmap?))
+        aviso.setStyle(NotificationCompat.BigPictureStyle().bigPicture(imagem).bigLargeIcon(null as Bitmap?))
     }
-    NotificationManagerCompat.from(c).notify(canal, rota.ordinal, aviso.build())
+    NotificationManagerCompat.from(c).notify(tipo, 0, aviso.build())
+    return true
+}
+
+/** A figura do aviso, sobre a cor de quem mandou. */
+internal fun selo(c: Context, tipo: String, retrato: Retrato?, cor: Paleta): Bitmap {
+    val lado = 192
+    val saida = createBitmap(lado, lado)
+    val tela = Canvas(saida)
+    tela.drawColor(cor.macio.toArgb())
+    if (tipo == "recado" || tipo == "filhote") {
+        // Só a cabeça: de corpo inteiro ele some no tamanho de um aviso.
+        val dele = lado * 3 / 2
+        val filhote = retratoDoFilhote(
+            c, if (tipo == "recado") Animacao.PARADO else Animacao.FELIZ, retrato?.filhote?.vestindo.orEmpty(), dele,
+            segurando = "envelope".takeIf { tipo == "recado" },
+        )
+        tela.drawBitmap(filhote, lado / 2f - dele * BOCA.x, lado * .62f - dele * BOCA.y, null)
+        return saida
+    }
+    val figura = when (tipo) {
+        "humor" -> retrato?.humorDeHoje(System.currentTimeMillis())?.figura ?: R.drawable.obj_coracao
+        LEMBRETES -> R.drawable.obj_calendario
+        else -> R.drawable.obj_ossinho
+    }
+    ContextCompat.getDrawable(c, figura)?.apply {
+        setBounds(lado / 8, lado / 8, lado * 7 / 8, lado * 7 / 8)
+        draw(tela)
+    }
+    return saida
 }

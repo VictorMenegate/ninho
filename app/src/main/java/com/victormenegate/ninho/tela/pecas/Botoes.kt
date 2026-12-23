@@ -38,7 +38,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -122,8 +124,18 @@ fun BotaoFigura(
     figuraDp: Dp = 52.dp,
     ligado: Boolean = true,
     escolhido: Boolean = false,
+    /** O que o leitor de tela diz depois do nome, quando o [rodape] conta algo que importa. */
+    estado: String? = null,
     rodape: (@Composable () -> Unit)? = null,
-) = Tecla(aoTocar, modifier.semantics { contentDescription = nome }, tom, ligado = ligado, presa = escolhido) {
+) = Tecla(
+    aoTocar,
+    modifier.semantics {
+        contentDescription = nome
+        if (escolhido) selected = true
+        if (estado != null) stateDescription = estado
+    },
+    tom, ligado = ligado, presa = escolhido,
+) {
     Column(
         Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -150,12 +162,14 @@ fun BotaoRedondo(
     modifier: Modifier = Modifier,
     tom: Tom = Papel,
     lado: Dp = 52.dp,
+    ligado: Boolean = true,
 ) = Tecla(
     aoTocar,
     modifier.size(width = lado, height = lado + 4.dp).semantics { contentDescription = descricao },
     tom,
     androidx.compose.foundation.shape.CircleShape,
     altura = 4.dp,
+    ligado = ligado,
 ) {
     Image(painterResource(figura), null, Modifier.size(lado * .56f))
 }

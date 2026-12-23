@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.ajustes
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
-import com.victormenegate.ninho.aviso.Recebido
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
@@ -48,7 +50,6 @@ import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
-import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.paleta
@@ -58,13 +59,12 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
-import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.launch
 
-private enum class Aberta { NADA, NOME, SAIR }
+private enum class Aberta { NADA, NOME, WIDGETS, SAIR }
 
 @Composable
 fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
@@ -76,20 +76,22 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
     val cores = lembrarTarefa()
     val batismo = lembrarTarefa()
     var aberta by rememberSaveable { mutableStateOf(Aberta.NADA) }
+    // A resposta pode se perder e a troca chegar pelo banco: aí o erro já não é verdade.
+    LaunchedEffect(s.minhaCor) { cores.erro = null }
 
     AjustesConteudo(
         s = s,
         filhote = filhote?.nome.orEmpty(),
         vestindo = filhote?.vestindo.orEmpty(),
-        semWidget = aparelho.semWidget,
-        podeAtrasar = aparelho.podeAtrasar,
+        widgets = aparelho.postos.size,
+        avisaNaHora = aparelho.avisaNaHora,
         trocando = cores.ocupada,
         erro = cores.erro,
         aoVoltar = nav::voltar,
         aoMudarNome = { batismo.erro = null; aberta = Aberta.NOME },
-        aoTrocarCores = { cores.fazer { Nuvem.trocarCores() } },
-        aoPorWidget = aparelho::porWidget,
-        aoLiberar = { aparelho.liberarBateria() },
+        aoTrocarCores = { cores.fazer { Nuvem.trocarCores(s.corDoOutro) } },
+        aoPorWidget = { aberta = Aberta.WIDGETS },
+        aoLigarAvisos = aparelho::ligarAvisos,
         aoSair = { aberta = Aberta.SAIR },
     )
 
@@ -105,13 +107,12 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
             }
         }
 
+        Aberta.WIDGETS -> FolhaDosWidgets(aparelho) { aberta = Aberta.NADA }
+
         Aberta.SAIR -> FolhaDeBaixo({ aberta = Aberta.NADA }, "Sair mesmo?") {
             ConfirmarSaida(aoFicar = { aberta = Aberta.NADA }) {
                 aberta = Aberta.NADA
-                escopo.launch {
-                    Recebido.esquecer(contexto)
-                    Nuvem.sair(contexto)
-                }
+                escopo.launch { Nuvem.sair(contexto) }
             }
         }
     }
@@ -122,15 +123,16 @@ fun AjustesConteudo(
     s: Sessao.Juntos,
     filhote: String,
     vestindo: Map<Lugar, String>,
-    semWidget: Boolean,
-    podeAtrasar: Boolean,
+    /** Quantos dos três já estão na tela inicial. */
+    widgets: Int,
+    avisaNaHora: Boolean,
     trocando: Boolean,
     erro: String?,
     aoVoltar: () -> Unit,
     aoMudarNome: () -> Unit,
     aoTrocarCores: () -> Unit,
     aoPorWidget: () -> Unit,
-    aoLiberar: () -> Unit,
+    aoLigarAvisos: () -> Unit,
     aoSair: () -> Unit,
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
     Cabecalho("Ajustes", Modifier.padding(horizontal = 16.dp), aoVoltar)
@@ -165,21 +167,30 @@ fun AjustesConteudo(
 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val metade = Modifier.weight(1f).fillMaxHeight()
-            BotaoFigura(R.drawable.obj_moldura, "Pôr widget", aoPorWidget, metade, figuraDp = 60.dp) { Estado(!semWidget) }
-            BotaoFigura(
-                R.drawable.obj_sol, "Liberar bateria",
-                { if (podeAtrasar) aoLiberar() },
-                metade, figuraDp = 60.dp,
-            ) { Estado(!podeAtrasar) }
+            val todos = WidgetDoApp.entries.size
+            val quantos = if (widgets == todos) "Pronto" else "$widgets de $todos"
+            BotaoFigura(R.drawable.obj_moldura, "Pôr widgets", aoPorWidget, metade, figuraDp = 60.dp, estado = quantos) {
+                Situacao(quantos, widgets == todos)
+            }
+            // Já ligado não tem o que tocar: vira um cartão parado.
+            if (avisaNaHora) Cartao(metade, recuo = 10.dp) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Image(painterResource(R.drawable.obj_envelope), null, Modifier.size(60.dp))
+                    Text("Avisos na hora", style = MaterialTheme.typography.labelMedium)
+                    Situacao("Ligado", true)
+                }
+            } else BotaoFigura(R.drawable.obj_envelope, "Avisos na hora", aoLigarAvisos, metade, figuraDp = 60.dp, estado = "Desligado") {
+                Situacao("Ligar", false)
+            }
         }
 
         BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
     }
 }
-
-@Composable
-private fun Estado(feito: Boolean) =
-    Etiqueta(if (feito) "Pronto" else "Falta", cor = if (feito) Folha.face else paleta.macio, corDoTexto = if (feito) Folha.texto else paleta.tinta)
 
 /** Prévia: quem é de que cor agora. */
 @Composable

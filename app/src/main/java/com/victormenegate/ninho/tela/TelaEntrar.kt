@@ -82,34 +82,33 @@ fun EntrarConteudo(
     deTeste: Boolean,
     aoEntrar: () -> Unit,
     aoEntrarDeTeste: (String) -> Unit,
-) = Box(Modifier.fillMaxSize().duasMetades()) {
-    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-        // O ninho no meio, em cima da emenda das duas cores.
-        val roda = min(maxWidth * .76f, maxHeight * .4f)
+) = Column(
+    Modifier.fillMaxSize().duasMetades().safeDrawingPadding().padding(24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Text(
+        "Ninho",
+        Modifier.padding(top = 24.dp),
+        style = MaterialTheme.typography.displayLarge.copy(fontSize = 92.sp, lineHeight = 96.sp),
+        color = Color.White,
+    )
+    Text("Só de vocês dois", style = MaterialTheme.typography.titleMedium, color = Color.White)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), Alignment.Center) {
+        val roda = min(maxWidth * .9f, maxHeight)
         Box(Modifier.size(roda).clip(CircleShape).background(Creme).granulado(), Alignment.Center) {
             var vez by remember { mutableIntStateOf(0) }
             FilhoteAnimado(Animacao.FELIZ, Modifier.size(roda * .88f), vez = vez) { vez++ }
         }
     }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            "Ninho",
-            Modifier.padding(top = 36.dp),
-            style = MaterialTheme.typography.displayLarge.copy(fontSize = 92.sp, lineHeight = 96.sp),
-            color = Color.White,
-        )
-        Text("Só de vocês dois", style = MaterialTheme.typography.titleMedium, color = Color.White)
-        Box(Modifier.weight(1f))
-        erro?.let { Text(it, Modifier.padding(bottom = 12.dp), color = Color.White, textAlign = TextAlign.Center) }
-        if (deTeste) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (nome in listOf("Ana", "Beto")) {
-                    BotaoGordo("Sou $nome", { aoEntrarDeTeste(nome) }, Modifier.weight(1f), Mel, ligado = !ocupado)
-                }
+    erro?.let { Text(it, Modifier.padding(bottom = 12.dp), color = Color.White, textAlign = TextAlign.Center) }
+    if (deTeste) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (nome in listOf("Ana", "Beto")) {
+                BotaoGordo("Sou $nome", { aoEntrarDeTeste(nome) }, Modifier.weight(1f), Mel, ligado = !ocupado)
             }
-        } else {
-            BotaoGordo(if (ocupado) "Entrando…" else "Entrar com Google", aoEntrar, Modifier.fillMaxWidth(), Mel, ligado = !ocupado)
         }
+    } else {
+        BotaoGordo(if (ocupado) "Entrando…" else "Entrar com Google", aoEntrar, Modifier.fillMaxWidth(), Mel, ligado = !ocupado)
     }
 }
 
