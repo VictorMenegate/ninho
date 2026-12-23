@@ -2,9 +2,12 @@ package com.victormenegate.ninho.ajustes
 
 import android.annotation.SuppressLint
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
@@ -15,9 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
-/** O que só o aparelho sabe: os widgets que já estão na tela inicial e se os avisos chegam na hora. */
+/** O que só o aparelho sabe: os widgets que já estão na tela inicial, se os avisos chegam na hora e se está no silencioso. */
 class Aparelho(private val contexto: Context) {
     var postos by mutableStateOf(emptySet<WidgetDoApp>())
         private set
@@ -26,6 +30,8 @@ class Aparelho(private val contexto: Context) {
     var soAMao by mutableStateOf(false)
         private set
     var avisaNaHora by mutableStateOf(true)
+        private set
+    var mudo by mutableStateOf(false)
         private set
 
     private val widgets get() = AppWidgetManager.getInstance(contexto)
@@ -36,6 +42,7 @@ class Aparelho(private val contexto: Context) {
         postos = WidgetDoApp.entries.filterTo(mutableSetOf()) { widgets.getAppWidgetIds(receptor(it)).isNotEmpty() }
         val semTravaDeBateria = contexto.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(contexto.packageName)
         avisaNaHora = podeAvisar && semTravaDeBateria
+        mudo = contexto.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
     }
 
     fun porWidget(w: WidgetDoApp) {
@@ -51,14 +58,19 @@ class Aparelho(private val contexto: Context) {
     )
 }
 
-/** Confere de novo cada vez que a tela volta: os pedidos acontecem fora do app. */
+/** Confere de novo cada vez que a tela volta, porque os pedidos acontecem fora do app, e quando o silencioso muda. */
 @Composable
 fun lembrarAparelho(): Aparelho {
     val contexto = LocalContext.current
     val aparelho = remember(contexto) { Aparelho(contexto) }
     LifecycleResumeEffect(aparelho) {
         aparelho.conferir()
-        onPauseOrDispose {}
+        val ouvinte = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = aparelho.conferir()
+        }
+        val quando = IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        ContextCompat.registerReceiver(contexto, ouvinte, quando, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onPauseOrDispose { contexto.unregisterReceiver(ouvinte) }
     }
     return aparelho
 }

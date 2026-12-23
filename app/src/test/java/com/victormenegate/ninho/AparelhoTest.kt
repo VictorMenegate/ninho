@@ -2,6 +2,7 @@ package com.victormenegate.ninho
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.ajustes.Aparelho
 import com.victormenegate.ninho.ajustes.WidgetDoApp
@@ -34,6 +35,17 @@ class AparelhoTest {
         aparelho.porWidget(WidgetDoApp.NOSSO)
         assertFalse(aparelho.soAMao)
         assertEquals(3, WidgetDoApp.entries.map { it.receptor }.toSet().size)
+    }
+
+    @Test fun `os ajustes sabem quando o celular esta no mudo ou so vibrando`() {
+        val audio = contexto.getSystemService(AudioManager::class.java)
+        for ((modo, mudo) in listOf(
+            AudioManager.RINGER_MODE_NORMAL to false, AudioManager.RINGER_MODE_VIBRATE to true, AudioManager.RINGER_MODE_SILENT to true,
+        )) {
+            audio.ringerMode = modo
+            aparelho.conferir()
+            assertEquals(mudo, aparelho.mudo)
+        }
     }
 
     @Test fun `o primeiro botao do widget resolve o que ele pede`() {
