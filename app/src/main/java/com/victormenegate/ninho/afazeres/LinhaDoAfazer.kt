@@ -46,6 +46,8 @@ import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import java.time.LocalDate
 
 /** Um toque na linha marca; o lápis edita. O risco anda na cor de quem marcou. [aoMarcar] recebe o meio da bolinha, na raiz. */
@@ -73,6 +75,7 @@ fun LinhaDoAfazer(
             Modifier.weight(1f)
                 .toggleable(afazer.feito, role = Role.Checkbox) {
                     tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    Sons.tocar(if (it) Som.CERTO else Som.TOQUE)
                     aoMarcar(it, meio[0])
                 }
                 .heightIn(min = 68.dp)

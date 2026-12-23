@@ -76,6 +76,8 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Esperando
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
@@ -177,6 +179,7 @@ fun ComerConteudo(
             fala = "Tô cheio"
             recusas++
             tremor.performHapticFeedback(HapticFeedbackType.Reject)
+            Sons.tocar(Som.NAO)
             return
         }
         fala = null
@@ -194,6 +197,7 @@ fun ComerConteudo(
                         delay(280)
                         tamanho = resta
                         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        Sons.tocar(Som.MORDIDA)
                         soltarMigalhas(boca)
                     }
                     previsto = barrigaDepois(barriga, item.efeito[Necessidade.BARRIGA] ?: 0)

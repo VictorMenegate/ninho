@@ -81,6 +81,8 @@ import com.victormenegate.ninho.recados.recados
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
@@ -207,6 +209,7 @@ fun CasaConteudo(
         val espera = filhote.esperaMs(Acao.DORMIR, contrato, agora)
         if (espera > 0) {
             dizendo = if (quanto.getValue(Necessidade.ENERGIA) < POUCO) "Sono em ${minutos(espera)}" else "Tô sem sono"
+            Sons.tocar(Som.NAO)
             return
         }
         sono.fazer({ if (it == "muito-cedo") "Tô sem sono" else null }) {

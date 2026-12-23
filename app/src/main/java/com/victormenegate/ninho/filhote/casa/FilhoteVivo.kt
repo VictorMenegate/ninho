@@ -51,6 +51,8 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -149,6 +151,13 @@ fun FilhoteVivo(
             delay(750)
         }
     }
+    LaunchedEffect(dormindo) {
+        if (dormindo) delay(700)
+        while (dormindo) {
+            Sons.tocar(Som.RONCO)
+            delay(2_400)
+        }
+    }
 
     // ---- lição de carinho ----
     val licao = remember { Animatable(0f) }
@@ -210,9 +219,13 @@ fun FilhoteVivo(
 
     // ---- dedo ----
     val tocou by rememberUpdatedState {
-        if (aoTocar != null) aoTocar()
-        else {
-            reacao = REACOES[vez % REACOES.size]
+        if (aoTocar != null) {
+            Sons.tocar(Som.TOQUE)
+            aoTocar()
+        } else {
+            val esta = REACOES[vez % REACOES.size]
+            Sons.tocar(if (esta == Animacao.LATIR) Som.LATIDO else Som.AU, volume = .8f)
+            reacao = esta
             vez++
         }
         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -233,8 +246,11 @@ fun FilhoteVivo(
                     var onde = dedo.position
                     var andou = 0f
                     var desdeOUltimo = 0f
+                    var mimos = 0
 
                     fun mimar() {
+                        // De vez em quando ele responde, e nunca logo que a mão encosta.
+                        if (++mimos > 4) Sons.tocar(Som.AU, volume = .4f, espera = 9_000)
                         tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         soltarCoracao(onde + canto)
                     }

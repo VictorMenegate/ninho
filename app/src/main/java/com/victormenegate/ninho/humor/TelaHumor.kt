@@ -50,6 +50,8 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import java.time.LocalDate
 
@@ -59,6 +61,7 @@ fun TelaHumor(s: Sessao.Juntos, nav: Navegador) {
     val todos by remember(s.casalId, hoje) { humores(s) }.collectAsStateWithLifecycle(emptyList())
     HumorConteudo(s, hoje, todos, nav::voltar, { nav.abrir(Rota.RECADO) }) { humor, frase ->
         contarHumor(s, humor, frase)
+        Sons.tocar(Som.CERTO)
         nav.voltar()
     }
 }

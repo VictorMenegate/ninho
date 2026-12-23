@@ -74,6 +74,9 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -81,9 +84,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Para onde voa cada prêmio. Sem o alvo na tela, o prêmio sobe e some. */
-enum class AlvoDaFesta(@DrawableRes internal val figura: Int) {
-    OSSINHOS(R.drawable.obj_ossinho),
-    NIVEL(R.drawable.obj_estrela),
+enum class AlvoDaFesta(@DrawableRes internal val figura: Int, internal val som: Som) {
+    OSSINHOS(R.drawable.obj_ossinho, Som.OSSINHO),
+    NIVEL(R.drawable.obj_estrela, Som.ESTRELA),
 }
 
 /**
@@ -100,20 +103,31 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
 
     /**
      * [nivelAntes] é o nível de antes de chamar o servidor. [de] é o ponto de partida, em
-     * coordenadas da raiz (`positionInRoot`); sem ele, sai do meio da camada.
+     * coordenadas da raiz (`positionInRoot`); sem ele, sai do meio da camada. [calada] é para o prêmio que
+     * veio do que a outra pessoa fez.
      */
-    fun comemorar(premio: Premio, nivelAntes: Int, de: Offset = Offset.Unspecified) {
-        if (premio.xp > 0) voar(AlvoDaFesta.NIVEL, (premio.xp / 2).coerceIn(1, 5), de)
-        voar(AlvoDaFesta.OSSINHOS, premio.ossinhos.coerceAtMost(12), de)
+    fun comemorar(premio: Premio, nivelAntes: Int, de: Offset = Offset.Unspecified, calada: Boolean = false) {
+        val comOssinhos = premio.ossinhos > 0
+        if (comOssinhos && !calada) Sons.tocar(Som.PREMIO)
+        // Chegando juntos, só os ossinhos tilintam.
+        if (premio.xp > 0) voar(AlvoDaFesta.NIVEL, (premio.xp / 2).coerceIn(1, 5), de, calada || comOssinhos)
+        voar(AlvoDaFesta.OSSINHOS, premio.ossinhos.coerceAtMost(12), de, calada)
         // A festa espera as estrelas encherem a barra.
-        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = { subiuPara = nivelAntes + 1 }) {}
+        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = {
+            subiuPara = nivelAntes + 1
+            Sons.tocar(Som.NIVEL)
+        }) {}
     }
 
-    private fun voar(alvo: AlvoDaFesta, quantos: Int, de: Offset) = repeat(quantos) { i ->
+    private fun voar(alvo: AlvoDaFesta, quantos: Int, de: Offset, calada: Boolean) = repeat(quantos) { i ->
         val angulo = (i + Random.nextFloat()) / quantos * 2 * PI.toFloat()
         val raio = with(densidade) { Random.nextInt(44, 92).dp.toPx() }
         val giro = Random.nextInt(-40, 40).toFloat()
-        particulas.soltar(VOO_MS, i * 70L, aoAcabar = { chegadas.getValue(alvo).intValue++ }) { t ->
+        particulas.soltar(VOO_MS, i * 70L, aoAcabar = {
+            chegadas.getValue(alvo).intValue++
+            // Um sim, um não: colados, dez viram um chiado. E a música do nível toca sozinha.
+            if (!calada && subiuPara == null) Sons.tocar(alvo.som, tomSubindo(i, quantos), .45f, espera = 130)
+        }) { t ->
             val origem = if (de.isSpecified) de - camada else center
             val espalhado = origem + Offset(cos(angulo), sin(angulo)) * raio
             val grande = 38.dp.toPx()

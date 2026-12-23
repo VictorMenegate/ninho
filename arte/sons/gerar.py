@@ -134,8 +134,9 @@ SONS = {
     "ossinho": (melodia((16, 21), .06, .07), .45),
     "premio": (melodia((0, 4, 7, 12, 16), .075), .55),
     "nivel": (juntar((0, melodia((0, 4, 7), .09), 1), (.32, sum(nota(do_re(n), 1.0, .2) for n in (12, 16, 19)) / 2, 1)), .65),
-    "latido": (juntar((0, latido(560), 1), (.23, latido(610, .17), .9)), .7),
-    "au": (latido(590), .7),
+    # O segundo au cai na segunda abertura da boca da animação de latir.
+    "latido": (juntar((0, latido(560), 1), (.456, latido(610, .17), .9)), .5),
+    "au": (latido(590), .5),
     "rosnado": (rosnado(), .5),
     "mordida": (mordida(), .55),
     "bolha": (estalo(480, 1500, .07, .02), .32),

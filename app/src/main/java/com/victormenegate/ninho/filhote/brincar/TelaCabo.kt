@@ -75,6 +75,8 @@ import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sin
@@ -162,6 +164,7 @@ fun CaboConteudo(
             val antes = cabo
             val novo = avancar(antes, dt)
             cabo = novo
+            if (novo.rosnando && !antes.rosnando) Sons.tocar(Som.ROSNADO)
             if (novo.rosnando) {
                 vibrouEm += dt
                 if (!antes.rosnando || vibrouEm > .12f) {
@@ -174,6 +177,7 @@ fun CaboConteudo(
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 patio.premiar()
                 val dele = novo.vencedor == Vencedor.ELE
+                Sons.tocar(if (dele) Som.LATIDO else Som.CERTO, volume = .8f)
                 if (!dele) patio.soltas.poeira(tela.ponto(.46f, PE_Y), 1.6f)
                 repeat(10) { i ->
                     patio.soltas.soltar(1_100, i * 110L) { t ->
@@ -291,7 +295,7 @@ fun CaboConteudo(
             Modifier.fillMaxSize()
                 .semantics {
                     contentDescription = "Puxar a corda"
-                    onClick("Puxar") { puxar(.3f); aprendeu(); true }
+                    onClick("Puxar") { puxar(.3f); aprendeu(); Sons.tocar(Som.PUXAO); true }
                 }
                 .pointerInput(tela) {
                     awaitEachGesture {
@@ -314,13 +318,17 @@ fun CaboConteudo(
                                 if (acumulado > .2f) {
                                     acumulado = 0f
                                     tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    Sons.tocar(Som.PUXAO)
                                     patio.soltas.poeira(peDele(), .6f)
                                 }
                             }
                             if (!toque.pressed) break
                         }
                         // Só tocou: vale um puxãozinho.
-                        if (andou < viewConfiguration.touchSlop) puxar(.1f)
+                        if (andou < viewConfiguration.touchSlop) {
+                            puxar(.1f)
+                            Sons.tocar(Som.PUXAO, volume = .7f)
+                        }
                     }
                 },
         )

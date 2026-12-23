@@ -61,6 +61,7 @@ import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.launch
 
@@ -93,6 +94,9 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         aoPorWidget = { aberta = Aberta.WIDGETS },
         aoLigarAvisos = aparelho::ligarAvisos,
         aoSair = { aberta = Aberta.SAIR },
+        sons = Sons.ligados,
+        mudo = aparelho.mudo,
+        aoLigarSons = { Sons.ligar(contexto, it) },
     )
 
     when (aberta) {
@@ -134,6 +138,10 @@ fun AjustesConteudo(
     aoPorWidget: () -> Unit,
     aoLigarAvisos: () -> Unit,
     aoSair: () -> Unit,
+    sons: Boolean = true,
+    /** O celular está no silencioso ou só vibrando: ligados ou não, os sons não saem. */
+    mudo: Boolean = false,
+    aoLigarSons: (Boolean) -> Unit = {},
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
     Cabecalho("Ajustes", Modifier.padding(horizontal = 16.dp), aoVoltar)
     Column(
@@ -142,10 +150,11 @@ fun AjustesConteudo(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Cartao(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(104.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
+            // Do tamanho que deixa "Mudar nome" inteiro na tela mais estreita.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(88.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
                     var vez by remember { mutableIntStateOf(0) }
-                    FilhoteAnimado(Animacao.FELIZ, Modifier.size(96.dp), vestindo, vez) { vez++ }
+                    FilhoteAnimado(Animacao.FELIZ, Modifier.size(82.dp), vestindo, vez) { vez++ }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(filhote, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -187,6 +196,8 @@ fun AjustesConteudo(
                 Situacao("Ligar", false)
             }
         }
+
+        CartaoDosSons(sons, mudo, aoLigarSons)
 
         BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
     }

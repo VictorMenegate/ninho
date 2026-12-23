@@ -78,7 +78,7 @@ fun Tecla(
             .background(cores.quina)
             .clickable(toque, null, ligado, role = Role.Button) {
                 tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
-                aoTocar()
+                Sons.noBotao(aoTocar)
             },
         propagateMinConstraints = true,
     ) {

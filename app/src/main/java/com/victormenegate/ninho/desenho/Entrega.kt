@@ -50,6 +50,8 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import kotlinx.coroutines.delay
 
 /** A folha vira envelope, ele leva correndo e volta contente. O desenho já foi mandado: aqui é só a festa. */
@@ -84,6 +86,7 @@ internal fun Entrega(
         naBoca = false
         entregou = true
         tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+        Sons.tocar(Som.ENVIO)
         passo.snapTo(-1f)
         passo.animateTo(0f, tween(800, easing = LinearOutSlowInEasing))
         animacao = Animacao.PULO

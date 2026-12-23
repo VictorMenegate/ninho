@@ -7,7 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.victormenegate.ninho.ajustes.AjustesConteudo
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.WidgetsConteudo
@@ -28,6 +31,7 @@ import com.victormenegate.ninho.tela.EntrarConteudo
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import com.victormenegate.ninho.tela.pecas.Esperando
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -119,6 +123,22 @@ class EntradaFotos : Fotos() {
     @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, false, false, null, {}, {}, {}, {}, {}, {}) }
     @Test fun ajustesRoxo() = foto("ajustes-roxo", Paleta.ROXO) {
         AjustesConteudo(beto.copy(outroNome = "Maria Fernanda"), "Paçoca de Amendoim", emptyMap(), 3, true, false, "Sem internet. Tente de novo.", {}, {}, {}, {}, {}, {})
+    }
+
+    @Config(qualifiers = BAIXA)
+    @Test fun ajustesSons() {
+        var ligados by mutableStateOf(true)
+        foto("ajustes-sons", Paleta.ROXO) {
+            AjustesConteudo(
+                beto, "Paçoca", emptyMap(), 3, true, false, null, {}, {}, {}, {}, {}, {},
+                sons = ligados, mudo = true, aoLigarSons = { ligados = it },
+            )
+        }
+        tela.onRoot().performTouchInput { swipeUp() }
+        denovo("ajustes-sons-mudo", 1_500)
+        tela.onNodeWithText("Sons").performClick()
+        denovo("ajustes-sons-desligados")
+        assertFalse(ligados)
     }
 
     @Test fun widgets() = foto("ajustes-widgets") {

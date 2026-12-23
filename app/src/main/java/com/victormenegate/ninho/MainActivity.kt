@@ -35,6 +35,18 @@ class MainActivity : ComponentActivity() {
         naFrente = true
     }
 
+    override fun onResume() {
+        super.onResume()
+        Sons.veioParaFrente()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Sons.foiParaTras()
+    }
+
+    override fun onUserInteraction() = Sons.dedoNaTela()
+
     override fun onStop() {
         super.onStop()
         naFrente = false
