@@ -1,0 +1,126 @@
+package com.victormenegate.ninho
+
+import com.victormenegate.ninho.filhote.brincar.Bola
+import com.victormenegate.ninho.filhote.brincar.Busca
+import com.victormenegate.ninho.filhote.brincar.CABO_MAXIMO_S
+import com.victormenegate.ninho.filhote.brincar.CABO_MINIMO_S
+import com.victormenegate.ninho.filhote.brincar.Cabo
+import com.victormenegate.ninho.filhote.brincar.Fase
+import com.victormenegate.ninho.filhote.brincar.Lance
+import com.victormenegate.ninho.filhote.brincar.Vencedor
+import com.victormenegate.ninho.filhote.brincar.avancar
+import com.victormenegate.ninho.filhote.brincar.deformacao
+import com.victormenegate.ninho.filhote.brincar.ladoVisivel
+import com.victormenegate.ninho.filhote.brincar.lancamento
+import com.victormenegate.ninho.filhote.brincar.voar
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BrincarTest {
+    private val quadro = 1f / 60
+    private val largura = 1000f
+
+    /** Para os lados, para baixo, sem força nenhuma, com força demais. */
+    private val gestos = listOf(
+        lancamento(0f, -300f, 0f, -4_000f, largura),
+        lancamento(0f, 0f, 0f, 0f, largura),
+        lancamento(400f, 0f, 30_000f, 0f, largura),
+        lancamento(-400f, 80f, -30_000f, 30_000f, largura),
+        lancamento(200f, 80f, 0f, 0f, largura),
+        lancamento(0f, -900f, 0f, -90_000f, largura),
+    )
+
+    @Test fun `todo gesto joga para a frente`() {
+        for (b in gestos) assertTrue("$b", b.vz > 0 && b.vh > 0 && b.h >= 0)
+    }
+
+    @Test fun `puxar para baixo e soltar devagar sai para o outro lado`() =
+        assertTrue(lancamento(200f, 80f, 0f, 0f, largura).vx < 0)
+
+    @Test fun `a bola quica, fica na tela e para`() {
+        for (inicio in gestos) {
+            var b = inicio
+            var quiques = 0
+            repeat(60 * 12) {
+                b = voar(b, quadro)
+                if (b.quique == 0f) quiques++
+                assertTrue("$b", b.h >= 0 && b.z in 0f..1f && abs(b.x) <= ladoVisivel(b.z) + 1e-4f)
+            }
+            assertTrue("$inicio", quiques >= 2 && b.parada)
+        }
+    }
+
+    @Test fun `quadro engasgado anda so um passo`() {
+        val b = gestos.first()
+        assertEquals(voar(b, 1f / 30), voar(b, 2f))
+    }
+
+    @Test fun `quicando ela achata`() {
+        val (sx, sy) = deformacao(Bola(quique = 0f, batida = 1.6f))
+        assertTrue(sx > 1f && sy < 1f)
+    }
+
+    @Test fun `ele sempre busca e entrega, lance onde lancar`() {
+        var j = Busca()
+        gestos.forEachIndexed { i, gesto ->
+            j = j.lancar(gesto)
+            assertEquals(Fase.BUSCANDO, j.fase)
+            val lances = mutableListOf<Lance>()
+            var quadros = 0
+            while (!j.podeLancar && quadros++ < 60 * 8) {
+                val (novo, novos) = avancar(j, quadro)
+                j = novo
+                lances += novos
+            }
+            assertEquals(listOf(Lance.PEGOU, Lance.ENTREGOU), lances.filter { it != Lance.QUICOU })
+            assertEquals(i + 1, j.buscas)
+        }
+    }
+
+    @Test fun `com a bola no ar nao se lanca de novo`() {
+        val j = Busca().lancar(gestos[0])
+        assertEquals(j, j.lancar(gestos[2]))
+    }
+
+    /** [puxao] a cada [cadaS] segundos, começando no zero. */
+    private fun disputa(puxao: Float, cadaS: Float): Cabo {
+        var c = Cabo().puxar(.01f)
+        var desde = 0f
+        repeat(60 * 20) {
+            if (c.vencedor != null) return c
+            desde += quadro
+            if (desde >= cadaS) {
+                desde = 0f
+                c = c.puxar(puxao)
+            }
+            c = avancar(c, quadro)
+        }
+        return c
+    }
+
+    @Test fun `sem puxar ele ganha`() {
+        val c = disputa(0f, 1f)
+        assertEquals(Vencedor.ELE, c.vencedor)
+        assertTrue("${c.tempo}", c.tempo in CABO_MINIMO_S..CABO_MAXIMO_S + .1f)
+    }
+
+    @Test fun `no ritmo a pessoa ganha`() {
+        val c = disputa(.45f, .7f)
+        assertEquals(Vencedor.PESSOA, c.vencedor)
+        assertTrue("${c.tempo}", c.tempo in CABO_MINIMO_S..CABO_MAXIMO_S)
+    }
+
+    @Test fun `puxar feito doido nao acaba antes da hora`() {
+        val c = disputa(3f, .05f)
+        assertEquals(Vencedor.PESSOA, c.vencedor)
+        assertTrue("${c.tempo}", c.tempo >= CABO_MINIMO_S)
+    }
+
+    @Test fun `ninguem passa do tempo maximo`() {
+        for (puxao in listOf(.1f, .2f, .25f, .3f)) assertTrue(disputa(puxao, .8f).tempo <= CABO_MAXIMO_S + .1f)
+    }
+
+    @Test fun `antes do primeiro puxao nada anda`() = assertEquals(Cabo(), avancar(Cabo(), quadro))
+}
