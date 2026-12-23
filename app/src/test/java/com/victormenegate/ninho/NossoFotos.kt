@@ -31,6 +31,7 @@ import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 class NossoFotos : Fotos() {
     private val hoje = LocalDate.parse("2026-12-23")
@@ -81,28 +82,44 @@ class NossoFotos : Fotos() {
 
     @Test fun vazio() = foto("nosso-vazio-roxo", Paleta.ROXO) { ComBarra { NossoConteudo(beto, hoje, emptyList(), emptyList(), emptyList()) } }
 
+    /** Tudo cabe sem rolar também no celular pequeno. */
+    @Config(qualifiers = "w360dp-h720dp-xhdpi")
+    @Test fun vazioPequeno() = foto("nosso-vazio-pequeno") { ComBarra { NossoConteudo(ana, hoje, emptyList(), emptyList(), emptyList()) } }
+
+    @Test fun tudoFeito() = foto("nosso-tudo-feito", Paleta.ROXO) {
+        ComBarra { NossoConteudo(beto, hoje, humores, emptyList(), planos.takeLast(1)) }
+    }
+
     @Test fun festa() = foto("nosso-hoje", depoisMs = 1_500) {
         val meu = HumorDoDia("ana", hoje, Humor.FELIZ, "")
-        ComBarra { NossoConteudo(ana, hoje, listOf(meu), listOf(datas[0].copy(titulo = "Nosso namoro", dia = hoje)) + datas.drop(1), planos) }
+        ComBarra { NossoConteudo(ana, hoje, listOf(meu), listOf(datas[0].copy(titulo = "Nosso namoro", dia = hoje.minusYears(3), icone = "coracao")) + datas.drop(1), planos) }
     }
 
     @Test fun humor() {
         var salvo: Pair<Humor, String>? = null
-        val historia = (0L..13L).flatMap { i ->
+        val historia = listOf(HumorDoDia("beto", hoje, Humor.TRISTE, "Hoje o dia foi comprido, queria só um abraço e um chocolate")) + (1L..13L).flatMap { i ->
             listOfNotNull(
                 HumorDoDia("ana", hoje.minusDays(i), Humor.entries[(i % 6).toInt()], "").takeIf { i % 4 != 0L },
                 HumorDoDia("beto", hoje.minusDays(i), Humor.entries[((i + 2) % 6).toInt()], "").takeIf { i % 5 != 2L },
             )
         }
         foto("humor") { HumorConteudo(ana, hoje, historia) { h, f -> salvo = h to f } }
-        tela.onNodeWithContentDescription("Tranquilo").performClick()
+        tela.onNodeWithContentDescription("De boa").performClick()
         denovo("humor-escolhido")
         tela.onNodeWithText("Salvar").performClick()
         assertEquals(Humor.TRANQUILO to "", salvo)
     }
 
     @Test fun formData() = foto("nosso-form-data") {
-        Box(Modifier.background(Color.White)) { ConteudoDaFolha("Editar data") { FormDaData(datas[1], {}, {}) } }
+        Box(Modifier.background(Color.White)) { ConteudoDaFolha("Editar data") { FormDaData(datas[1], "", {}, {}) } }
+    }
+
+    @Test fun dataNova() {
+        foto("nosso-data-ideia-base", Paleta.ROXO) {
+            Box(Modifier.background(Color.White)) { ConteudoDaFolha("Nova data") { FormDaData(null, "Nosso namoro", {}, {}) } }
+        }
+        tela.onNodeWithText("Voltar").performClick()
+        denovo("nosso-data-ideia")
     }
 
     @Test fun formPlano() = foto("nosso-form-plano", Paleta.ROXO) {

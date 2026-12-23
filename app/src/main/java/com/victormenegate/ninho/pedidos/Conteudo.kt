@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,39 +53,37 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
+import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
-import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
-import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
-import com.victormenegate.ninho.tela.pecas.BotaoTexto
-import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import java.io.Serializable
 import kotlinx.coroutines.delay
 
 /** O que a tela manda fazer. As que falam com o servidor lançam `FalhaDeRegra`. */
 class Acoes(
-    val pedir: suspend (titulo: String, tamanho: Tamanho) -> Unit = { _, _ -> },
+    val pedir: suspend (id: String, titulo: String, tamanho: Tamanho) -> Unit = { _, _, _ -> },
     val fazer: suspend (pedido: String) -> Unit = {},
     val confirmar: suspend (pedido: String, ok: Boolean) -> Unit = { _, _ -> },
     val apagar: suspend (pedido: String) -> Unit = {},
@@ -90,6 +91,7 @@ class Acoes(
     val tirarVale: (vale: String) -> Unit = {},
     val comprar: suspend (vale: String) -> Unit = {},
     val usar: suspend (guardado: String) -> Unit = {},
+    val cumprir: suspend (guardado: String) -> Unit = {},
 )
 
 private enum class Parte(val nome: String, val figura: Int) {
@@ -97,13 +99,18 @@ private enum class Parte(val nome: String, val figura: Int) {
     VALES("Vales", R.drawable.obj_presente),
 }
 
-/** A folha aberta por cima da tela, uma de cada vez. */
-private sealed interface Aberta {
-    data object NovoPedido : Aberta
-    data object NovoVale : Aberta
-    class Pergunta(val titulo: String, val botao: String, val tom: Tom?, val sim: () -> Unit) : Aberta
-}
+private enum class Assunto { PEDIR, DESISTIR, OFERECER, TIRAR, TROCAR, USAR }
 
+/**
+ * A folha aberta por cima da tela, uma de cada vez. [sobre] é o id de que a pergunta fala, ou o título
+ * com que o formulário já abre. Só textos, para a folha continuar aberta quando a tela gira.
+ */
+private data class Aberta(val assunto: Assunto, val sobre: String) : Serializable
+
+/** Com mais que isso esperando a outra pessoa, as ideias só empurrariam a lista. */
+private const val POUCOS = 2
+
+/** Ganhos confirmados depois de [vistoAte] fazem festa; [aoVerGanhos] recebe até onde já se viu. */
 @Composable
 fun PedidosConteudo(
     s: Sessao.Juntos,
@@ -111,24 +118,46 @@ fun PedidosConteudo(
     vales: List<Vale>,
     guardados: List<Guardado>,
     acoes: Acoes,
+    vistoAte: Long = Long.MAX_VALUE,
+    aoVerGanhos: (Long) -> Unit = {},
     abrirLoja: () -> Unit = {},
 ) {
     var parte by rememberSaveable { mutableStateOf(Parte.PEDIDOS) }
-    var aberta by remember { mutableStateOf<Aberta?>(null) }
+    var aberta by rememberSaveable { mutableStateOf<Aberta?>(null) }
     var historico by rememberSaveable { mutableStateOf(false) }
     var devidos by rememberSaveable { mutableStateOf(false) }
     var usados by rememberSaveable { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
-    var comprado by remember { mutableStateOf<Vale?>(null) }
+    var festaDoVale by remember { mutableStateOf<FestaDoVale?>(null) }
+    var ganhei by remember { mutableIntStateOf(0) }
+    // O id do cartão que espera o servidor.
+    var tocado by remember { mutableStateOf<String?>(null) }
     val tarefa = lembrarTarefa()
     val tremor = LocalHapticFeedback.current
-    // Duas festas porque o destino muda: o ganho voa para a outra pessoa, o gasto para o vale.
-    val ganho = lembrarFesta()
+    // Uma festa por destino: o meu contador, o da outra pessoa e o vale comprado.
+    val meuGanho = lembrarFesta()
+    val ganhoDoOutro = lembrarFesta()
     val gasto = lembrarFesta()
     val meuContador = remember { arrayOf(Offset.Unspecified) }
+    val cartaoDoGanho = remember { arrayOf(Offset.Unspecified) }
+    val listaDePedidos = rememberLazyListState()
 
-    LaunchedEffect(tarefa.erro) {
-        if (tarefa.erro != null) {
+    val novos = ganhosDesde(vistoAte, s.uid, pedidos)
+    val chegando = novos.sumOf { it.ossinhos }
+    LaunchedEffect(novos.maxOfOrNull { it.confirmadoEm }) {
+        if (novos.isEmpty()) return@LaunchedEffect
+        ganhei = chegando
+        delay(100)
+        // Quem entra no alto de uma lista com chaves fica escondido acima dela.
+        if (parte == Parte.PEDIDOS) listaDePedidos.animateScrollToItem(0)
+        meuGanho.comemorar(soOssinhos(chegando), 0, cartaoDoGanho[0])
+        // O contador só sobe quando os ossinhos chegam nele.
+        delay(900)
+        tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+        aoVerGanhos(novos.maxOf { it.confirmadoEm })
+    }
+    LaunchedEffect(tarefa.erro, aberta == null) {
+        if (tarefa.erro != null && aberta == null) {
             delay(2_600)
             tarefa.erro = null
         }
@@ -152,142 +181,175 @@ fun PedidosConteudo(
         acao,
     )
 
-    fun fazer(p: Pedido) = tentar {
-        acoes.fazer(p.id)
-        tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-        aviso = "Agora é com ${s.outroNome}"
+    fun noCartao(id: String, acao: suspend () -> Unit) {
+        if (tarefa.ocupada) return
+        tocado = id
+        tentar(acao)
     }
 
-    fun confirmar(p: Pedido, de: Offset) = tentar {
+    fun botao(id: String) = if (!tarefa.ocupada) Botao.LIGADO else if (tocado == id) Botao.ESPERANDO else Botao.PARADO
+
+    fun abrir(assunto: Assunto, sobre: String = "") {
+        tarefa.erro = null
+        aberta = Aberta(assunto, sobre)
+    }
+
+    // A folha só fecha quando dá certo: sem internet, o que a pessoa escreveu continua nela.
+    fun naFolha(acao: suspend () -> Unit) {
+        val esta = aberta
+        tocado = null
+        tentar {
+            acao()
+            if (aberta == esta) aberta = null
+        }
+    }
+
+    fun confirmar(p: Pedido, de: Offset) = noCartao(p.id) {
         acoes.confirmar(p.id, true)
         tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-        ganho.comemorar(Premio(p.ossinhos, 0, subiu = false, aprendeu = false), 0, de)
+        ganhoDoOutro.comemorar(soOssinhos(p.ossinhos), 0, de)
         aviso = "+${p.ossinhos} para ${s.outroNome}"
     }
 
-    fun devolver(p: Pedido) = tentar {
-        acoes.confirmar(p.id, false)
-        aviso = "Voltou para ${s.outroNome}"
-    }
-
-    fun apagar(p: Pedido) {
-        aberta = Aberta.Pergunta("Desistir desse pedido?", "Desistir", Coral) { tentar { acoes.apagar(p.id) } }
-    }
-
-    fun comprar(v: Vale) {
-        aberta = Aberta.Pergunta("Trocar ${v.preco} ossinhos?", "Trocar", Mel) {
-            tentar {
-                acoes.comprar(v.id)
-                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                comprado = v
-                gasto.comemorar(Premio(v.preco, 0, subiu = false, aprendeu = false), 0, meuContador[0])
-            }
-        }
-    }
-
-    fun usar(g: Guardado) {
-        aberta = Aberta.Pergunta("Usar agora?", "Usar", null) {
-            tentar {
-                acoes.usar(g.id)
-                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                aviso = "${s.outroNome} já sabe"
-            }
-        }
-    }
-
-    val paraFazer = pedidos.filter { it.para == s.uid && it.estado == Estado.ABERTO }
-    val paraConfirmar = pedidos.filter { it.de == s.uid && it.estado == Estado.FEITO }
+    val paraVoce = paraVoce(s.uid, pedidos, guardados)
     val comOutro = pedidos.filter {
         (it.de == s.uid && it.estado == Estado.ABERTO) || (it.para == s.uid && it.estado == Estado.FEITO)
     }
-    val feitos = pedidos.filter { it.estado == Estado.CONFIRMADO }
+
+    fun LazyListScope.partePedidos() {
+        val feitos = pedidos.filter { it.estado == Estado.CONFIRMADO }
+        val sossego = paraVoce.quantos == 0
+        if (ganhei > 0) item(key = "ganhei") {
+            Ganhei(ganhei, s, Modifier.onGloballyPositioned { cartaoDoGanho[0] = it.boundsInRoot().center })
+        }
+        if (!sossego) titulo("Para você")
+        else if (pedidos.isEmpty()) item { Sossego(Animacao.SENTAR, "Peça algo.\n${s.outroNome} faz e ganha ossinhos.") }
+        else if (ganhei == 0) item { Sossego(Animacao.FELIZ, "Tudo em dia!", if (comOutro.size > POUCOS) 84.dp else 150.dp) }
+
+        items(paraVoce.cumprir, key = { it.id }) { g ->
+            Fazer("${s.outroNome} quer agora", g.titulo, s.corDoOutro, botao(g.id), {
+                noCartao(g.id) {
+                    acoes.cumprir(g.id)
+                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    aviso = "Mimo entregue!"
+                }
+            }) { Etiqueta("Vale", cor = Color.White, corDoTexto = Papel.texto, icone = R.drawable.obj_presente) }
+        }
+        items(paraVoce.conferir, key = { it.id }) { p ->
+            Conferir(p, s, botao(p.id), { de -> confirmar(p, de) }) {
+                noCartao(p.id) {
+                    acoes.confirmar(p.id, false)
+                    aviso = "Voltou para ${s.outroNome}"
+                }
+            }
+        }
+        items(paraVoce.fazer, key = { it.id }) { p ->
+            Fazer("${s.outroNome} pediu", p.titulo, s.corDoOutro, botao(p.id), {
+                noCartao(p.id) {
+                    acoes.fazer(p.id)
+                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    aviso = "Agora é com ${s.outroNome}"
+                }
+            }, nota = "Quase! Falta um tiquinho.".takeIf { p.devolvido }) { Ganho(p.ossinhos) }
+        }
+
+        if (comOutro.isNotEmpty()) titulo("Com ${s.outroNome}")
+        items(comOutro, key = { it.id }) { p ->
+            Esperando(p, s, if (p.de == s.uid) ({ abrir(Assunto.DESISTIR, p.id) }) else null)
+        }
+        if (sossego && comOutro.size <= POUCOS) {
+            titulo("Que tal pedir?")
+            val ideias = PEDIDOS_PRONTOS.filter { i -> i.figura != null && comOutro.none { it.titulo == i.titulo } }
+            items(ideias.take(if (comOutro.isEmpty()) 3 else 2), key = { it.titulo }) { IdeiaDePedido(it) { abrir(Assunto.PEDIR, it.titulo) } }
+        }
+        if (feitos.isNotEmpty()) item { Recolhido("Feitos", feitos.size, historico) { historico = !historico } }
+        if (historico) items(feitos, key = { it.id }) { p -> Feito(p.titulo, "${s.nomeDe(p.para)} ganhou ${p.ossinhos}", p.para, s) }
+    }
+
+    fun LazyListScope.parteVales() {
+        val doOutro = vales.filter { it.de == s.outroUid }
+        val meus = vales.filter { it.de == s.uid }
+        val tenho = guardados.filter { it.para == s.uid && it.uso == Uso.GUARDADO }
+        val cobrei = guardados.filter { it.para == s.uid && it.uso == Uso.COBRADO }
+        val devo = guardados.filter { it.de == s.uid && it.uso == Uso.GUARDADO }
+        val gastos = guardados.filter { it.uso == Uso.CUMPRIDO }
+        val dele = s.corDoOutro.forte
+
+        if (vales.isEmpty() && guardados.isEmpty()) item { Sossego(Animacao.SENTAR, "Ofereça um mimo.\n${s.outroNome} troca por ossinhos.") }
+        if (tenho.isNotEmpty() || cobrei.isNotEmpty()) titulo("Guardados")
+        items(cobrei, key = { it.id }) { g ->
+            Cupom("${s.outroNome} já sabe", g.titulo, dele.face, dele.quina) { Rosto(s.outroNome, s.corDoOutro, lado = 44.dp) }
+        }
+        items(tenho, key = { it.id }) { g ->
+            Cupom("De ${s.outroNome}", g.titulo, dele.face, dele.quina) { BotaoDoCupom("Usar") { abrir(Assunto.USAR, g.id) } }
+        }
+        if (doOutro.isNotEmpty()) titulo("De ${s.outroNome}")
+        items(doOutro, key = { it.id }) { v ->
+            val falta = v.preco - s.ossinhos
+            when {
+                tenho.any { it.vale == v.id } -> Cupom("Já está guardado", v.titulo, dele.face, dele.quina) {
+                    Image(painterResource(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
+                }
+                falta > 0 -> Cupom(
+                    "${s.ossinhos} de ${v.preco}", v.titulo, dele.face, dele.quina, progresso = s.ossinhos / v.preco.toFloat(),
+                ) { PrecoLonge(v.preco, falta, s.corDoOutro) }
+                else -> Cupom("Para trocar", v.titulo, dele.face, dele.quina) { Preco(v.preco) { abrir(Assunto.TROCAR, v.id) } }
+            }
+        }
+        if (meus.isNotEmpty()) titulo("Você oferece")
+        items(meus, key = { it.id }) { v ->
+            val cor = s.minhaCor
+            Cupom(contar(v.preco, "ossinho", "ossinhos"), v.titulo, cor.macio, cor.forte.face, cor.tinta) {
+                BotaoRedondo(R.drawable.ic_lixo, "Tirar ${v.titulo}", { abrir(Assunto.TIRAR, v.id) }, lado = 48.dp)
+            }
+        }
+        if (meus.isEmpty()) {
+            titulo("Que tal oferecer?")
+            items(VALES_PRONTOS.take(3), key = { it.titulo }) { IdeiaDeVale(it) { abrir(Assunto.OFERECER, it.titulo) } }
+        }
+        if (devo.isNotEmpty()) item { Recolhido("${s.outroNome} guardou", devo.size, devidos) { devidos = !devidos } }
+        if (devidos) items(devo, key = { it.id }) { g -> Feito(g.titulo, "Ainda não usou", s.outroUid, s) }
+        if (gastos.isNotEmpty()) item { Recolhido("Usados", gastos.size, usados) { usados = !usados } }
+        if (usados) items(gastos, key = { it.id }) { g -> Feito(g.titulo, "${s.nomeDe(g.para)} usou", g.para, s) }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Contadores(s, abrirLoja, Modifier.alvoDaFesta(ganho, AlvoDaFesta.OSSINHOS)) { meuContador[0] = it }
-            Seletor(parte, paraFazer.size + paraConfirmar.size) { parte = it }
+            Contadores(
+                // O que chegou pode já ter sido gasto na loja, antes de passar por aqui.
+                s, (s.ossinhos - chegando).coerceAtLeast(0), abrirLoja, Modifier.alvoDaFesta(meuGanho, AlvoDaFesta.OSSINHOS),
+                Modifier.alvoDaFesta(ganhoDoOutro, AlvoDaFesta.OSSINHOS),
+            ) { meuContador[0] = it }
+            Seletor(parte, paraVoce.quantos) { parte = it }
             AnimatedContent(
                 parte, Modifier.weight(1f),
                 transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(90)) },
                 label = "parte",
             ) { qual ->
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (qual == Parte.PEDIDOS) {
-                        if (pedidos.isEmpty()) item { SemPedidos(s) }
-                        if (paraFazer.size + paraConfirmar.size > 0) titulo("Para você")
-                        else if (pedidos.isNotEmpty()) item { TudoEmDia() }
-                        items(paraConfirmar, key = { it.id }) { p ->
-                            Conferir(p, s, !tarefa.ocupada, { de -> confirmar(p, de) }, { devolver(p) })
-                        }
-                        items(paraFazer, key = { it.id }) { p -> Fazer(p, s, !tarefa.ocupada) { fazer(p) } }
-                        if (comOutro.isNotEmpty()) titulo("Com ${s.outroNome}")
-                        items(comOutro, key = { it.id }) { p ->
-                            Esperando(p, s, if (p.de == s.uid) ({ apagar(p) }) else null)
-                        }
-                        if (feitos.isNotEmpty()) item { Recolhido("Feitos", feitos.size, historico) { historico = !historico } }
-                        if (historico) items(feitos, key = { it.id }) { p -> Feito(p, s) }
-                    } else {
-                        val doOutro = vales.filter { it.de == s.outroUid }
-                        val meus = vales.filter { it.de == s.uid }
-                        val tenho = guardados.filter { it.para == s.uid && !it.usado }
-                        val devo = guardados.filter { it.de == s.uid && !it.usado }
-                        val gastos = guardados.filter { it.usado }
-                        if (vales.isEmpty() && guardados.isEmpty()) item { SemVales(s) }
-                        if (tenho.isNotEmpty()) titulo("Guardados")
-                        items(tenho, key = { it.id }) { g ->
-                            val cor = s.corDe(g.de)
-                            Cupom("De ${s.nomeDe(g.de)}", g.titulo, cor.forte.face, cor.forte.quina) {
-                                BotaoDoCupom("Usar", !tarefa.ocupada) { usar(g) }
-                            }
-                        }
-                        if (doOutro.isNotEmpty()) titulo("De ${s.outroNome}")
-                        items(doOutro, key = { it.id }) { v ->
-                            val cor = s.corDe(v.de)
-                            val jaTem = tenho.any { it.vale == v.id }
-                            val falta = v.preco - s.ossinhos
-                            Cupom(
-                                if (jaTem) "Já está guardado" else if (falta > 0) "Faltam $falta" else "Para trocar",
-                                v.titulo, cor.forte.face, cor.forte.quina,
-                            ) {
-                                if (jaTem) Image(painterResource(R.drawable.ic_certo), "Guardado", Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
-                                else Preco(v.preco, falta <= 0 && !tarefa.ocupada) { comprar(v) }
-                            }
-                        }
-                        if (meus.isNotEmpty()) titulo("Você oferece")
-                        else if (doOutro.isNotEmpty() || guardados.isNotEmpty()) item { Dica("Ofereça um vale para ${s.outroNome}.") }
-                        items(meus, key = { it.id }) { v ->
-                            val cor = s.minhaCor
-                            Cupom("${v.preco} ossinhos", v.titulo, cor.macio, cor.forte.face, cor.tinta) {
-                                BotaoRedondo(R.drawable.ic_lixo, "Tirar ${v.titulo}", {
-                                    aberta = Aberta.Pergunta("Tirar esse vale?", "Tirar", Coral) { acoes.tirarVale(v.id) }
-                                }, lado = 48.dp)
-                            }
-                        }
-                        if (devo.isNotEmpty()) item {
-                            Recolhido("${s.outroNome} guardou", devo.size, devidos) { devidos = !devidos }
-                        }
-                        if (devidos) items(devo, key = { "devo" + it.id }) { g -> Linha(g.titulo, "Ainda não usou", s.corDoOutro, s.outroNome) }
-                        if (gastos.isNotEmpty()) item { Recolhido("Usados", gastos.size, usados) { usados = !usados } }
-                        if (usados) items(gastos, key = { "usado" + it.id }) { g ->
-                            Linha(g.titulo, "${s.nomeDe(g.para)} usou", s.corDe(g.para), s.nomeDe(g.para))
-                        }
-                    }
+                Box {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        if (qual == Parte.PEDIDOS) listaDePedidos else rememberLazyListState(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) { if (qual == Parte.PEDIDOS) partePedidos() else parteVales() }
+                    // A lista some aos poucos atrás do botão, em vez de parar numa linha reta.
+                    Spacer(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                            .background(Brush.verticalGradient(listOf(paleta.fundo.copy(alpha = 0f), paleta.fundo))),
+                    )
                 }
             }
             BotaoGordo(
                 if (parte == Parte.PEDIDOS) "Pedir" else "Criar vale",
-                { aberta = if (parte == Parte.PEDIDOS) Aberta.NovoPedido else Aberta.NovoVale },
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, bottom = 10.dp).widthIn(min = 220.dp),
+                { abrir(if (parte == Parte.PEDIDOS) Assunto.PEDIR else Assunto.OFERECER) },
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp).widthIn(min = 220.dp),
                 icone = R.drawable.obj_ossinho.takeIf { parte == Parte.PEDIDOS } ?: R.drawable.obj_presente,
             )
         }
 
         AnimatedContent(
-            tarefa.erro ?: aviso,
+            tarefa.erro.takeIf { aberta == null } ?: aviso,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
             transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = .5f), .97f)) togetherWith fadeOut(tween(120)) },
             label = "aviso",
@@ -300,51 +362,82 @@ fun PedidosConteudo(
             )
         }
 
-        CamadaDaFesta(ganho, Modifier.matchParentSize())
-        comprado?.let { v ->
-            SeuVale(v, s.nomeDe(v.de), s.corDe(v.de), Modifier.alvoDaFesta(gasto, AlvoDaFesta.OSSINHOS)) { comprado = null }
-        }
+        CamadaDaFesta(meuGanho, Modifier.matchParentSize())
+        CamadaDaFesta(ganhoDoOutro, Modifier.matchParentSize())
+        festaDoVale?.let { FestaDoVale(it, Modifier.alvoDaFesta(gasto, AlvoDaFesta.OSSINHOS)) { festaDoVale = null } }
         CamadaDaFesta(gasto, Modifier.matchParentSize())
     }
 
-    val fechar = { aberta = null }
-    when (val folha = aberta) {
-        Aberta.NovoPedido -> FolhaDoPedido(s.outroNome, fechar) { titulo, tamanho ->
-            fechar()
-            tentar {
-                acoes.pedir(titulo, tamanho)
-                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                aviso = "Pedido enviado"
+    val folha = aberta ?: return
+    val fechar = {
+        aberta = null
+        tarefa.erro = null
+    }
+
+    @Composable
+    fun FolhaDaPergunta(titulo: String, botao: String, tom: Tom, sim: suspend () -> Unit) =
+        FolhaDeBaixo(fechar, titulo) { Pergunta(botao, tom, tarefa, fechar) { naFolha(sim) } }
+
+    when (folha.assunto) {
+        Assunto.PEDIR -> FolhaDeBaixo(fechar, "Pedir a ${s.outroNome}") {
+            NovoPedido(folha.sobre, tarefa) { id, titulo, tamanho ->
+                naFolha {
+                    acoes.pedir(id, titulo, tamanho)
+                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    aviso = "Pedido enviado"
+                }
             }
         }
-        Aberta.NovoVale -> FolhaDoVale(fechar) { titulo, preco ->
-            fechar()
-            acoes.oferecer(titulo, preco)
+        Assunto.DESISTIR -> FolhaDaPergunta("Desistir desse pedido?", "Desistir", Coral) { acoes.apagar(folha.sobre) }
+        Assunto.OFERECER -> FolhaDeBaixo(fechar, "Criar vale") {
+            NovoVale(folha.sobre, tarefa) { titulo, preco -> naFolha { acoes.oferecer(titulo, preco) } }
         }
-        is Aberta.Pergunta -> FolhaDaPergunta(folha.titulo, folha.botao, folha.tom ?: paleta.forte, fechar) {
-            fechar()
-            folha.sim()
+        Assunto.TIRAR -> FolhaDaPergunta("Tirar esse vale?", "Tirar", Coral) { acoes.tirarVale(folha.sobre) }
+        Assunto.TROCAR -> {
+            val v = vales.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
+            FolhaDaPergunta("Trocar ${v.preco} ossinhos?", "Trocar", Mel) {
+                acoes.comprar(v.id)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                festaDoVale = FestaDoVale("É seu!", v.titulo, "De ${s.outroNome}", s.corDoOutro)
+                gasto.comemorar(soOssinhos(v.preco), 0, meuContador[0])
+            }
         }
-        null -> Unit
+        Assunto.USAR -> {
+            val g = guardados.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
+            FolhaDaPergunta("Usar agora?", "Usar", paleta.forte) {
+                acoes.usar(g.id)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                festaDoVale = FestaDoVale("Aproveite!", g.titulo, "${s.outroNome} já sabe", s.corDoOutro)
+            }
+        }
     }
 }
+
+internal fun soOssinhos(quantos: Int) = Premio(xp = 0, ossinhos = quantos, subiu = false, aprendeu = false)
 
 private fun LazyListScope.titulo(texto: String) = item(key = texto) {
     Text(texto, Modifier.padding(start = 6.dp, top = 6.dp), style = MaterialTheme.typography.titleMedium)
 }
 
-/** Os meus ossinhos abrem a loja. Os da outra pessoa são para onde o prêmio voa. */
+/** Os meus ossinhos abrem a loja. Os da outra pessoa são para onde o prêmio dela voa. */
 @Composable
-private fun Contadores(s: Sessao.Juntos, abrirLoja: () -> Unit, doOutro: Modifier, ondeEstaOMeu: (Offset) -> Unit) = Row(
+private fun Contadores(
+    s: Sessao.Juntos,
+    meusAgora: Int,
+    abrirLoja: () -> Unit,
+    meu: Modifier,
+    doOutro: Modifier,
+    ondeEstaOMeu: (Offset) -> Unit,
+) = Row(
     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    val meus by animateIntAsState(s.ossinhos, spring(stiffness = 120f), label = "meus")
+    val meus by animateIntAsState(meusAgora, spring(stiffness = 120f), label = "meus")
     val dele by animateIntAsState(s.ossinhosDoOutro, spring(stiffness = 120f), label = "dele")
     Tecla(
         abrirLoja,
-        Modifier.height(60.dp).onGloballyPositioned { ondeEstaOMeu(it.boundsInRoot().center) }
+        meu.height(60.dp).onGloballyPositioned { ondeEstaOMeu(it.boundsInRoot().center) }
             .semantics { contentDescription = "${s.ossinhos} ossinhos, abrir a loja" },
         Papel, CircleShape, altura = 4.dp,
     ) {
@@ -358,7 +451,7 @@ private fun Contadores(s: Sessao.Juntos, abrirLoja: () -> Unit, doOutro: Modifie
     }
     Row(
         doOutro.height(48.dp).clip(CircleShape).background(s.corDoOutro.macio).padding(start = 5.dp, end = 14.dp)
-            .clearAndSetSemantics { contentDescription = "${s.outroNome} tem ${s.ossinhosDoOutro} ossinhos" },
+            .clearAndSetSemantics { contentDescription = "${s.outroNome} tem " + contar(s.ossinhosDoOutro, "ossinho", "ossinhos") },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Rosto(s.outroNome, s.corDoOutro, lado = 38.dp)
@@ -375,149 +468,18 @@ private fun Seletor(atual: Parte, pendentes: Int, escolher: (Parte) -> Unit) = R
     for (parte in Parte.entries) {
         val aqui = parte == atual
         Tecla(
-            { escolher(parte) }, Modifier.weight(1f).height(62.dp),
+            { escolher(parte) }, Modifier.weight(1f).height(62.dp).semantics { selected = aqui },
             if (aqui) paleta.forte else Papel, presa = aqui,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(parte.figura), null, Modifier.size(32.dp))
                 Text(parte.nome, style = MaterialTheme.typography.titleMedium)
                 if (parte == Parte.PEDIDOS && pendentes > 0) Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(Coral.face),
+                    Modifier.size(26.dp).clip(CircleShape).background(Coral.face)
+                        .clearAndSetSemantics { contentDescription = "$pendentes para você" },
                     contentAlignment = Alignment.Center,
                 ) { Text("$pendentes", style = MaterialTheme.typography.labelMedium, color = Color.White) }
             }
         }
-    }
-}
-
-@Composable
-private fun Ganho(ossinhos: Int, modifier: Modifier = Modifier) = Etiqueta(
-    "+$ossinhos", modifier, cor = Color.White, corDoTexto = Papel.texto, icone = R.drawable.obj_ossinho,
-)
-
-@Composable
-private fun Fazer(p: Pedido, s: Sessao.Juntos, ligado: Boolean, aoFazer: () -> Unit) {
-    val cor = s.corDe(p.de)
-    Cartao(cor = cor.forte.face, corDoTexto = Color.White, quina = cor.forte.quina) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${s.nomeDe(p.de)} pediu", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Ganho(p.ossinhos)
-        }
-        Text(p.titulo, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (p.devolvido) Text("Quase! Falta um tiquinho.", style = MaterialTheme.typography.bodyMedium)
-        BotaoGordo("Fiz!", aoFazer, Modifier.fillMaxWidth().padding(top = 14.dp), Mel, R.drawable.obj_pata, ligado)
-    }
-}
-
-@Composable
-private fun Conferir(p: Pedido, s: Sessao.Juntos, ligado: Boolean, aoConfirmar: (de: Offset) -> Unit, aoDevolver: () -> Unit) {
-    val cor = s.corDe(p.para)
-    val botao = remember { arrayOf(Offset.Unspecified) }
-    Cartao(cor = cor.macio, corDoTexto = cor.tinta, quina = cor.forte.face) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Rosto(s.nomeDe(p.para), cor, lado = 34.dp)
-            Text("${s.nomeDe(p.para)} fez!", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Ganho(p.ossinhos)
-        }
-        Text(p.titulo, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        BotaoGordo(
-            "Confirmar", { aoConfirmar(botao[0]) },
-            Modifier.fillMaxWidth().padding(top = 14.dp).onGloballyPositioned { botao[0] = it.boundsInRoot().center },
-            Folha, ligado = ligado,
-        )
-        BotaoTexto("Ainda não", { if (ligado) aoDevolver() }, Modifier.align(Alignment.CenterHorizontally), cor = cor.tinta)
-    }
-}
-
-@Composable
-private fun Esperando(p: Pedido, s: Sessao.Juntos, aoApagar: (() -> Unit)?) = Cartao(recuo = 12.dp) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Rosto(s.outroNome, s.corDoOutro, lado = 44.dp)
-        Column(Modifier.weight(1f)) {
-            Text(p.titulo, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Image(painterResource(R.drawable.obj_ossinho), "Ossinhos", Modifier.size(20.dp))
-                Text("${p.ossinhos}", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    when {
-                        p.estado == Estado.FEITO -> "${s.outroNome} vai conferir"
-                        p.devolvido -> "Voltou para ${s.outroNome}"
-                        else -> "${s.outroNome} vai fazer"
-                    },
-                    Modifier.padding(start = 6.dp),
-                    style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca, maxLines = 1,
-                )
-            }
-        }
-        if (aoApagar != null) BotaoRedondo(R.drawable.ic_lixo, "Desistir de ${p.titulo}", aoApagar, lado = 48.dp)
-    }
-}
-
-@Composable
-private fun Feito(p: Pedido, s: Sessao.Juntos) =
-    Linha(p.titulo, "${s.nomeDe(p.para)} ganhou ${p.ossinhos}", s.corDe(p.para), s.nomeDe(p.para))
-
-@Composable
-private fun Linha(titulo: String, texto: String, cor: Paleta, nome: String) = Row(
-    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = .65f)).padding(12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-) {
-    Rosto(nome, cor, lado = 34.dp)
-    Column(Modifier.weight(1f)) {
-        Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(texto, style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca, maxLines = 1)
-    }
-}
-
-@Composable
-private fun Recolhido(nome: String, quantos: Int, aberto: Boolean, alternar: () -> Unit) =
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        BotaoTexto(if (aberto) "Esconder" else "$nome ($quantos)", alternar, cor = paleta.tintaFraca)
-    }
-
-@Composable
-private fun Dica(texto: String) =
-    Text(texto, Modifier.fillMaxWidth().padding(12.dp), color = paleta.tintaFraca, textAlign = TextAlign.Center)
-
-@Composable
-private fun TudoEmDia() = Row(
-    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    FilhoteAnimado(Animacao.FELIZ, Modifier.size(84.dp))
-    Text("Tudo em dia!", style = MaterialTheme.typography.titleMedium)
-}
-
-/** O vazio ensina mostrando: um exemplo do que aparece aqui. */
-@Composable
-private fun Exemplo(frase: String, amostra: @Composable () -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(top = 8.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(10.dp),
-) {
-    FilhoteAnimado(Animacao.SENTAR, Modifier.size(150.dp))
-    Text(frase, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(4.dp))
-    Text("Exemplo", style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca)
-    amostra()
-}
-
-@Composable
-private fun SemPedidos(s: Sessao.Juntos) = Exemplo("Peça algo.\n${s.outroNome} faz e ganha ossinhos.") {
-    Cartao(cor = Color.White.copy(alpha = .75f), recuo = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Buscar o bolo", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Etiqueta("+10", icone = R.drawable.obj_ossinho)
-        }
-    }
-}
-
-@Composable
-private fun SemVales(s: Sessao.Juntos) = Exemplo("Ofereça um mimo.\n${s.outroNome} troca por ossinhos.") {
-    val cor = s.minhaCor
-    Cupom("30 ossinhos", "Massagem", cor.macio, cor.forte.face, cor.tinta) {
-        Image(painterResource(R.drawable.obj_coracao), null, Modifier.size(44.dp))
     }
 }

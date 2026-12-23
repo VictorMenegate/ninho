@@ -127,13 +127,17 @@ fun criarCanais(c: Context) = c.getSystemService(NotificationManager::class.java
 const val LEMBRETES = "lembretes"
 
 /**
- * Um aviso por [tipo]: o novo troca o antigo em vez de empilhar. Devolve se apareceu: com o app na
- * frente ou sem permissão, não.
+ * Um aviso por [tipo]: o novo troca o antigo em vez de empilhar. Devolve se apareceu no sistema: sem
+ * permissão, não; com o app na frente também não, e o que o outro fez sai como [Novidade].
  */
 fun notificar(
     c: Context, canal: String, titulo: String, texto: String?, rota: Rota, imagem: Bitmap? = null, tipo: String = canal,
 ): Boolean {
-    if (MainActivity.naFrente) return false
+    if (MainActivity.naFrente) {
+        val retrato = Retrato.ler(c)
+        if (canal != LEMBRETES) Novidades.chegou(Novidade(titulo, texto, rota, imagem ?: selo(c, tipo, retrato, retrato?.corDoOutro ?: Paleta.AZUL)))
+        return false
+    }
     val pode = ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
     if (Build.VERSION.SDK_INT >= 33 && pode != PackageManager.PERMISSION_GRANTED) return false
 

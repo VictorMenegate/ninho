@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +54,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -87,9 +88,17 @@ import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 private const val MAXIMO = 140
+
+/** Até aqui sobra papel, e o contador seria só mais um número na tela. */
+private const val QUASE_CHEIO = 100
 private val SUGESTOES = listOf("Cheguei bem", "Saudade", "Te amo")
+
+/** O texto com a sugestão no fim; `null` quando ela não cabe. */
+internal fun comSugestao(texto: String, sugestao: String): String? =
+    "${texto.trimEnd()} $sugestao".trimStart().takeIf { it.length <= MAXIMO }
 
 @Composable
 fun TelaRecado(s: Sessao.Juntos, nav: Navegador) {
@@ -104,11 +113,12 @@ fun RecadoConteudo(
     s: Sessao.Juntos,
     bilhetes: List<Recado>,
     vestindo: Map<Lugar, String>,
-    mandar: suspend (String) -> Unit,
+    mandar: suspend (id: String, texto: String) -> Unit,
     aoSair: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Box(modifier.fillMaxSize()) {
-    var texto by rememberSaveable { mutableStateOf("") }
+    var texto by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val id = rememberSaveable(texto.text) { UUID.randomUUID().toString() }
     var levando by remember { mutableStateOf<String?>(null) }
     val tarefa = lembrarTarefa()
     val foco = LocalFocusManager.current
@@ -116,8 +126,15 @@ fun RecadoConteudo(
     val escopo = rememberCoroutineScope()
     val entregando = bilhetes.firstOrNull { it.autor == s.uid }?.visto == false
 
+    // Foi, mas a resposta se perdeu no caminho ou a tela girou: o papel volta em branco.
+    LaunchedEffect(bilhetes, levando) {
+        if (levando != null || bilhetes.none { it.id == id }) return@LaunchedEffect
+        texto = TextFieldValue("")
+        tarefa.erro = null
+    }
+
     fun enviar() {
-        val recado = texto.trim()
+        val recado = texto.text.trim()
         if (recado.isEmpty() || levando != null) return
         foco.clearFocus()
         tarefa.fazer {
@@ -125,7 +142,7 @@ fun RecadoConteudo(
             try {
                 coroutineScope {
                     // Grava enquanto ele corre; sem rede a chamada não pode prender a tela.
-                    val pedido = async { runCatching { withTimeout(15_000) { mandar(recado) } } }
+                    val pedido = async { runCatching { withTimeout(15_000) { mandar(id, recado) } } }
                     entrega.correr()
                     pedido.await().getOrElse {
                         // O estouro do prazo é um cancelamento e passaria calado pela Tarefa.
@@ -150,7 +167,7 @@ fun RecadoConteudo(
         item { Cabecalho("Recado", aoVoltar = aoSair) }
         item {
             Box {
-                Papelzinho(s, texto, { texto = it.take(MAXIMO) }, Modifier.padding(top = 96.dp))
+                Papelzinho(s, texto, { texto = it.copy(it.text.take(MAXIMO)) }, Modifier.padding(top = 96.dp))
                 // Ele espera sentado na beirada do papel.
                 FilhoteAnimado(
                     Animacao.PARADO,
@@ -166,10 +183,11 @@ fun RecadoConteudo(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SUGESTOES.forEach { sugestao ->
+                    val junto = comSugestao(texto.text, sugestao)
                     Tecla(
-                        { texto = sugestao },
+                        { junto?.let { texto = TextFieldValue(it, TextRange(it.length)) } },
                         Modifier.weight(if (sugestao.length > 8) 1.4f else 1f),
-                        Papel.copy(texto = paleta.tinta), RoundedCornerShape(18.dp), altura = 4.dp,
+                        Papel.copy(texto = paleta.tinta), RoundedCornerShape(18.dp), altura = 4.dp, ligado = junto != null,
                     ) {
                         Box(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
                             Text(sugestao, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -182,7 +200,7 @@ fun RecadoConteudo(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BotaoGordo(
                     "Mandar", ::enviar, Modifier.fillMaxWidth(),
-                    icone = R.drawable.obj_envelope, ligado = texto.isNotBlank() && levando == null,
+                    icone = R.drawable.obj_envelope, ligado = texto.text.isNotBlank() && levando == null,
                 )
                 tarefa.erro?.let {
                     Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -196,14 +214,14 @@ fun RecadoConteudo(
 }
 
 @Composable
-private fun Papelzinho(s: Sessao.Juntos, texto: String, aoMudar: (String) -> Unit, modifier: Modifier) {
+private fun Papelzinho(s: Sessao.Juntos, texto: TextFieldValue, aoMudar: (TextFieldValue) -> Unit, modifier: Modifier) {
     val linha = paleta.macio
     val estilo = MaterialTheme.typography.headlineSmall.copy(color = paleta.tinta, lineHeight = 34.sp)
     Cartao(modifier.fillMaxWidth(), cor = Creme, quina = paleta.forte.face, recuo = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Rosto(s.outroNome, s.corDoOutro, lado = 34.dp)
             Text("Para ${s.outroNome}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text("${texto.length}/$MAXIMO", style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca)
+            if (texto.text.length >= QUASE_CHEIO) Text("${texto.text.length}/$MAXIMO", style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca)
         }
         BasicTextField(
             texto, aoMudar,
@@ -224,7 +242,7 @@ private fun Papelzinho(s: Sessao.Juntos, texto: String, aoMudar: (String) -> Uni
                         }
                     },
                 ) {
-                    if (texto.isEmpty()) Text("Escreva aqui", style = estilo, color = paleta.tintaFraca.copy(alpha = .6f))
+                    if (texto.text.isEmpty()) Text("Escreva aqui", style = estilo, color = paleta.tintaFraca.copy(alpha = .6f))
                     campo()
                 }
             },

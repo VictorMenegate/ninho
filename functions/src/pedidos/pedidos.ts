@@ -15,17 +15,18 @@ type Recado = { tipo: 'pedido' | 'vale'; titulo: (deNome: string) => string; tex
 
 const erro = (motivo: Motivo) => new ErroDeRegra<Motivo>(motivo);
 
-/** Faz o passo numa transação e só depois avisa o outro, com o que o passo devolveu. */
+/** Faz o passo numa transação e só depois avisa o outro, com o que o passo devolveu; `null` não avisa. */
 async function passo(
   db: Firestore,
   eu: Pessoa,
   avisar: Avisar,
-  fazer: (casal: Casal, tx: Transaction) => Promise<Recado>,
+  fazer: (casal: Casal, tx: Transaction) => Promise<Recado | null>,
 ) {
   const { casalId, recado } = await db.runTransaction(async (tx) => {
     const casal = await meuCasal(db, tx, eu.uid);
     return { casalId: casal.ref.id, recado: await fazer(casal, tx) };
   });
+  if (!recado) return;
   // O passo já está gravado: um erro aqui faria a pessoa repetir o que deu certo.
   await avisar(casalId, eu.uid, (nome): Aviso => {
     return { tipo: recado.tipo, titulo: recado.titulo(nome), texto: recado.texto, tela: 'pedidos' };
@@ -38,9 +39,16 @@ async function ler(tx: Transaction, ref: DocumentReference) {
   return doc;
 }
 
-export const criarPedido = (db: Firestore, eu: Pessoa, titulo: string, tamanho: Tamanho, avisar: Avisar) =>
+/** Sorteado pelo aparelho, uma vez por rascunho: repetir a chamada que ficou sem resposta não pede de novo. */
+export const criarPedido = (db: Firestore, eu: Pessoa, id: string, titulo: string, tamanho: Tamanho, avisar: Avisar) =>
   passo(db, eu, avisar, async ({ ref, outro }, tx) => {
-    tx.create(ref.collection('pedidos').doc(), {
+    const novo = ref.collection('pedidos').doc(id);
+    const jaFoi = await tx.get(novo);
+    if (jaFoi.exists) {
+      if (jaFoi.get('de') !== eu.uid) throw erro('ja-foi');
+      return null;
+    }
+    tx.create(novo, {
       de: eu.uid,
       para: outro,
       titulo,
@@ -118,6 +126,17 @@ export const usarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) 
     const g = await ler(tx, ref.collection('guardados').doc(id));
     if (g.get('para') !== eu.uid) throw erro('nao-e-seu');
     if (g.get('usadoEm') !== null) throw erro('ja-foi');
-    tx.update(g.ref, { usadoEm: FieldValue.serverTimestamp() });
+    // `cumpridoEm` só nasce aqui: vale usado sem este campo é de antes dele existir e já está cumprido.
+    tx.update(g.ref, { usadoEm: FieldValue.serverTimestamp(), cumpridoEm: null });
     return { tipo: 'vale', titulo: (nome) => `${nome} quer usar um vale`, texto: g.get('titulo') };
+  });
+
+/** Quem ofereceu diz que fez o mimo. */
+export const cumprirVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
+  passo(db, eu, avisar, async ({ ref }, tx) => {
+    const g = await ler(tx, ref.collection('guardados').doc(id));
+    if (g.get('de') !== eu.uid) throw erro('nao-e-seu');
+    if (!g.get('usadoEm') || g.get('cumpridoEm') !== null) throw erro('ja-foi');
+    tx.update(g.ref, { cumpridoEm: FieldValue.serverTimestamp() });
+    return { tipo: 'vale', titulo: (nome) => `${nome} cumpriu um vale`, texto: g.get('titulo') };
   });

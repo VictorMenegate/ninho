@@ -23,5 +23,6 @@ fun recados(s: Sessao.Juntos): Flow<List<Recado>> =
         }
     }
 
-suspend fun mandarRecado(texto: String) { Nuvem.chamar("mandarRecado", mapOf("texto" to texto)) }
+/** [id] é sorteado uma vez por bilhete: repetir a chamada que ficou sem resposta não manda em dobro. */
+suspend fun mandarRecado(id: String, texto: String) { Nuvem.chamar("mandarRecado", mapOf("id" to id, "texto" to texto)) }
 suspend fun marcarVisto(recado: String) { Nuvem.chamar("verRecado", mapOf("recado" to recado)) }

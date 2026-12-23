@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.pedidos
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,11 +8,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,46 +17,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
-import com.victormenegate.ninho.tela.Mel
-import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.datas.Escolha
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Campo
-import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
+import java.util.UUID
 
-private val PEDIDOS_PRONTOS = listOf("Buscar o bolo", "Lavar a louça", "Fazer um café", "Comprar pão", "Arrumar a cama", "Me ligar")
-private val VALES_PRONTOS = listOf("Massagem", "Escolher o filme", "Café na cama", "Jantar especial", "Sem louça hoje")
+/** O botão das folhas. Elas só fecham quando dá certo, então a espera e o erro aparecem aqui. */
+@Composable
+private fun ColumnScope.BotaoDaFolha(texto: String, tarefa: Tarefa, tom: Tom = paleta.forte, ligado: Boolean = true, aoTocar: () -> Unit) {
+    tarefa.erro?.let { Text(it, Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.error) }
+    BotaoGordo(if (tarefa.ocupada) "Um instante…" else texto, aoTocar, Modifier.fillMaxWidth(), tom, ligado = ligado && !tarefa.ocupada)
+}
 
 @Composable
-fun FolhaDoPedido(outro: String, aoFechar: () -> Unit, pedir: (String, Tamanho) -> Unit) =
-    FolhaDeBaixo(aoFechar, "Pedir a $outro") { NovoPedido(pedir) }
-
-@Composable
-fun FolhaDoVale(aoFechar: () -> Unit, oferecer: (String, Int) -> Unit) =
-    FolhaDeBaixo(aoFechar, "Criar vale") { NovoVale(oferecer) }
-
-@Composable
-fun FolhaDaPergunta(titulo: String, botao: String, tom: Tom, aoFechar: () -> Unit, sim: () -> Unit) =
-    FolhaDeBaixo(aoFechar, titulo) {
-        BotaoGordo(botao, sim, Modifier.fillMaxWidth(), tom)
-        BotaoTexto("Agora não", aoFechar, Modifier.align(Alignment.CenterHorizontally), cor = paleta.tintaFraca)
-    }
+internal fun ColumnScope.Pergunta(botao: String, tom: Tom, tarefa: Tarefa, aoFechar: () -> Unit, sim: () -> Unit) {
+    BotaoDaFolha(botao, tarefa, tom, aoTocar = sim)
+    BotaoTexto("Agora não", aoFechar, Modifier.align(Alignment.CenterHorizontally), cor = paleta.tintaFraca)
+}
 
 /** O miolo que rola; o botão fica sempre à vista, mesmo com o teclado aberto. */
 @Composable
@@ -68,34 +60,35 @@ private fun ColumnScope.Miolo(conteudo: @Composable ColumnScope.() -> Unit) = Co
     content = conteudo,
 )
 
+/** Saem quando a pessoa escreve o dela: um esbarrão trocaria o texto sem volta. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Sugestoes(opcoes: List<String>, escolher: (String) -> Unit) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    val tom = Tom(paleta.fundo, lerp(paleta.macio, paleta.forte.face, .25f), paleta.tinta)
-    for (opcao in opcoes) {
-        Tecla({ escolher(opcao) }, Modifier.heightIn(min = 48.dp), tom, altura = 4.dp) {
-            Text(opcao, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), style = MaterialTheme.typography.labelMedium)
-        }
+private fun Sugestoes(opcoes: List<String>, atual: String, escolher: (String) -> Unit) = AnimatedVisibility(atual.isBlank() || atual in opcoes) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (opcao in opcoes) Escolha(opcao, opcao == atual, { escolher(opcao) })
     }
 }
 
+/** [ideia] é o título com que a folha já abre. */
 @Composable
-fun ColumnScope.NovoPedido(pedir: (String, Tamanho) -> Unit) {
-    var titulo by rememberSaveable { mutableStateOf("") }
-    var tamanho by rememberSaveable { mutableStateOf(Tamanho.MEDIO) }
+fun ColumnScope.NovoPedido(ideia: String, tarefa: Tarefa, pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit) {
+    var titulo by rememberSaveable { mutableStateOf(ideia) }
+    // `null` até a pessoa escolher: enquanto isso vale o tamanho da sugestão.
+    var escolhido by rememberSaveable { mutableStateOf<Tamanho?>(null) }
+    val tamanho = escolhido ?: PEDIDOS_PRONTOS.firstOrNull { it.titulo == titulo }?.tamanho ?: Tamanho.MEDIO
+    // Um id por rascunho: tentar de novo depois de uma resposta perdida não pede em dobro.
+    val id = rememberSaveable(titulo, tamanho) { UUID.randomUUID().toString() }
     Miolo {
         Campo(titulo, { titulo = it }, "O que você quer?", maximo = 60)
-        Sugestoes(PEDIDOS_PRONTOS) { titulo = it }
+        Sugestoes(PEDIDOS_PRONTOS.map { it.titulo }, titulo) { titulo = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (t in Tamanho.entries) {
-                val escolhido = t == tamanho
+                val aqui = t == tamanho
                 Tecla(
-                    { tamanho = t },
-                    Modifier.weight(1f).height(142.dp).semantics { contentDescription = "${t.nome}, ${t.ossinhos} ossinhos" },
-                    if (escolhido) Mel else Papel, presa = escolhido,
+                    { escolhido = t },
+                    Modifier.weight(1f).height(142.dp)
+                        .semantics { contentDescription = "${t.nome}, ${t.ossinhos} ossinhos"; selected = aqui },
+                    if (aqui) paleta.forte else Tom(paleta.fundo, paleta.macio, paleta.tinta), presa = aqui,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Column(Modifier.height(62.dp), verticalArrangement = Arrangement.Center) {
@@ -108,32 +101,32 @@ fun ColumnScope.NovoPedido(pedir: (String, Tamanho) -> Unit) {
             }
         }
     }
-    BotaoGordo("Pedir", { pedir(titulo.trim(), tamanho) }, Modifier.fillMaxWidth(), ligado = titulo.isNotBlank())
+    BotaoDaFolha("Pedir", tarefa, ligado = titulo.isNotBlank()) { pedir(id, titulo.trim(), tamanho) }
 }
 
 @Composable
-fun ColumnScope.NovoVale(oferecer: (String, Int) -> Unit) {
-    var titulo by rememberSaveable { mutableStateOf("") }
-    var preco by rememberSaveable { mutableIntStateOf(30) }
+fun ColumnScope.NovoVale(ideia: String, tarefa: Tarefa, oferecer: (titulo: String, preco: Int) -> Unit) {
+    var titulo by rememberSaveable { mutableStateOf(ideia) }
+    var escolhido by rememberSaveable { mutableStateOf<Int?>(null) }
+    val preco = escolhido ?: VALES_PRONTOS.firstOrNull { it.titulo == titulo }?.preco ?: 30
     Miolo {
         Campo(titulo, { titulo = it }, "Que mimo é?", maximo = 60)
-        Sugestoes(VALES_PRONTOS) { titulo = it }
+        Sugestoes(VALES_PRONTOS.map { it.titulo }, titulo) { titulo = it }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Passo("−", "Menos") { preco = (preco - 5).coerceAtLeast(1) }
+            Passo("−", "Menos") { escolhido = (preco - 5).coerceAtLeast(1) }
             Column(Modifier.size(width = 120.dp, height = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(42.dp))
                 Text("$preco", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             }
             // De 1 o próximo é 5, para voltar aos números redondos.
-            Passo("+", "Mais") { preco = if (preco < 5) 5 else (preco + 5).coerceAtMost(200) }
+            Passo("+", "Mais") { escolhido = if (preco < 5) 5 else (preco + 5).coerceAtMost(200) }
         }
     }
-    Spacer(Modifier.height(2.dp))
-    BotaoGordo("Criar vale", { oferecer(titulo.trim(), preco) }, Modifier.fillMaxWidth(), ligado = titulo.isNotBlank())
+    BotaoDaFolha("Criar vale", tarefa, ligado = titulo.isNotBlank()) { oferecer(titulo.trim(), preco) }
 }
 
 @Composable

@@ -24,11 +24,12 @@ fun LocalDate.curto(): String = format(DateTimeFormatter.ofPattern("d MMM", BR))
 
 private const val MS_POR_DIA = 86_400_000L
 
+/** Sem [inicial], abre no mês de agora com nada marcado. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EscolherDia(inicial: LocalDate, aoEscolher: (LocalDate) -> Unit, aoFechar: () -> Unit) {
+fun EscolherDia(inicial: LocalDate?, aoEscolher: (LocalDate) -> Unit, aoFechar: () -> Unit) {
     // O DatePicker conta em UTC: dia inteiro, sem fuso.
-    val estado = rememberDatePickerState(initialSelectedDateMillis = inicial.toEpochDay() * MS_POR_DIA)
+    val estado = rememberDatePickerState(initialSelectedDateMillis = inicial?.let { it.toEpochDay() * MS_POR_DIA })
     val cores = DatePickerDefaults.colors(containerColor = Color.White, selectedDayContainerColor = paleta.forte.face)
     DatePickerDialog(
         onDismissRequest = aoFechar,

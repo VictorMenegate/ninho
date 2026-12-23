@@ -22,10 +22,17 @@ import com.victormenegate.ninho.tela.pecas.Tecla
 
 /** Pastilha de um toque dos formulários: fica na cor da pessoa quando escolhida. */
 @Composable
-fun Escolha(texto: String, escolhida: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier, figura: Int? = null) = Tecla(
+fun Escolha(
+    texto: String,
+    escolhida: Boolean,
+    aoTocar: () -> Unit,
+    modifier: Modifier = Modifier,
+    figura: Int? = null,
+    tom: Tom = if (escolhida) paleta.forte else Tom(paleta.fundo, paleta.macio, paleta.tinta),
+) = Tecla(
     aoTocar,
     modifier.defaultMinSize(minWidth = 64.dp, minHeight = 52.dp).semantics { selected = escolhida },
-    if (escolhida) paleta.forte else Tom(paleta.fundo, paleta.macio, paleta.tinta),
+    tom,
     altura = 4.dp,
 ) {
     Row(

@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.filhote.arte
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.tela.pecas.figuraDe
+import kotlinx.coroutines.delay
 
 enum class Animacao(val id: String) {
     PARADO("parado"), FELIZ("feliz"), TRISTE("triste"), DORMINDO("dormindo"), COMENDO("comendo"),
@@ -70,6 +72,13 @@ fun FilhoteAnimado(
         boca.onde = Boneco.de(contexto, corpo).ponto(pose, "rosto", NA_BOCA.x, NA_BOCA.y)
     }
     LaunchedEffect(animacao, vez, boca) {
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            // Quem desligou as animações do celular vê a pose parada, mas a brincadeira segue no mesmo tempo.
+            acharBoca()
+            if (!cena.volta) delay((cena.segundos * 1000).toLong())
+            acabou()
+            return@LaunchedEffect
+        }
         val inicio = withFrameNanos { it }
         while (true) {
             val voltas = (withFrameNanos { it } - inicio) / 1e9f / cena.segundos

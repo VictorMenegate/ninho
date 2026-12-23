@@ -1,11 +1,8 @@
 import { getFirestore } from 'firebase-admin/firestore';
-import { HttpsError } from 'firebase-functions/v2/https';
 import { avisar } from '../comum/avisos.js';
-import { chamavel } from '../comum/chamada.js';
+import { chamavel, idDe, invalido } from '../comum/chamada.js';
 import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.js';
 import * as filhote from './filhote.js';
-
-const invalido = (oque: string) => new HttpsError('invalid-argument', oque);
 
 function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
   const item = ITENS.find((i) => i.id === id);
@@ -25,13 +22,15 @@ function cuidado(acao: unknown, item: unknown): filhote.Cuidado {
 }
 
 export const cuidar = chamavel((eu, dados) => {
+  const id = idDe(dados, 'id');
   const pedido = cuidado(dados.acao, dados.item);
-  return filhote.cuidar(getFirestore(), eu, pedido, avisar);
+  return filhote.cuidar(getFirestore(), eu, pedido, avisar, Date.now(), id);
 });
 
 export const comprar = chamavel((eu, dados) => {
+  const id = idDe(dados, 'id');
   const item = itemDo(dados.item);
-  return filhote.comprar(getFirestore(), eu, item);
+  return filhote.comprar(getFirestore(), eu, item, id);
 });
 
 export const vestir = chamavel((eu, dados) => {

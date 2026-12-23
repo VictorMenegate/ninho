@@ -9,6 +9,8 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+private val CONTAM_ANOS = setOf("coracao", "alianca")
+
 /** [icone] é o nome de um `obj_*`, sem o prefixo. */
 data class Data(
     val id: String,
@@ -28,6 +30,12 @@ data class Data(
     }
 
     fun faltam(hoje: LocalDate): Int? = proxima(hoje)?.let { ChronoUnit.DAYS.between(hoje, it).toInt() }
+
+    /** Quantos anos o casal completa na próxima vez. Só coração e aliança contam: "Natal, 6 anos" não diz nada. */
+    fun anos(hoje: LocalDate): Int? {
+        if (!todoAno || icone !in CONTAM_ANOS) return null
+        return proxima(hoje)?.let { it.year - dia.year }?.takeIf { it > 0 }
+    }
 }
 
 /** As que ainda vêm, da mais perto para a mais longe; as que passaram ficam no fim. */

@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.TimeUnit
 
 data class DesenhoGuardado(val id: String, val autor: String, val em: Long, val desenho: Desenho)
 
@@ -227,10 +228,10 @@ object Nuvem {
 
     // ---- servidor ----
 
-    /** Chama uma Function. Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo. */
+    /** Chama uma Function e espera até 15 s. Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo. */
     @Suppress("UNCHECKED_CAST")
     suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = try {
-        funcoes.getHttpsCallable(nome).call(dados).await().data as? Map<String, Any?> ?: emptyMap()
+        funcoes.getHttpsCallable(nome).withTimeout(15, TimeUnit.SECONDS).call(dados).await().data as? Map<String, Any?> ?: emptyMap()
     } catch (e: FirebaseFunctionsException) {
         val motivo = (e.details as? Map<String, Any?>)?.get("motivo") as? String
         throw if (motivo != null) FalhaDeRegra(motivo) else e

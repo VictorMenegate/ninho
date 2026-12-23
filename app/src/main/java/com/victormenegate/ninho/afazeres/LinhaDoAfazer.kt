@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -46,13 +48,13 @@ import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import java.time.LocalDate
 
-/** Um toque na linha marca; o lápis edita. O risco anda na cor de quem marcou. */
+/** Um toque na linha marca; o lápis edita. O risco anda na cor de quem marcou. [aoMarcar] recebe o meio da bolinha, na raiz. */
 @Composable
 fun LinhaDoAfazer(
     s: Sessao.Juntos,
     afazer: Afazer,
     hoje: LocalDate,
-    aoMarcar: (Boolean) -> Unit,
+    aoMarcar: (feito: Boolean, de: Offset) -> Unit,
     aoEditar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -61,6 +63,7 @@ fun LinhaDoAfazer(
     val bola by animateFloatAsState(if (afazer.feito) 1f else .97f, spring(dampingRatio = .3f, stiffness = 500f), label = "bola")
     var linhas by remember { mutableStateOf<TextLayoutResult?>(null) }
     val tremor = LocalHapticFeedback.current
+    val meio = remember { arrayOf(Offset.Zero) }
 
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(end = 8.dp),
@@ -70,15 +73,15 @@ fun LinhaDoAfazer(
             Modifier.weight(1f)
                 .toggleable(afazer.feito, role = Role.Checkbox) {
                     tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    aoMarcar(it)
+                    aoMarcar(it, meio[0])
                 }
                 .heightIn(min = 68.dp)
-                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(38.dp).graphicsLayer { scaleX = bola; scaleY = bola }.clip(CircleShape)
+                Modifier.size(38.dp).onGloballyPositioned { meio[0] = it.boundsInRoot().center }.graphicsLayer { scaleX = bola; scaleY = bola }.clip(CircleShape)
                     .then(if (afazer.feito) Modifier.background(cor) else Modifier.border(3.dp, paleta.macio, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {

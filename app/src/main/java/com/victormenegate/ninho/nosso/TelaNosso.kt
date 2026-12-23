@@ -9,13 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +25,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,28 +47,33 @@ import com.victormenegate.ninho.afazeres.naOrdem
 import com.victormenegate.ninho.afazeres.salvarAfazer
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.FormDaData
+import com.victormenegate.ninho.datas.SUGESTOES
 import com.victormenegate.ninho.datas.apagarData
 import com.victormenegate.ninho.datas.datasDe
 import com.victormenegate.ninho.datas.porPerto
 import com.victormenegate.ninho.datas.salvarData
+import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Particulas
+import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.humor.HumorDoDia
-import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.humor.humores
+import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
-import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
-import com.victormenegate.ninho.tela.pecas.Vazio
+import com.victormenegate.ninho.tela.pecas.figura
+import kotlin.random.Random
+import java.io.Serializable
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
 fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
-    val hoje = hoje(s)
+    val hoje = lembrarHoje(s)
     val humores by remember(s.casalId, hoje) { humores(s, dias = 1) }.collectAsStateWithLifecycle(emptyList())
     // `null` enquanto não chegou, para o vazio não piscar em quem já tem coisa.
     val datas by remember(s.casalId) { datasDe(s) }.collectAsStateWithLifecycle(null)
@@ -72,6 +82,7 @@ fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
     NossoConteudo(
         s, hoje, humores, datas, afazeres,
         aoHumor = { nav.abrir(Rota.HUMOR) },
+        aoRecado = { nav.abrir(Rota.RECADO) },
         aoSalvarData = { salvarData(s, it) },
         aoApagarData = { apagarData(s, it) },
         aoSalvarAfazer = { salvarAfazer(s, it) },
@@ -79,6 +90,13 @@ fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
         aoMarcar = { id, feito -> marcarAfazer(s, id, feito) },
     )
 }
+
+/** A folha aberta: o [id] do que se edita, ou vazio com a [ideia] de que se partiu. Só textos, para girar a tela não fechar. */
+private data class Editando(val plano: Boolean, val id: String = "", val ideia: String = "") : Serializable
+
+private val PLANOS = listOf(
+    "Ver filme" to R.drawable.obj_estrela, "Cozinhar" to R.drawable.obj_tigela, "Passear" to R.drawable.obj_sol,
+)
 
 @Composable
 fun NossoConteudo(
@@ -88,80 +106,98 @@ fun NossoConteudo(
     datas: List<Data>?,
     afazeres: List<Afazer>?,
     aoHumor: () -> Unit = {},
+    aoRecado: () -> Unit = {},
     aoSalvarData: (Data) -> Unit = {},
     aoApagarData: (String) -> Unit = {},
     aoSalvarAfazer: (Afazer) -> Unit = {},
     aoApagarAfazer: (String) -> Unit = {},
     aoMarcar: (String, Boolean) -> Unit = { _, _ -> },
-) = Box(Modifier.fillMaxSize()) {
-    var data by remember { mutableStateOf<Data?>(null) }
-    var afazer by remember { mutableStateOf<Afazer?>(null) }
-    val apagando = lembrarApagando()
-    val novaData = { titulo: String, icone: String -> data = Data("", titulo, hoje, true, icone, s.uid) }
+) {
+    var editando by rememberSaveable { mutableStateOf<Editando?>(null) }
+    val apagando = lembrarApagando { if (it.plano) aoApagarAfazer(it.id) else aoApagarData(it.id) }
+    val coracoes = remember { Particulas() }
+    var camada by remember { mutableStateOf(Offset.Zero) }
 
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Cabecalho("Nosso")
-        HumoresDeHoje(
-            s,
-            humores.firstOrNull { it.autor == s.uid && it.dia == hoje },
-            humores.firstOrNull { it.autor == s.outroUid && it.dia == hoje },
-            aoHumor,
-        )
-
-        if (datas != null) {
-            val ordem = datas.filter { it.id != apagando.um?.id }.porPerto(hoje)
-            val proxima = ordem.firstOrNull { it.proxima(hoje) != null }
-            val outras = ordem.filter { it.id != proxima?.id }
-            Secao("Datas", "Nova data".takeIf { ordem.isNotEmpty() }) { novaData("", "coracao") }
-            if (ordem.isEmpty()) SemDatas(novaData)
-            if (proxima != null) Destaque(proxima, hoje) { data = proxima }
-            if (outras.isNotEmpty()) OutrasDatas(outras, hoje) { data = it }
-        }
-
-        if (afazeres != null) {
-            FazerJuntos(
-                s, hoje, afazeres.filter { it.id != apagando.um?.id },
-                aoNovo = { afazer = Afazer("", "") },
-                aoEditar = { afazer = it },
-                aoMarcar = aoMarcar,
+    Box(Modifier.fillMaxSize().onGloballyPositioned { camada = it.positionInRoot() }) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Cabecalho("Nosso")
+            HumoresDeHoje(
+                s,
+                humores.firstOrNull { it.autor == s.uid && it.dia == hoje },
+                humores.firstOrNull { it.autor == s.outroUid && it.dia == hoje },
+                aoHumor, aoRecado,
             )
-        }
-    }
 
-    if (apagando.um != null) BarraDeDesfazer(apagando::desfazer, Modifier.align(Alignment.BottomCenter))
+            if (datas != null) {
+                val ordem = datas.filter { it.id != apagando.um?.id }.porPerto(hoje)
+                val proxima = ordem.firstOrNull { it.proxima(hoje) != null }
+                val outras = ordem.filter { it.id != proxima?.id }
+                Secao("Datas", "Nova data") { editando = Editando(plano = false) }
+                if (ordem.isEmpty()) Comecar("Que dia é especial?", SUGESTOES.map { (nome, icone) -> nome to figura("obj_$icone") }) {
+                    editando = Editando(plano = false, ideia = it)
+                }
+                if (proxima != null) Destaque(proxima, hoje) { editando = Editando(plano = false, proxima.id) }
+                if (outras.isNotEmpty()) OutrasDatas(outras, hoje) { editando = Editando(plano = false, it.id) }
+            }
 
-    data?.let { aberta ->
-        FolhaDeBaixo({ data = null }, if (aberta.id.isEmpty()) "Nova data" else "Editar data") {
-            key(aberta) {
-                FormDaData(
-                    aberta,
-                    aoSalvar = { aoSalvarData(it); data = null },
-                    aoApagar = { apagando.pedir(aberta.id) { aoApagarData(aberta.id) }; data = null },
+            if (afazeres != null) {
+                val coracao = painterResource(R.drawable.obj_coracao)
+                FazerJuntos(
+                    s, hoje, afazeres.filter { it.id != apagando.um?.id },
+                    aoNovo = { editando = Editando(plano = true) },
+                    aoIdeia = { aoSalvarAfazer(Afazer("", it)) },
+                    aoEditar = { editando = Editando(plano = true, it.id) },
+                    aoMarcar = { id, feito, de ->
+                        if (feito) coracoes.festejar(coracao, de - camada)
+                        aoMarcar(id, feito)
+                    },
                 )
             }
         }
+        CamadaDe(coracoes, Modifier.matchParentSize())
+        if (apagando.um != null) BarraDeDesfazer(apagando::desfazer, Modifier.align(Alignment.BottomCenter))
     }
-    afazer?.let { aberto ->
-        FolhaDeBaixo({ afazer = null }, if (aberto.id.isEmpty()) "Fazer juntos" else "Editar") {
-            FormDoAfazer(
-                aberto, hoje,
-                aoSalvar = { aoSalvarAfazer(it); afazer = null },
-                aoApagar = { apagando.pedir(aberto.id) { aoApagarAfazer(aberto.id) }; afazer = null },
-            )
+
+    val folha = editando ?: return
+    val fechar = { editando = null }
+    val nova = folha.id.isEmpty()
+    fun apagar() {
+        apagando.pedir(Apagado(folha.plano, folha.id))
+        fechar()
+    }
+    if (folha.plano) {
+        val afazer = if (nova) Afazer("", folha.ideia) else afazeres.orEmpty().firstOrNull { it.id == folha.id } ?: return
+        FolhaDeBaixo(fechar, if (nova) "Fazer juntos" else "Editar") {
+            FormDoAfazer(afazer, hoje, { aoSalvarAfazer(it); fechar() }, ::apagar)
+        }
+    } else {
+        val data = if (nova) null else datas.orEmpty().firstOrNull { it.id == folha.id } ?: return
+        FolhaDeBaixo(fechar, if (nova) "Nova data" else "Editar data") {
+            FormDaData(data, folha.ideia, { aoSalvarData(it); fechar() }, ::apagar)
         }
     }
 }
 
+/** Corações que sobem de onde a pessoa marcou. */
+private fun Particulas.festejar(coracao: Painter, de: Offset) = repeat(9) { i ->
+    val lado = Random.nextInt(24, 44).dp
+    val vai = Offset(Random.nextInt(-70, 110).toFloat(), Random.nextInt(-190, -90).toFloat())
+    soltar(1_000, i * 45L) { t ->
+        val solta = 1 - (1 - t) * (1 - t)
+        desenharFigura(coracao, de + vai * density * solta, lado.toPx() * (.5f + .5f * solta), vai.x * .25f * solta, 1.6f * (1 - t))
+    }
+}
+
 @Composable
-private fun Secao(titulo: String, descricaoDoMais: String?, aoMais: () -> Unit) = Row(
-    Modifier.fillMaxWidth().padding(top = 8.dp),
+private fun Secao(titulo: String, descricaoDoMais: String, aoMais: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(top = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(titulo, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-    if (descricaoDoMais != null) BotaoRedondo(R.drawable.ic_mais, descricaoDoMais, aoMais, lado = 52.dp)
+    BotaoRedondo(R.drawable.ic_mais, descricaoDoMais, aoMais, lado = 52.dp)
 }
 
 @Composable
@@ -170,35 +206,36 @@ private fun FazerJuntos(
     hoje: LocalDate,
     todos: List<Afazer>,
     aoNovo: () -> Unit,
+    aoIdeia: (String) -> Unit,
     aoEditar: (Afazer) -> Unit,
-    aoMarcar: (String, Boolean) -> Unit,
+    aoMarcar: (id: String, feito: Boolean, de: Offset) -> Unit,
 ) = Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 600f)), Arrangement.spacedBy(8.dp)) {
     // O recém-marcado fica no lugar até o risco terminar.
     var riscando by remember { mutableStateOf(emptySet<String>()) }
     var verFeitos by rememberSaveable { mutableStateOf(false) }
     val escopo = rememberCoroutineScope()
-    val marcar = { id: String, feito: Boolean ->
+    val marcar = { id: String, feito: Boolean, de: Offset ->
         if (feito) {
             riscando = riscando + id
             escopo.launch { delay(1_100); riscando = riscando - id }
         }
-        aoMarcar(id, feito)
+        aoMarcar(id, feito, de)
     }
     val abertos = todos.filter { !it.feito || it.id in riscando }.naOrdem()
     val feitos = todos.filter { it.feito && it.id !in riscando }.sortedByDescending { it.em }
 
-    Secao("Fazer juntos", "Novo plano".takeIf { todos.isNotEmpty() }, aoNovo)
-    if (todos.isEmpty()) Vazio(R.drawable.obj_lista, "Nenhum plano ainda") {
-        BotaoGordo("Criar plano", aoNovo, Modifier.padding(top = 8.dp))
-    }
+    Secao("Fazer juntos", "Novo plano", aoNovo)
     for (um in abertos) key(um.id) {
-        LinhaDoAfazer(s, um, hoje, { marcar(um.id, it) }, { aoEditar(um) })
+        LinhaDoAfazer(s, um, hoje, { feito, de -> marcar(um.id, feito, de) }, { aoEditar(um) })
     }
-    if (todos.isNotEmpty() && abertos.isEmpty()) Text("Tudo feito!", color = paleta.tintaFraca)
+    if (abertos.isEmpty()) {
+        if (todos.isEmpty()) Comecar("O que vamos fazer?", PLANOS, aoIdeia)
+        else Comecar("Tudo feito! E agora?", PLANOS, aoIdeia)
+    }
     if (feitos.isNotEmpty()) {
         BotaoTexto(if (verFeitos) "Esconder feitos" else "Feitos (${feitos.size})", { verFeitos = !verFeitos })
         if (verFeitos) for (um in feitos) key(um.id) {
-            LinhaDoAfazer(s, um, hoje, { marcar(um.id, it) }, { aoEditar(um) })
+            LinhaDoAfazer(s, um, hoje, { feito, de -> marcar(um.id, feito, de) }, { aoEditar(um) })
         }
     }
 }

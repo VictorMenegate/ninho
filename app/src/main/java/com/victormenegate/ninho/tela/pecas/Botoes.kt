@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -70,11 +71,11 @@ fun Tecla(
         spring(dampingRatio = .55f, stiffness = 1400f),
         label = "tecla",
     )
+    val cores = if (ligado) tom else tom.apagado()
     Box(
         modifier
-            .alpha(if (ligado) 1f else .45f)
             .clip(forma)
-            .background(tom.quina)
+            .background(cores.quina)
             .clickable(toque, null, ligado, role = Role.Button) {
                 tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
                 aoTocar()
@@ -85,14 +86,19 @@ fun Tecla(
             Modifier.offset { androidx.compose.ui.unit.IntOffset(0, desce.roundToPx()) }
                 .padding(bottom = altura)
                 .clip(forma)
-                .background(tom.face)
+                .background(cores.face)
                 .granulado(),
             contentAlignment = Alignment.Center,
         ) {
-            CompositionLocalProvider(LocalContentColor provides tom.texto) { conteudo() }
+            CompositionLocalProvider(LocalContentColor provides cores.texto) {
+                if (ligado) conteudo() else Box(Modifier.alpha(.7f), Alignment.Center, content = conteudo)
+            }
         }
     }
 }
+
+/** Opaco de propósito: transparente, o botão desligado pegava a cor do cartão de trás. */
+private fun Tom.apagado() = Tom(lerp(face, Color.White, .6f), lerp(quina, Color.White, .6f), if (texto == Color.White) quina else texto)
 
 @Composable
 fun BotaoGordo(

@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.nuvem
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -18,6 +19,9 @@ class Repetir(private val agora: () -> Long = System::currentTimeMillis) {
         val id = pendentes.remove(chave)?.takeIf { agora() - it.em < VALE }?.id ?: UUID.randomUUID().toString()
         try {
             return chamar(id)
+        } catch (e: TimeoutCancellationException) {
+            pendentes[chave] = SemResposta(id, agora())
+            throw e
         } catch (e: CancellationException) {
             // Quem saiu da tela não está tentando de novo: o próximo toque é outra vontade.
             throw e

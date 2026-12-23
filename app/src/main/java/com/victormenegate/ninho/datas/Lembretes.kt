@@ -2,12 +2,16 @@ package com.victormenegate.ninho.datas
 
 import android.content.Context
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.victormenegate.ninho.MainActivity
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.aviso.LEMBRETES
 import com.victormenegate.ninho.aviso.notificar
@@ -49,40 +53,51 @@ fun proximasNove(agora: ZonedDateTime): ZonedDateTime {
 
 class LembradorDeDatas(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result = try {
-        lembrar(applicationContext)
-        Result.success()
+        val s = Nuvem.sessaoAgora()
+        val datas = s?.let { Nuvem.noCasal(it, "datas").get().await().documents.mapNotNull(::lerData) }
+        if (s == null || datas == null || lembrar(applicationContext, datas, hoje(s), MainActivity.naFrente)) Result.success()
+        else Result.retry()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w("Lembretes", "lendo as datas", e)
         Result.retry()
     }
+}
 
-    private suspend fun lembrar(c: Context) {
-        val s = Nuvem.sessaoAgora() ?: return
-        val datas = Nuvem.noCasal(s, "datas").get().await().documents.mapNotNull(::lerData)
-        val notas = c.getSharedPreferences("lembretes", Context.MODE_PRIVATE)
-        val hoje = hoje(s)
-        val avisados = notas.getStringSet("avisados", null).orEmpty()
-        val novos = lembretesDeHoje(datas, hoje, avisados)
-        val primeiro = novos.firstOrNull() ?: return
-        // Um aviso só: `notificar` troca o anterior da mesma tela.
-        notificar(c, LEMBRETES, primeiro.frase, novos.drop(1).joinToString(", ") { it.frase }.ifEmpty { null }, Rota.NOSSO)
-        notas.edit {
-            // As chaves de dias que já passaram não voltam a valer; saem para a lista não crescer.
-            val ainda = avisados.filter { it.split(':').getOrNull(1).orEmpty() >= hoje.toString() }
-            putStringSet("avisados", (ainda + novos.map { it.chave }).toSet())
-        }
+/** Devolve false quando havia o que avisar e o app estava [naFrente]: nada apareceu, e o aviso sai mais tarde. */
+internal fun lembrar(c: Context, datas: List<Data>, hoje: LocalDate, naFrente: Boolean): Boolean {
+    val notas = c.getSharedPreferences("lembretes", Context.MODE_PRIVATE)
+    val avisados = notas.getStringSet("avisados", null).orEmpty()
+    val novos = lembretesDeHoje(datas, hoje, avisados)
+    val primeiro = novos.firstOrNull() ?: return true
+    if (naFrente) return false
+    // Sem permissão também não apareceu, mas tentar de novo hoje não muda nada.
+    if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return true
+    // Um aviso só: `notificar` troca o anterior da mesma tela.
+    notificar(c, LEMBRETES, primeiro.frase, novos.drop(1).joinToString(", ") { it.frase }.ifEmpty { null }, Rota.NOSSO)
+    notas.edit {
+        // As chaves de dias que já passaram não voltam a valer; saem para a lista não crescer.
+        val ainda = avisados.filter { it.split(':').getOrNull(1).orEmpty() >= hoje.toString() }
+        putStringSet("avisados", (ainda + novos.map { it.chave }).toSet())
     }
+    return true
 }
 
 /** Uma vez por dia, perto das 9h. Cada chamada acerta a hora de novo, para o atraso não se acumular. */
-fun agendarLembretes(contexto: Context) {
-    WorkManager.getInstance(contexto).enqueueUniquePeriodicWork(
+fun agendarLembretes(contexto: Context, agora: ZonedDateTime = ZonedDateTime.now()) {
+    val trabalhos = WorkManager.getInstance(contexto)
+    trabalhos.enqueueUniquePeriodicWork(
         "lembretes-de-datas",
         ExistingPeriodicWorkPolicy.UPDATE,
         PeriodicWorkRequestBuilder<LembradorDeDatas>(24, TimeUnit.HOURS)
-            .setNextScheduleTimeOverride(proximasNove(ZonedDateTime.now()).toInstant().toEpochMilli())
+            .setNextScheduleTimeOverride(proximasNove(agora).toInstant().toEpochMilli())
             .build(),
     )
+    // Depois das 9h, acertar a hora joga para amanhã um aviso de hoje que ainda não tenha saído.
+    if (agora.hour >= 9) trabalhos.enqueueUniqueWork(
+        LEMBRETES_DE_HOJE, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<LembradorDeDatas>().build(),
+    )
 }
+
+internal const val LEMBRETES_DE_HOJE = "lembretes-de-hoje"

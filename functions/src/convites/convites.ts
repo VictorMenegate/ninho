@@ -11,6 +11,8 @@ export const JANELA_ERROS_MS = 60 * 60_000;
 
 export type Motivo = 'ja-tem-casal' | 'codigo-invalido' | 'proprio-codigo' | 'muitas-tentativas';
 
+export type Cor = 'azul' | 'roxo';
+
 const sortear = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 export async function criarConvite(db: Firestore, eu: Pessoa, agora = Date.now(), gerar = sortear) {
@@ -86,8 +88,6 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
   if ('motivo' in r) throw new ErroDeRegra<Motivo>(r.motivo);
   return r;
 }
-
-export type Cor = 'azul' | 'roxo';
 
 /** Recebe a cor desejada, e não "inverta": repetir a chamada, ou os dois trocarem juntos, não desfaz a troca. */
 export async function trocarCores(db: Firestore, eu: Pessoa, minha: Cor) {

@@ -26,6 +26,15 @@ export function chamavel<T>(acao: (eu: Pessoa, dados: Record<string, unknown>) =
   });
 }
 
+export const invalido = (oque: string) => new HttpsError('invalid-argument', oque);
+
+/** Um id de documento vindo do aparelho. */
+export function idDe(dados: Record<string, unknown>, campo: string): string {
+  const id = dados[campo];
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw invalido(campo);
+  return id;
+}
+
 /** Lê o casal de quem chamou dentro da transação. Todas as leituras vêm antes de qualquer escrita. */
 export async function meuCasal(
   db: Firestore,
