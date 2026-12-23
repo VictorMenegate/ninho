@@ -1,1 +1,52 @@
-export {};
+import { getFirestore } from 'firebase-admin/firestore';
+import { HttpsError } from 'firebase-functions/v2/https';
+import { avisar } from '../comum/avisos.js';
+import { chamavel } from '../comum/chamada.js';
+import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.js';
+import * as filhote from './filhote.js';
+
+const invalido = (oque: string) => new HttpsError('invalid-argument', oque);
+
+function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
+  const item = ITENS.find((i) => i.id === id);
+  if (!item || (tipo && item.tipo !== tipo)) throw invalido('item desconhecido');
+  return item;
+}
+
+function cuidado(acao: unknown, item: unknown): filhote.Cuidado {
+  if (typeof acao !== 'string' || !Object.hasOwn(ACOES, acao)) throw invalido('ação desconhecida');
+  if (acao === 'comer') return { acao, comida: itemDo(item, 'comida') };
+  if (acao === 'truque') {
+    const truque = TRUQUES.find((t) => t.id === item);
+    if (!truque) throw invalido('truque desconhecido');
+    return { acao, truque };
+  }
+  return { acao: acao as Exclude<Acao, 'comer' | 'truque'> };
+}
+
+export const cuidar = chamavel((eu, dados) => {
+  const pedido = cuidado(dados.acao, dados.item);
+  return filhote.cuidar(getFirestore(), eu, pedido, avisar);
+});
+
+export const comprar = chamavel((eu, dados) => {
+  const item = itemDo(dados.item);
+  return filhote.comprar(getFirestore(), eu, item);
+});
+
+export const vestir = chamavel((eu, dados) => {
+  const lugar = dados.lugar;
+  if (lugar !== 'cabeca' && lugar !== 'rosto' && lugar !== 'pescoco') throw invalido('lugar desconhecido');
+  const item = dados.item == null ? null : itemDo(dados.item);
+  return filhote.vestir(getFirestore(), eu, lugar satisfies Lugar, item);
+});
+
+export const morarEm = chamavel((eu, dados) => {
+  const { id } = itemDo(dados.cenario, 'cenario');
+  return filhote.morarEm(getFirestore(), eu, id);
+});
+
+export const batizar = chamavel((eu, dados) => {
+  if (typeof dados.nome !== 'string') throw invalido('nome em texto');
+  return filhote.batizar(getFirestore(), eu, dados.nome);
+});
