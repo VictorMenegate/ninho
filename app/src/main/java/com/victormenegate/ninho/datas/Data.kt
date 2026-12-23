@@ -1,5 +1,7 @@
 package com.victormenegate.ninho.datas
 
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import java.time.LocalDate
@@ -31,15 +33,29 @@ data class Data(
 /** As que ainda vêm, da mais perto para a mais longe; as que passaram ficam no fim. */
 fun List<Data>.porPerto(hoje: LocalDate): List<Data> = sortedBy { it.faltam(hoje) ?: Int.MAX_VALUE }
 
-fun datasDe(s: Sessao.Juntos): Flow<List<Data>> = Nuvem.lista(Nuvem.noCasal(s, "datas")).map { docs ->
-    docs.mapNotNull { d ->
-        Data(
-            d.id,
-            d.getString("titulo") ?: return@mapNotNull null,
-            LocalDate.parse(d.getString("dia") ?: return@mapNotNull null),
-            d.getBoolean("todoAno") ?: false,
-            d.getString("icone") ?: "coracao",
-            d.getString("autor").orEmpty(),
-        )
-    }
+fun datasDe(s: Sessao.Juntos): Flow<List<Data>> = Nuvem.lista(Nuvem.noCasal(s, "datas")).map { it.mapNotNull(::lerData) }
+
+fun lerData(d: DocumentSnapshot): Data? = Data(
+    d.id,
+    d.getString("titulo") ?: return null,
+    LocalDate.parse(d.getString("dia") ?: return null),
+    d.getBoolean("todoAno") ?: false,
+    d.getString("icone") ?: "coracao",
+    d.getString("autor").orEmpty(),
+)
+
+/** Sem [Data.id] é nova; a que já existe guarda o autor, que as regras não deixam trocar. */
+fun salvarData(s: Sessao.Juntos, data: Data) {
+    val campos = mapOf(
+        "titulo" to data.titulo.trim(), "dia" to data.dia.toString(), "todoAno" to data.todoAno, "icone" to data.icone,
+    )
+    val datas = Nuvem.noCasal(s, "datas")
+    Nuvem.semEsperar(
+        "salvando data",
+        if (data.id.isEmpty()) datas.document().set(campos + mapOf("autor" to s.uid, "em" to FieldValue.serverTimestamp()))
+        else datas.document(data.id).update(campos),
+    )
 }
+
+fun apagarData(s: Sessao.Juntos, id: String) =
+    Nuvem.semEsperar("apagando data", Nuvem.noCasal(s, "datas").document(id).delete())
