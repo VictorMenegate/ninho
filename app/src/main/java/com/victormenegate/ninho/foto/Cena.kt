@@ -1,0 +1,90 @@
+package com.victormenegate.ninho.foto
+
+import androidx.compose.ui.geometry.Offset
+import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.tela.Paleta
+import java.time.LocalDate
+
+/**
+ * Uma pose tirada das animações. Na tela ele a segura mexendo-se de leve em [trecho]; a foto é sempre o
+ * instante [t], de olho aberto.
+ */
+enum class PoseDaFoto(
+    val nome: String,
+    val animacao: Animacao,
+    val t: Float,
+    /** `null` é a volta inteira, para as animações que se repetem. */
+    val trecho: ClosedFloatingPointRange<Float>?,
+    /** Onde fica a cabeça, em fração do quadro dele: ela nunca sai da foto. */
+    val cabeca: Float,
+    /** A largura da sombra no chão, em fração do quadro. */
+    val sombra: Float,
+) {
+    SENTADO("Sentado", Animacao.PARADO, 0f, null, .3f, .64f),
+    CONTENTE("Contente", Animacao.FELIZ, .25f, null, .28f, .64f),
+    PATA("Dá a pata", Animacao.PATA, .41f, 0.4f..0.62f, .3f, .64f),
+    DEITADO("Deitado", Animacao.DEITAR, .5f, 0.32f..0.68f, .5f, .8f),
+    PULANDO("Pulando", Animacao.PULO, .49f, 0.42f..0.56f, .2f, .46f),
+    DORMINDO("Dormindo", Animacao.DORMINDO, 0f, null, .58f, .8f),
+    ;
+
+    fun outra(): PoseDaFoto = entries[(ordinal + 1) % entries.size]
+}
+
+/** Nas cores do casal. */
+enum class Moldura(val nome: String) {
+    BRANCA("branca"), CORACOES("corações"), LISTRAS("listras"), METADES("uma metade de cada");
+
+    fun outra(): Moldura = entries[(ordinal + 1) % entries.size]
+}
+
+/** Larguras em altura da janela da foto, que é quase quadrada. */
+internal const val FORMATO = 972f / 1080
+
+/** O lado do quadro dele, em larguras da janela, sem aproximar. */
+internal const val LADO = .86f
+
+private const val MENOR = .5f
+private const val MAIOR = 2.6f
+
+/** Mais alto que isto na janela é parede, e ele flutuaria. */
+private const val FUNDO_DO_CHAO = .73f
+
+/** Onde ele pisa, em fração da janela da foto, e quanto foi aproximado. */
+data class Enquadre(val x: Float = .5f, val y: Float = .87f, val zoom: Float = 1f)
+
+/** Um gesto: [arrasto] e [centro] dos dedos em fração da janela. O que está debaixo dos dedos fica debaixo deles. */
+fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: PoseDaFoto): Enquadre {
+    val zoom = (e.zoom * aumento).coerceIn(MENOR, MAIOR)
+    val k = zoom / e.zoom
+    return Enquadre(
+        centro.x + (e.x - centro.x) * k + arrasto.x,
+        centro.y + (e.y - centro.y) * k + arrasto.y,
+        zoom,
+    ).dentro(pose)
+}
+
+/** Puxa de volta o que deixaria a cabeça dele fora da foto ou as patas na parede. */
+fun Enquadre.dentro(pose: PoseDaFoto): Enquadre {
+    // Das patas até a cabeça, em alturas da janela.
+    val alto = (CHAO - pose.cabeca) * LADO * FORMATO * zoom
+    val teto = maxOf(FUNDO_DO_CHAO, .22f + alto)
+    return copy(x = x.coerceIn(.1f, .9f), y = y.coerceIn(teto, maxOf(teto, .78f + alto)))
+}
+
+const val MAIOR_LEGENDA = 28
+
+/** Tudo o que sai na foto. */
+data class Cena(
+    val cenario: String,
+    val vestindo: Map<Lugar, String>,
+    val pose: PoseDaFoto,
+    val enquadre: Enquadre,
+    val moldura: Moldura,
+    val legenda: String,
+    val dia: LocalDate,
+    val minha: Paleta,
+    val outra: Paleta,
+)
