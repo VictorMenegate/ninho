@@ -43,6 +43,6 @@ fun vestidoNoPalco(prova: Prova, filhote: Filhote, contrato: Contrato): Map<Luga
     return filhote.vestindo + (lugar to item.id)
 }
 
-/** O fundo do palquinho; `null` é a cor da pessoa, fora da aba das casas. */
-fun cenarioNoPalco(prova: Prova, filhote: Filhote): String? =
-    if (prova.aba == TipoDeItem.CENARIO) prova.item ?: filhote.cenario else null
+/** O fundo do palquinho: a casa em que ele mora ou, na aba das casas, a que está sendo olhada. */
+fun cenarioNoPalco(prova: Prova, filhote: Filhote): String =
+    prova.item?.takeIf { prova.aba == TipoDeItem.CENARIO } ?: filhote.cenario

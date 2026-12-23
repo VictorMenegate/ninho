@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.loja
 
-import androidx.annotation.DrawableRes
+import android.content.Context
+import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +82,7 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Confete
+import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
@@ -90,9 +94,12 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.figuraDe
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TelaLoja(s: Sessao.Juntos, nav: Navegador) {
@@ -124,6 +131,7 @@ fun LojaConteudo(
             festejando = null
         }
     }
+    val miniaturas = lembrarMiniaturas(contrato)
     val alturaDoPalco = min(280.dp, maxHeight * .32f)
     val item = prova.item?.let(contrato::item)
 
@@ -135,7 +143,7 @@ fun LojaConteudo(
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TipoDeItem.entries.forEach { tipo ->
-                Aba(tipo, tipo == prova.aba, Modifier.weight(1f)) {
+                Aba(tipo, tipo == prova.aba, miniaturas["quintal"], Modifier.weight(1f)) {
                     tarefa.erro = null
                     prova = prova.abrir(tipo)
                 }
@@ -151,7 +159,7 @@ fun LojaConteudo(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(contrato.itens.filter { it.tipo == prova.aba }, key = { it.id }) { i ->
-                    Peca(i, filhote, i.id == prova.item) {
+                    Peca(i, filhote, i.id == prova.item, miniaturas[i.id]) {
                         tarefa.erro = null
                         prova = prova.tocar(i.id)
                     }
@@ -172,12 +180,17 @@ fun LojaConteudo(
                     style = MaterialTheme.typography.titleMedium, color = paleta.tintaFraca,
                 )
             } else {
-                BotaoUnico(botaoDe(item, filhote, s.ossinhos), !tarefa.ocupada) { botao ->
+                val este = botaoDe(item, filhote, s.ossinhos)
+                // Enquanto o servidor trabalha o botão não muda: entre comprar e vestir ele passaria por "Vestir".
+                BotaoUnico(remember(item.id, este.takeIf { !tarefa.ocupada }) { este }, !tarefa.ocupada) { botao ->
                     when (botao) {
                         is BotaoDaLoja.Comprar -> tarefa.fazer {
                             cuidador.comprar(item.id)
                             festejando = if (item.tipo == TipoDeItem.COMIDA) "Na mochila!" else "É seu!"
                             compras++
+                            // Comprou, já usa. Se só esta parte falhar, a peça é dele e o botão vira "Vestir".
+                            if (item.tipo == TipoDeItem.CENARIO) cuidador.morarEm(item.id)
+                            else item.lugar?.let { cuidador.vestir(it, item.id) }
                         }
                         is BotaoDaLoja.Faltam -> abrir(Rota.PEDIDOS)
                         is BotaoDaLoja.Vestir -> tarefa.fazer { cuidador.vestir(botao.lugar, botao.item) }
@@ -199,7 +212,7 @@ fun LojaConteudo(
 @Composable
 private fun Saldo(ossinhos: Int) = Row(
     Modifier.height(44.dp).clip(CircleShape).background(Color.White).padding(horizontal = 14.dp)
-        .semantics(mergeDescendants = true) { contentDescription = "$ossinhos ossinhos" },
+        .semantics(mergeDescendants = true) { contentDescription = contar(ossinhos, "ossinho", "ossinhos") },
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -207,7 +220,7 @@ private fun Saldo(ossinhos: Int) = Row(
     Text("$ossinhos", style = MaterialTheme.typography.titleMedium)
 }
 
-/** Ele ao vivo, na cor da pessoa ou dentro da casa que está sendo olhada. */
+/** Ele ao vivo na casa dele, com o que está sendo provado: a roupa no corpo, a comida na boca, a casa em volta. */
 @Composable
 private fun Palco(
     filhote: Filhote,
@@ -220,18 +233,15 @@ private fun Palco(
     val pe = maxHeight - 20.dp
     // Sobra em cima para o chapéu, que passa do quadro dele, e para o pulo.
     val lado = min(pe / (CHAO + .09f), maxWidth)
-    val cenario = cenarioNoPalco(prova, filhote)
-    if (cenario != null) Cenario(ImageBitmap.imageResource(figura("cenario_$cenario")), pe + 20.dp, Modifier.matchParentSize())
-
-    // O tapete onde ele pisa.
-    val tapete = if (cenario == null) paleta.forte.face.copy(alpha = .28f) else Color.Black.copy(alpha = .12f)
+    Cenario(ImageBitmap.imageResource(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            val largura = lado.toPx() * .78f
-            val alto = 30.dp.toPx()
-            drawOval(tapete, Offset((size.width - largura) / 2, pe.toPx() - alto / 2), Size(largura, alto))
+            val largura = lado.toPx() * .74f
+            val alto = 26.dp.toPx()
+            drawOval(Color.Black.copy(alpha = .18f), Offset((size.width - largura) / 2, pe.toPx() - alto / 2), Size(largura, alto))
         },
     )
+    val comida = prova.item?.let(contrato::item)?.takeIf { it.tipo == TipoDeItem.COMIDA }
 
     var pulando by remember { mutableStateOf(false) }
     LaunchedEffect(compras) { if (compras > 0) pulando = true }
@@ -240,7 +250,16 @@ private fun Palco(
         Modifier.align(Alignment.TopCenter).offset(y = pe - lado * CHAO).size(lado),
         vestidoNoPalco(prova, filhote, contrato),
         vez = compras,
+        segurando = comida?.id,
     ) { pulando = false }
+
+    // O que a comida enche, com as figuras dos medidores da casa.
+    if (comida != null && festejando == null) Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((necessidade, quanto) in comida.efeito) Etiqueta(
+            "+$quanto", Modifier.semantics { contentDescription = "${necessidade.nome}, mais $quanto" },
+            cor = Color.White, icone = necessidade.figura,
+        )
+    }
 
     AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize()) {
@@ -259,7 +278,7 @@ private fun Palco(
 }
 
 @Composable
-private fun Aba(tipo: TipoDeItem, escolhida: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
+private fun Aba(tipo: TipoDeItem, escolhida: Boolean, quintal: ImageBitmap?, modifier: Modifier, aoTocar: () -> Unit) {
     val nome = when (tipo) {
         TipoDeItem.COMIDA -> "Comidas"
         TipoDeItem.ROUPA -> "Roupas"
@@ -279,20 +298,40 @@ private fun Aba(tipo: TipoDeItem, escolhida: Boolean, modifier: Modifier, aoToca
             when (tipo) {
                 TipoDeItem.COMIDA -> Image(painterResource(R.drawable.obj_biscoito), null, Modifier.size(24.dp))
                 TipoDeItem.ROUPA -> Image(painterResource(R.drawable.obj_gorro), null, Modifier.size(24.dp))
-                TipoDeItem.CENARIO -> Janela(R.drawable.cenario_quintal, Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)))
+                TipoDeItem.CENARIO -> Janela(quintal, Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)))
             }
             Text(nome, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
 
-/** Um pedaço do cenário, com a linha do chão à vista. */
+/** Um pedaço do cenário, com a linha do chão à vista. Até a miniatura chegar, a cor da pessoa. */
 @Composable
-private fun Janela(@DrawableRes cenario: Int, modifier: Modifier) =
-    Image(painterResource(cenario), null, modifier, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, .45f))
+private fun Janela(cenario: ImageBitmap?, modifier: Modifier) =
+    if (cenario == null) Spacer(modifier.background(paleta.macio))
+    else Image(cenario, null, modifier, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, .45f))
+
+@Volatile private var miniaturas = emptyMap<String, ImageBitmap>()
+
+/** Os cenários com um quarto do lado: inteiros são 9 MB cada, e abrir os cinco de uma vez parava a tela. */
+internal fun lerMiniaturas(contexto: Context, contrato: Contrato): Map<String, ImageBitmap> = miniaturas.ifEmpty {
+    val opcoes = BitmapFactory.Options().apply {
+        inScaled = false
+        inSampleSize = 4
+    }
+    contrato.itens.filter { it.tipo == TipoDeItem.CENARIO }.associate {
+        it.id to BitmapFactory.decodeResource(contexto.resources, figuraDe(contexto, it.figura), opcoes).asImageBitmap()
+    }.also { miniaturas = it }
+}
 
 @Composable
-private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, aoTocar: () -> Unit) {
+private fun lembrarMiniaturas(contrato: Contrato): Map<String, ImageBitmap> {
+    val contexto = LocalContext.current
+    return produceState(miniaturas) { value = withContext(Dispatchers.Default) { lerMiniaturas(contexto, contrato) } }.value
+}
+
+@Composable
+private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, miniatura: ImageBitmap?, aoTocar: () -> Unit) {
     val tom = if (escolhida) Tom(paleta.macio, paleta.forte.face, paleta.tinta) else Papel.copy(texto = paleta.tinta)
     val guardadas = filhote.mochila[item.id] ?: 0
     val emUso = if (item.tipo == TipoDeItem.CENARIO) filhote.cenario == item.id else item.lugar?.let { filhote.vestindo[it] } == item.id
@@ -308,7 +347,7 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, aoTocar: () -
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (item.tipo == TipoDeItem.CENARIO) {
-                    Janela(figura(item.figura), Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(16.dp)))
+                    Janela(miniatura, Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(16.dp)))
                 } else {
                     Image(painterResource(figura(item.figura)), null, Modifier.size(62.dp))
                 }
@@ -347,7 +386,7 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, aoTocar: () -
 @Composable
 private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoja) -> Unit) {
     val (texto, tom) = when (botao) {
-        is BotaoDaLoja.Comprar -> "Comprar ${botao.preco}" to Mel
+        is BotaoDaLoja.Comprar -> "Comprar" to Mel
         is BotaoDaLoja.Faltam -> "Ganhar mais" to paleta.forte
         is BotaoDaLoja.Vestir -> "Vestir" to paleta.forte
         is BotaoDaLoja.Tirar -> "Tirar" to Papel
@@ -357,7 +396,9 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
     }
     Tecla(
         { aoTocar(botao) },
-        Modifier.fillMaxWidth().height(68.dp),
+        Modifier.fillMaxWidth().height(68.dp).semantics {
+            if (botao is BotaoDaLoja.Comprar) contentDescription = "Comprar por " + contar(botao.preco, "ossinho", "ossinhos")
+        },
         tom,
         ligado = ligado && botao != BotaoDaLoja.Morando,
     ) {
@@ -365,7 +406,7 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (botao is BotaoDaLoja.Comprar || botao is BotaoDaLoja.Faltam) {
+            if (botao is BotaoDaLoja.Faltam) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
                     Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(30.dp))
                 }
@@ -378,6 +419,15 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
                         style = MaterialTheme.typography.labelMedium, maxLines = 1,
                     )
                 }
+            }
+            // Etiqueta de preço: solto depois de "Comprar", o número parecia quantidade.
+            if (botao is BotaoDaLoja.Comprar) Row(
+                Modifier.clip(CircleShape).background(Color.White).padding(start = 8.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(28.dp))
+                Text("${botao.preco}", style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }
     }

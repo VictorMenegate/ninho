@@ -57,10 +57,11 @@ class LojaTest {
         assertNull(roupas.tocar("coroa").abrir(TipoDeItem.COMIDA).item)
     }
 
-    @Test fun cenarioSoNaAbaDasCasas() {
+    @Test fun casaOlhadaSoValeNaAbaDasCasas() {
         val casas = Prova(TipoDeItem.CENARIO)
         assertEquals("sala", cenarioNoPalco(casas, filhote))
         assertEquals("praia", cenarioNoPalco(casas.tocar("praia"), filhote))
-        assertNull(cenarioNoPalco(Prova(), filhote))
+        // Nas outras abas ele está na casa em que mora.
+        assertEquals("sala", cenarioNoPalco(Prova().tocar("biscoito"), filhote))
     }
 }
