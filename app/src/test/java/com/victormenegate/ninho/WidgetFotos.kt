@@ -13,7 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
+import com.victormenegate.ninho.aviso.LEMBRETES
 import com.victormenegate.ninho.aviso.Recebido
+import com.victormenegate.ninho.aviso.selo
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.Traco
@@ -50,12 +52,12 @@ class WidgetFotos {
     private val densidade get() = contexto.resources.displayMetrics.density
     private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
 
-    private fun retrato(barriga: Int = 82, energia: Int = 90, cor: Paleta = Paleta.AZUL, nome: String = "Beto") = Retrato(
+    private fun retrato(barriga: Int = 82, energia: Int = 90, banho: Int = 75, cor: Paleta = Paleta.AZUL, nome: String = "Beto") = Retrato(
         outroNome = nome, minhaCor = cor, corDoOutro = if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
         fuso = "America/Sao_Paulo",
         filhote = Filhote(
             "Golden", 0, 0,
-            mapOf(Necessidade.BARRIGA to barriga, Necessidade.ENERGIA to energia, Necessidade.CARINHO to 80, Necessidade.BANHO to 75)
+            mapOf(Necessidade.BARRIGA to barriga, Necessidade.ENERGIA to energia, Necessidade.CARINHO to 80, Necessidade.BANHO to banho)
                 .mapValues { Filhote.Medida(it.value.toDouble(), agora) },
             vestindo = mapOf(Lugar.PESCOCO to "bandana-azul"),
         ),
@@ -118,6 +120,7 @@ class WidgetFotos {
         listOf(
             widget(180, 200) { ConteudoFilhote(retrato(), agora) },
             widget(160, 180) { ConteudoFilhote(retrato(barriga = 10, cor = Paleta.ROXO), agora) },
+            widget(220, 180) { ConteudoFilhote(retrato(banho = 5), agora) },
         ),
         listOf(
             widget(130, 130) { ConteudoFilhote(retrato(energia = 5), agora) },
@@ -151,6 +154,12 @@ class WidgetFotos {
             ),
         )
     }
+
+    /** A figura de cada tipo de aviso. */
+    @Test fun avisos() = tela(
+        "avisos-figuras",
+        listOf("recado", "filhote", "humor", "pedido", LEMBRETES).map { selo(contexto, it, retrato(), if (it == LEMBRETES) Paleta.AZUL else Paleta.ROXO) },
+    )
 
     /** As imagens do seletor de widgets; copie de build/fotos para res/drawable-nodpi quando mudarem, rodando só esta classe. */
     @Test fun previas() {

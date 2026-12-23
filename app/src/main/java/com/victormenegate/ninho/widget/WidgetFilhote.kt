@@ -74,12 +74,21 @@ internal fun ConteudoFilhote(retrato: Retrato?, agora: Long) {
         Box(GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
             val comTexto = tamanho.width >= 200.dp
             Row(GlanceModifier.fillMaxWidth()) {
-                Botao(Rota.COMER, Mel, R.drawable.obj_tigela, "Comida", GlanceModifier.defaultWeight(), "Comida".takeIf { comTexto }, botao)
+                val (rota, figura, nome) = oQueElePede(jeito)
+                Botao(rota, Mel, figura, nome, GlanceModifier.defaultWeight(), nome.takeIf { comTexto }, botao)
                 Spacer(GlanceModifier.width(8.dp))
                 Botao(Rota.CASA, cor.forte, R.drawable.obj_pata, "Brincar", GlanceModifier.defaultWeight(), "Brincar".takeIf { comTexto }, botao)
             }
         }
     }
+}
+
+/** O primeiro botão resolve o que o balão diz. Sono e carinho se resolvem na casa. */
+internal fun oQueElePede(jeito: Jeito?): Triple<Rota, Int, String> = when (jeito) {
+    Jeito.SUJO -> Triple(Rota.BANHO, R.drawable.obj_esponja, "Banho")
+    Jeito.COM_SONO -> Triple(Rota.CASA, R.drawable.obj_almofada, "Dormir")
+    Jeito.CARENTE -> Triple(Rota.CASA, R.drawable.obj_coracao, "Carinho")
+    Jeito.FAMINTO, Jeito.BEM, Jeito.FELIZ, null -> Triple(Rota.COMER, R.drawable.obj_racao, "Comida")
 }
 
 class ReceptorDoFilhote : ReceptorDeRetrato() {
