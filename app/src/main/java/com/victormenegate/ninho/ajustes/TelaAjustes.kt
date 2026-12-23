@@ -1,9 +1,213 @@
 package com.victormenegate.ninho.ajustes
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
+import com.victormenegate.ninho.R
+import com.victormenegate.ninho.aviso.Recebido
+import com.victormenegate.ninho.filhote.CuidadorDaNuvem
+import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
-import com.victormenegate.ninho.tela.pecas.TelaVazia
+import com.victormenegate.ninho.tela.Coral
+import com.victormenegate.ninho.tela.Folha
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.paleta
+import com.victormenegate.ninho.tela.pecas.BotaoFigura
+import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.BotaoTexto
+import com.victormenegate.ninho.tela.pecas.Cabecalho
+import com.victormenegate.ninho.tela.pecas.Campo
+import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import kotlinx.coroutines.launch
+
+private enum class Aberta { NADA, NOME, SAIR }
 
 @Composable
-fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) = TelaVazia("Ajustes", nav)
+fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
+    val contexto = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    val fluxo = remember(s.casalId) { filhoteDe(s) }
+    val filhote by fluxo.collectAsStateWithLifecycle(null)
+    val aparelho = lembrarAparelho()
+    val cores = lembrarTarefa()
+    val batismo = lembrarTarefa()
+    var aberta by rememberSaveable { mutableStateOf(Aberta.NADA) }
+
+    AjustesConteudo(
+        s = s,
+        filhote = filhote?.nome.orEmpty(),
+        vestindo = filhote?.vestindo.orEmpty(),
+        semWidget = aparelho.semWidget,
+        podeAtrasar = aparelho.podeAtrasar,
+        trocando = cores.ocupada,
+        erro = cores.erro,
+        aoVoltar = nav::voltar,
+        aoMudarNome = { batismo.erro = null; aberta = Aberta.NOME },
+        aoTrocarCores = { cores.fazer { Nuvem.trocarCores() } },
+        aoPorWidget = aparelho::porWidget,
+        aoLiberar = { aparelho.liberarBateria() },
+        aoSair = { aberta = Aberta.SAIR },
+    )
+
+    when (aberta) {
+        Aberta.NADA -> {}
+        Aberta.NOME -> FolhaDeBaixo({ aberta = Aberta.NADA }, "Nome dele") {
+            var nome by rememberSaveable { mutableStateOf(filhote?.nome.orEmpty()) }
+            NomeDoFilhote(nome, { nome = it; batismo.erro = null }, batismo.ocupada, batismo.erro) {
+                batismo.fazer({ if (it == "nome-invalido") "Só letras e números." else null }) {
+                    CuidadorDaNuvem.batizar(nome)
+                    aberta = Aberta.NADA
+                }
+            }
+        }
+
+        Aberta.SAIR -> FolhaDeBaixo({ aberta = Aberta.NADA }, "Sair mesmo?") {
+            ConfirmarSaida(aoFicar = { aberta = Aberta.NADA }) {
+                aberta = Aberta.NADA
+                escopo.launch {
+                    Recebido.esquecer(contexto)
+                    Nuvem.sair(contexto)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AjustesConteudo(
+    s: Sessao.Juntos,
+    filhote: String,
+    vestindo: Map<Lugar, String>,
+    semWidget: Boolean,
+    podeAtrasar: Boolean,
+    trocando: Boolean,
+    erro: String?,
+    aoVoltar: () -> Unit,
+    aoMudarNome: () -> Unit,
+    aoTrocarCores: () -> Unit,
+    aoPorWidget: () -> Unit,
+    aoLiberar: () -> Unit,
+    aoSair: () -> Unit,
+) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Cabecalho("Ajustes", Modifier.padding(horizontal = 16.dp), aoVoltar)
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Cartao(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(104.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
+                    var vez by remember { mutableIntStateOf(0) }
+                    FilhoteAnimado(Animacao.FELIZ, Modifier.size(96.dp), vestindo, vez) { vez++ }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(filhote, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BotaoGordo("Mudar nome", aoMudarNome, Modifier.fillMaxWidth(), icone = R.drawable.obj_lapis)
+                }
+            }
+        }
+
+        Cartao(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pessoa("Você", s.meuNome, s.minhaCor, Modifier.weight(1f))
+                    Pessoa(s.outroNome, s.outroNome, s.corDoOutro, Modifier.weight(1f))
+                }
+                BotaoGordo(if (trocando) "Trocando…" else "Trocar cores", aoTrocarCores, Modifier.fillMaxWidth(), Mel, ligado = !trocando)
+                if (erro != null) Text(erro, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val metade = Modifier.weight(1f).fillMaxHeight()
+            BotaoFigura(R.drawable.obj_moldura, "Pôr widget", aoPorWidget, metade, figuraDp = 60.dp) { Estado(!semWidget) }
+            BotaoFigura(
+                R.drawable.obj_sol, "Liberar bateria",
+                { if (podeAtrasar) aoLiberar() },
+                metade, figuraDp = 60.dp,
+            ) { Estado(!podeAtrasar) }
+        }
+
+        BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+    }
+}
+
+@Composable
+private fun Estado(feito: Boolean) =
+    Etiqueta(if (feito) "Pronto" else "Falta", cor = if (feito) Folha.face else paleta.macio, corDoTexto = if (feito) Folha.texto else paleta.tinta)
+
+/** Prévia: quem é de que cor agora. */
+@Composable
+private fun Pessoa(quem: String, nome: String, cor: Paleta, modifier: Modifier) = Column(
+    modifier.clip(MaterialTheme.shapes.medium).background(cor.macio).padding(10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    Rosto(nome, cor, lado = 56.dp)
+    Text(quem, color = cor.tinta, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(cor.id, color = cor.tinta)
+}
+
+@Composable
+fun NomeDoFilhote(nome: String, aoMudar: (String) -> Unit, ocupado: Boolean, erro: String?, aoSalvar: () -> Unit) {
+    val salvar = { if (nome.isNotBlank() && !ocupado) aoSalvar() }
+    Campo(
+        nome, aoMudar, "Nome", maximo = 20,
+        teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        aoConfirmar = salvar,
+    )
+    if (erro != null) Text(erro, color = MaterialTheme.colorScheme.error)
+    BotaoGordo(if (ocupado) "Salvando…" else "Salvar", salvar, Modifier.fillMaxWidth(), ligado = nome.isNotBlank() && !ocupado)
+}
+
+@Composable
+fun ConfirmarSaida(aoFicar: () -> Unit, aoSair: () -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BotaoGordo("Ficar", aoFicar, Modifier.weight(1f))
+        BotaoGordo("Sair", aoSair, Modifier.weight(1f), Coral)
+    }
