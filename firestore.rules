@@ -1,0 +1,47 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function euSou(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // casalId só é gravado pelas Functions: se o app pudesse, qualquer um entraria em qualquer casal.
+    match /usuarios/{uid} {
+      allow read: if euSou(uid);
+
+      // O id é o da instalação do Firebase, que é também o endereço do push.
+      match /aparelhos/{instalacao} {
+        allow read, delete: if euSou(uid);
+        allow create, update: if euSou(uid)
+          && request.resource.data.keys().hasOnly(['em'])
+          && request.resource.data.em == request.time;
+      }
+    }
+
+    match /casais/{casal} {
+      function souDoCasal() {
+        return request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/casais/$(casal)).data.membros;
+      }
+
+      allow get: if request.auth != null && request.auth.uid in resource.data.membros;
+
+      match /desenhos/{desenho} {
+        allow read: if souDoCasal();
+        allow create: if souDoCasal() && desenhoValido(request.resource.data);
+        allow delete: if souDoCasal() && resource.data.autor == request.auth.uid;
+      }
+    }
+
+    function desenhoValido(d) {
+      return d.keys().hasOnly(['autor', 'papel', 'tracos', 'criadoEm'])
+        && d.autor == request.auth.uid
+        && d.criadoEm == request.time
+        && d.papel is int
+        && d.tracos is string
+        && d.tracos.size() > 0
+        && d.tracos.size() <= 300000;
+    }
+  }
+}

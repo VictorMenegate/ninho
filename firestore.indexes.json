@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "desenhos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "autor", "order": "ASCENDING" },
+        { "fieldPath": "criadoEm", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
