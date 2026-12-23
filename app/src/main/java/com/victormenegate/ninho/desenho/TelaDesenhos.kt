@@ -1,69 +1,76 @@
 package com.victormenegate.ninho.desenho
 
-import android.annotation.SuppressLint
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.PowerManager
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
-import com.victormenegate.ninho.aviso.Recebido
+import com.victormenegate.ninho.ajustes.lembrarAparelho
 import com.victormenegate.ninho.aviso.receber
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
-import com.victormenegate.ninho.widget.ReceptorDoWidget
-import kotlinx.coroutines.launch
+import com.victormenegate.ninho.tela.paleta
+import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.BotaoTexto
+import com.victormenegate.ninho.tela.pecas.Cabecalho
+import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.Vazio
 
 @Composable
 fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador) {
     val contexto = LocalContext.current
-    val escopo = rememberCoroutineScope()
     val fluxo = remember(s.casalId) { Nuvem.recentes(s) }
     val recentes by fluxo.collectAsStateWithLifecycle(null)
     val doOutro = recentes?.firstOrNull { it.autor == s.outroUid }
@@ -71,114 +78,146 @@ fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador) {
     // Com o app aberto o widget também acompanha, mesmo que o push demore.
     LaunchedEffect(doOutro?.id) { if (doOutro != null) receber(contexto) }
 
-    var semWidget by remember { mutableStateOf(false) }
-    var podeAtrasar by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
-        semWidget = !temWidget(contexto)
-        podeAtrasar = !liberadoDaBateria(contexto)
-        onPauseOrDispose {}
-    }
+    val aparelho = lembrarAparelho()
+    DesenhosConteudo(
+        s = s,
+        desenhos = recentes,
+        semWidget = aparelho.semWidget,
+        podeAtrasar = aparelho.podeAtrasar,
+        aoVoltar = nav::voltar,
+        aoDesenhar = { nav.abrir(Rota.DESENHAR) },
+        aoPorWidget = aparelho::porWidget,
+        aoLiberar = { aparelho.liberarBateria() },
+        aoApagar = { Nuvem.semEsperar("apagando desenho", Nuvem.noCasal(s, "desenhos").document(it.id).delete()) },
+    )
+}
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        LazyVerticalGrid(
-            GridCells.Fixed(3),
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val inteira: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan) = { GridItemSpan(maxLineSpan) }
+/** [desenhos] vem do mais novo para o mais velho; `null` enquanto carrega. */
+@Composable
+fun DesenhosConteudo(
+    s: Sessao.Juntos,
+    desenhos: List<DesenhoGuardado>?,
+    semWidget: Boolean,
+    podeAtrasar: Boolean,
+    aoVoltar: () -> Unit,
+    aoDesenhar: () -> Unit,
+    aoPorWidget: () -> Unit,
+    aoLiberar: () -> Unit,
+    aoApagar: (DesenhoGuardado) -> Unit,
+    agora: Long = System.currentTimeMillis(),
+    abertoNoInicio: String? = null,
+) {
+    var aberto by rememberSaveable { mutableStateOf(abertoNoInicio) }
+    // O último que chegou ganha a parede inteira.
+    val destaque = desenhos?.firstOrNull { it.autor == s.outroUid }
+    val resto = desenhos.orEmpty().filter { it.id != destaque?.id }
 
-            item(span = inteira) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Você e ${s.outroNome}",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    TextButton({ escopo.launch { Recebido.esquecer(contexto); Nuvem.sair(contexto) } }) { Text("Sair") }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Cabecalho("Desenhos", Modifier.padding(horizontal = 16.dp), aoVoltar)
+            LazyVerticalGrid(
+                GridCells.Fixed(2),
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Dica(R.drawable.obj_moldura, "Na tela inicial", "Pôr widget", aoPorWidget)
+                }
+                if (podeAtrasar) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Dica(R.drawable.obj_sol, "Chegar na hora", "Liberar", aoLiberar)
+                }
+                if (desenhos != null && desenhos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Vazio(R.drawable.obj_lapis, "Parede vazia", texto = "Cole o primeiro.")
+                }
+                if (destaque != null) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Foto(s, destaque, -1.5f, Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { aberto = destaque.id }
+                }
+                itemsIndexed(resto, key = { _, d -> d.id }) { i, d ->
+                    Foto(s, d, INCLINACOES[i % INCLINACOES.size]) { aberto = d.id }
                 }
             }
-
-            item(span = inteira) {
-                if (doOutro != null) Principal(doOutro, s.outroNome)
-                else if (recentes != null) Vazio(s.outroNome)
-            }
-
-            if (semWidget) item(span = inteira) {
-                Dica("Veja os desenhos na tela inicial", "Pôr widget") { fixarWidget(contexto) }
-            }
-            if (podeAtrasar) item(span = inteira) {
-                Dica("A bateria pode atrasar os desenhos", "Liberar") { pedirBateria(contexto) }
-            }
-
-            val antigos = recentes.orEmpty().filter { it.id != doOutro?.id }
-            if (antigos.isNotEmpty()) {
-                item(span = inteira) {
-                    Text("Desenhos de vocês", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
-                }
-                items(antigos, key = { it.id }) { d ->
-                    Column {
-                        val de = if (d.autor == s.uid) "Você" else s.outroNome
-                        Folha(d.desenho, Modifier.clip(MaterialTheme.shapes.medium).semantics { contentDescription = "Desenho de $de" })
-                        Text(de, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                    }
-                }
+            BotaoGordo(
+                "Desenhar pra ${s.outroNome}",
+                aoDesenhar,
+                Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp).fillMaxWidth(),
+                Mel,
+                R.drawable.obj_lapis,
+            )
+        }
+        desenhos?.firstOrNull { it.id == aberto }?.let { d ->
+            Grande(s, d, agora, aoFechar = { aberto = null }) {
+                aoApagar(d)
+                aberto = null
             }
         }
+    }
+}
 
-        Button(
-            { nav.abrir(Rota.DESENHAR) },
-            Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 60.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Mel.face, contentColor = Mel.texto),
-        ) { Text("Desenhar para ${s.outroNome}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+private val INCLINACOES = listOf(2.5f, -2f, -3f, 1.5f)
+
+private fun autor(s: Sessao.Juntos, d: DesenhoGuardado) = if (d.autor == s.uid) "Você" else s.outroNome
+
+/** Foto colada com fita: a borda é a cor de quem fez. */
+@Composable
+private fun Foto(s: Sessao.Juntos, d: DesenhoGuardado, giro: Float, modifier: Modifier = Modifier, aoTocar: (() -> Unit)? = null) =
+    Box(modifier.rotate(giro), Alignment.TopCenter) {
+        val cor = s.corDe(d.autor).forte.face
+        val forma = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.shadow(5.dp, forma).clip(forma).background(cor)
+                .then(if (aoTocar != null) Modifier.clickable(role = Role.Button, onClick = aoTocar) else Modifier)
+                .semantics(mergeDescendants = true) { contentDescription = "Desenho de ${autor(s, d)}" }
+                .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Folha(d.desenho, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
+            Text(autor(s, d), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.offset(y = (-9).dp).size(56.dp, 20.dp).rotate(-giro * 2).background(Mel.face.copy(alpha = .85f)))
+    }
+
+@Composable
+private fun Grande(s: Sessao.Juntos, d: DesenhoGuardado, agora: Long, aoFechar: () -> Unit, aoApagar: () -> Unit) {
+    var confirmando by remember(d.id) { mutableStateOf(false) }
+    BackHandler(onBack = aoFechar)
+    Box(
+        Modifier.fillMaxSize().background(paleta.tinta.copy(alpha = .9f))
+            .pointerInput(Unit) { detectTapGestures { aoFechar() } },
+    ) {
+        Column(
+            Modifier.align(Alignment.Center).safeDrawingPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
+            else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
+            Foto(s, d, 0f, Modifier.weight(1f, fill = false))
+            Text(
+                "${autor(s, d)}, $quando",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            if (confirmando) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BotaoGordo("Ficar", { confirmando = false }, Modifier.weight(1f))
+                    BotaoGordo("Apagar", aoApagar, Modifier.weight(1f), Coral, R.drawable.ic_lixo)
+                }
+            } else if (d.autor == s.uid) {
+                BotaoTexto("Apagar", { confirmando = true }, cor = Color.White)
+            }
+        }
+        BotaoRedondo(R.drawable.ic_fechar, "Fechar", aoFechar, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
     }
 }
 
 @Composable
-private fun Principal(d: DesenhoGuardado, nome: String) = Column {
-    Folha(
-        d.desenho,
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).semantics { contentDescription = "Desenho de $nome" },
-    )
-    val agora = System.currentTimeMillis()
-    val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
-    else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS)
-    Text("$nome, $quando", Modifier.padding(start = 4.dp, top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun Vazio(nome: String) = Surface(shape = MaterialTheme.shapes.large) {
-    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(painterResource(R.drawable.filhote), null, Modifier.size(150.dp))
-        Text("$nome ainda não desenhou", style = MaterialTheme.typography.titleMedium)
-        Text("Comece você.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Dica(figura: Int, texto: String, acao: String, aoTocar: () -> Unit) = Cartao(Modifier.fillMaxWidth(), recuo = 10.dp) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(figura), null, Modifier.size(40.dp))
+        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        BotaoGordo(acao, aoTocar, Modifier.height(56.dp))
     }
 }
-
-@Composable
-private fun Dica(texto: String, acao: String, aoTocar: () -> Unit) = Surface(shape = MaterialTheme.shapes.medium) {
-    Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(aoTocar) { Text(acao) }
-    }
-}
-
-private fun componente(c: Context) = ComponentName(c, ReceptorDoWidget::class.java)
-
-private fun temWidget(c: Context) = AppWidgetManager.getInstance(c).getAppWidgetIds(componente(c)).isNotEmpty()
-
-private fun fixarWidget(c: Context) {
-    AppWidgetManager.getInstance(c).requestPinAppWidget(componente(c), null, null)
-}
-
-private fun liberadoDaBateria(c: Context) =
-    c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
-
-// A Play Store restringe este pedido; o app é instalado direto e entrega mensagem de pessoa para pessoa.
-@SuppressLint("BatteryLife")
-private fun pedirBateria(c: Context) = c.startActivity(
-    Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")),
-)

@@ -73,6 +73,7 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                     }
                     BackHandler(nav.podeVoltar, nav::voltar)
                     Telas(s, nav)
+                    FestaDoEncontro(s)
                 }
             }
         }
