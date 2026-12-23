@@ -132,6 +132,7 @@ fun ComerConteudo(
     var previsto by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(filhote.necessidades[Necessidade.BARRIGA]) { previsto = null }
     val barriga = maxOf(real, previsto ?: 0)
+    val estaCheio = barriga >= contrato.barrigaCheia
 
     var naMao by remember { mutableStateOf<Item?>(null) }
     var perto by remember { mutableStateOf(false) }
@@ -173,14 +174,14 @@ fun ComerConteudo(
     /** [de] é onde a comida está agora; [boca], onde ela é mordida. */
     fun dar(item: Item, de: Offset, boca: Offset) {
         if (tarefa.ocupada) return
-        if (estaCheio(barriga)) {
+        if (estaCheio) {
             fala = "Tô cheio"
             recusas++
             tremor.performHapticFeedback(HapticFeedbackType.Reject)
             return
         }
         fala = null
-        tarefa.fazer({ if (it == "sem-comida") "Acabou!" else null }) {
+        tarefa.fazer({ when (it) { "sem-comida" -> "Acabou!"; "cheio" -> "Tô cheio"; else -> null } }) {
             voando = item
             tamanho = 1f
             var serviu = false
@@ -234,10 +235,10 @@ fun ComerConteudo(
         val onde = dedo - Offset(0f, acimaDoDedo)
         val alcance = alcance(onde, boca, palco.lado)
         naMao = item
-        perto = alcance != Alcance.LONGE && !estaCheio(barriga)
+        perto = alcance != Alcance.LONGE && !estaCheio
         escopo.launch { posicao.snapTo(onde) }
         // Encostou na boca, ele já pega: não precisa soltar.
-        if (alcance == Alcance.NA_BOCA && !estaCheio(barriga)) {
+        if (alcance == Alcance.NA_BOCA && !estaCheio) {
             naMao = null
             perto = false
             dar(item, onde, boca)
@@ -251,7 +252,7 @@ fun ComerConteudo(
         val boca = palco.naTela(BOCA.x, BOCA.y)
         val onde = dedo - Offset(0f, acimaDoDedo)
         val longe = alcance(onde, boca, palco.lado) == Alcance.LONGE
-        val cheio = estaCheio(barriga)
+        val cheio = estaCheio
         if (!longe) dar(item, onde, boca)
         if (longe || cheio) devolver(item, onde, origem)
     }
@@ -303,7 +304,7 @@ fun ComerConteudo(
             val balao = fala ?: when {
                 comendo || naMao != null || voando != null -> null
                 barriga < 30 -> "Tô com fome"
-                estaCheio(barriga) -> null
+                estaCheio -> null
                 else -> "Me dá?"
             }
             if (balao != null) {

@@ -70,6 +70,7 @@ class Contrato(json: JSONObject) {
 
     val vezesParaAprender: Int = json.getInt("vezesParaAprender")
     val xpPorNivel: Int = json.getInt("xpPorNivel")
+    val barrigaCheia: Int = json.getInt("barrigaCheia")
 
     fun item(id: String): Item? = itens.firstOrNull { it.id == id }
 

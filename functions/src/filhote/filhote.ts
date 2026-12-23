@@ -7,6 +7,7 @@ import { ErroDeRegra } from '../comum/erros.js';
 import { mexerOssinhos } from '../comum/ossinhos.js';
 import {
   ACOES,
+  BARRIGA_CHEIA,
   HORAS_ATE_ZERO,
   TRUQUES,
   VEZES_PARA_APRENDER,
@@ -18,7 +19,7 @@ import {
   type Necessidade,
 } from './contrato.js';
 
-export type Motivo = 'muito-cedo' | 'sem-comida' | 'nivel-baixo' | 'ja-tem' | 'nao-tem' | 'lugar-errado' | 'nome-invalido';
+export type Motivo = 'muito-cedo' | 'sem-comida' | 'cheio' | 'nivel-baixo' | 'ja-tem' | 'nao-tem' | 'lugar-errado' | 'nome-invalido';
 export type Truque = (typeof TRUQUES)[number];
 export type Avisar = (casalId: string, autor: string, montar: (deNome: string) => Aviso) => Promise<unknown>;
 
@@ -62,6 +63,8 @@ export async function cuidar(db: Firestore, eu: Pessoa, pedido: Cuidado, avisar:
     let aprendeu: Truque | null = null;
     if (pedido.acao === 'comer') {
       const { id, preco } = pedido.comida;
+      // Sem isto a ração, que não acaba nem tem espera, daria experiência sem fim.
+      if (caiuAte('barriga', f.necessidades.barriga, agora) >= BARRIGA_CHEIA) throw new ErroDeRegra<Motivo>('cheio');
       // Comida de graça (a ração) não passa pela mochila e não acaba.
       if (preco > 0) {
         const tem = f.mochila[id] ?? 0;

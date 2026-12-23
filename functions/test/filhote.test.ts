@@ -99,10 +99,19 @@ describe('cuidar', () => {
     await expect(cuidar(db, ana, biscoito, avisar, T0)).rejects.toThrow('sem-comida');
 
     await cuidar(db, ana, { acao: 'comer', comida: item('racao') }, avisar, T0);
-    await cuidar(db, ana, { acao: 'comer', comida: item('racao') }, avisar, T0);
+    await cuidar(db, ana, { acao: 'comer', comida: item('racao') }, avisar, T0 + 3 * HORA);
     f = await ler();
     expect(f.necessidades.barriga.valor).toBe(100);
     expect(f.mochila).toEqual({});
+  });
+
+  it('de barriga cheia não come, não gasta a comida e não ganha experiência', async () => {
+    await preparar({ mochila: { bolo: 1 }, necessidades: { ...novoFilhote(T0).necessidades, barriga: { valor: 95, em: T0 } } });
+    for (const id of ['racao', 'bolo']) {
+      await expect(cuidar(db, ana, { acao: 'comer', comida: item(id) }, avisar, T0)).rejects.toThrow('cheio');
+    }
+    expect(await ler()).toMatchObject({ xp: 0, mochila: { bolo: 1 } });
+    await cuidar(db, ana, { acao: 'comer', comida: item('racao') }, avisar, T0 + MIN);
   });
 
   it('a última comida não é comida duas vezes', async () => {

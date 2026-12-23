@@ -17,8 +17,6 @@ class CuidadoRegrasTest {
     @Test fun `a barriga nao passa de cem`() {
         assertEquals(100, barrigaDepois(80, 45))
         assertEquals(65, barrigaDepois(20, 45))
-        assertTrue(estaCheio(96))
-        assertFalse(estaCheio(80))
     }
 
     @Test fun `esfregando o corpo todo ensaboa, e um canto so nao`() {

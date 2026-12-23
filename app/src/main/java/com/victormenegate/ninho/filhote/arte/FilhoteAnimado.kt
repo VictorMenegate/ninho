@@ -131,7 +131,7 @@ private class Caimento(val x: Float, val y: Float, val largura: Float, val graus
 
 /** Entre os dentes, na cabeça em pé. */
 private val NA_BOCA = Offset(384f, 274f)
-private val NA_BOCA_LARGURA = mapOf("envelope" to 240f, "corda" to 230f)
+private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f)
 
 /** Medidas na cabeça em pé; servem para os três corpos, que dividem a mesma cabeça. */
 private val NA_CABECA = mapOf(

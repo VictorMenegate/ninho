@@ -22,6 +22,7 @@ export const ITENS = contrato.itens as Item[];
 export const HORAS_ATE_ZERO = contrato.horasAteZero;
 export const TRUQUES = contrato.truques;
 export const XP_POR_NIVEL = contrato.xpPorNivel;
+export const BARRIGA_CHEIA = contrato.barrigaCheia;
 export const VEZES_PARA_APRENDER = contrato.vezesParaAprender;
 
 /** Documento `casais/{casal}/filhote/atual`. As necessidades caem sozinhas: o valor vale em `em`. */

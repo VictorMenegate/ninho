@@ -14,6 +14,4 @@ internal fun alcance(comida: Offset, boca: Offset, lado: Float): Alcance {
     }
 }
 
-internal fun estaCheio(barriga: Int): Boolean = barriga >= 95
-
 internal fun barrigaDepois(barriga: Int, efeito: Int): Int = (barriga + efeito).coerceIn(0, 100)
