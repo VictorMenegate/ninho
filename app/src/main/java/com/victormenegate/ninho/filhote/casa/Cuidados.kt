@@ -1,0 +1,169 @@
+package com.victormenegate.ninho.filhote.casa
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.victormenegate.ninho.R
+import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.tela.Coral
+import com.victormenegate.ninho.tela.Folha
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.paleta
+import com.victormenegate.ninho.tela.pecas.BotaoFigura
+import com.victormenegate.ninho.tela.pecas.Tecla
+
+/** Abaixo disto ele pede, e o medidor chama. */
+const val POUCO = 30
+
+/** Os quatro medidores, que são também os botões de cuidar. */
+@Composable
+fun Medidores(quanto: Map<Necessidade, Int>, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+) {
+    val pior = quanto.minBy { it.value }.takeIf { it.value < POUCO }?.key
+    for (n in listOf(Necessidade.BARRIGA, Necessidade.BANHO, Necessidade.ENERGIA, Necessidade.CARINHO)) {
+        Medidor(n, quanto.getValue(n), chamando = n == pior) { aoTocar(n) }
+    }
+}
+
+@Composable
+private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -> Unit) {
+    val cheio by animateFloatAsState(valor / 100f, spring(dampingRatio = .8f, stiffness = 90f), label = "medidor")
+    val cor by animateColorAsState(if (valor >= 60) Folha.face else if (valor >= POUCO) Mel.face else Coral.face, label = "cor do medidor")
+    val balanco = if (chamando) rememberInfiniteTransition(label = "chamando").animateFloat(
+        0f, 0f,
+        infiniteRepeatable(keyframes { durationMillis = 2_600; 0f at 0; -7f at 90; 7f at 210; -5f at 330; 3f at 440; 0f at 560 }),
+        label = "balanco",
+    ) else null
+    val trilho = paleta.fundo
+
+    Box(
+        Modifier.width(80.dp).graphicsLayer { rotationZ = balanco?.value ?: 0f },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Tecla(
+            aoTocar,
+            Modifier.padding(bottom = 9.dp).size(width = 78.dp, height = 84.dp).semantics { contentDescription = "${n.nome}, $valor de 100" },
+            Papel, CircleShape,
+        ) {
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val grosso = 8.dp.toPx()
+                    val borda = 4.dp.toPx() + grosso / 2
+                    val canto = Offset(borda, borda)
+                    val tamanho = Size(size.width - 2 * borda, size.height - 2 * borda)
+                    drawArc(trilho, 0f, 360f, false, canto, tamanho, style = Stroke(grosso))
+                    drawArc(cor, -90f, 360 * cheio.coerceIn(.03f, 1f), false, canto, tamanho, style = Stroke(grosso, cap = StrokeCap.Round))
+                },
+                contentAlignment = Alignment.Center,
+            ) { Image(painterResource(n.figura), null, Modifier.size(42.dp)) }
+        }
+        Text(
+            n.nome,
+            Modifier.clip(CircleShape).background(if (valor < POUCO) Coral.quina else Color.White).padding(horizontal = 9.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (valor < POUCO) Color.White else paleta.tinta,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Brincar é o botão da tela; loja e recado ficam de lado, menores. */
+@Composable
+fun LinhaDeAcoes(aoBrincar: () -> Unit, abrir: (Rota) -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().height(IntrinsicSize.Max),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    BotaoFigura(R.drawable.obj_sacola, "Loja", { abrir(Rota.LOJA) }, Modifier.weight(1f), figuraDp = 36.dp)
+    Tecla(aoBrincar, Modifier.weight(2.5f).fillMaxHeight(), altura = 8.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.obj_bolinha), null, Modifier.size(44.dp))
+            Text("Brincar", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+        }
+    }
+    BotaoFigura(R.drawable.obj_envelope, "Recado", { abrir(Rota.RECADO) }, Modifier.weight(1f), figuraDp = 36.dp)
+}
+
+private class Brincadeira(val rota: Rota, val nome: String, val figura: Int, val acao: Acao)
+
+private val BRINCADEIRAS = listOf(
+    Brincadeira(Rota.BOLINHA, "Bolinha", R.drawable.obj_bolinha, Acao.BOLINHA),
+    Brincadeira(Rota.CABO, "Cabo de guerra", R.drawable.obj_corda, Acao.CABO),
+    Brincadeira(Rota.PASSEIO, "Passeio", R.drawable.obj_coleira, Acao.PASSEIO),
+    Brincadeira(Rota.TRUQUES, "Truques", R.drawable.obj_estrela, Acao.TRUQUE),
+)
+
+/** O que vai na folha do Brincar. */
+@Composable
+fun ColumnScope.Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, abrir: (Rota) -> Unit) {
+    for (linha in BRINCADEIRAS.chunked(2)) Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        for (b in linha) BotaoFigura(
+            b.figura, b.nome, { abrir(b.rota) }, Modifier.weight(1f).fillMaxHeight(), figuraDp = 84.dp,
+            rodape = {
+                val falta = filhote.esperaMs(b.acao, contrato, agora)
+                val premio = contrato.acoes.getValue(b.acao).ossinhos
+                when {
+                    b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size}")
+                    falta > 0 -> Rodape("em ${(falta + 59_999) / 60_000} min")
+                    else -> Rodape("+$premio", R.drawable.obj_ossinho)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Rodape(texto: String, figura: Int? = null) = Row(
+    Modifier.padding(top = 2.dp).clip(CircleShape).background(paleta.fundo).padding(horizontal = 10.dp, vertical = 3.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    if (figura != null) Image(painterResource(figura), null, Modifier.size(20.dp))
+    Text(texto, style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
+}
