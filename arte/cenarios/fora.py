@@ -23,7 +23,8 @@ def _casa_do_filhote():
     return p + mover(osso(BRANCO, .3, .065, .095), (0, -.7, 1.22))
 
 
-def quintal():
+def jardim():
+    """O quintal sem a casinha e sem a árvore: no esconde-esconde elas são peças do jogo."""
     olho = Olho(2.4)
     olhar(olho)
     luz_do_dia()
@@ -36,13 +37,18 @@ def quintal():
     p += cerca(-4.6, 4.6, .9, "FFF6EC", .52, 1.25)
     for u, y, tam, s in ((.33, .45, .55, 1), (.63, .5, .62, 2), (.76, .4, .5, 3)):
         p += mover(moita("3DAE67", tam, s), (olho.em(u, 0, y)[0], y, 0))
-    p += mover(_casa_do_filhote(), olho.chao(.16, .672), (0, 0, 20))
-    p += mover(arvore("3BB368", TERRA, [(-.5, -.5, 2.0), (.15, -.75, 2.45), (-.2, -.78, 1.9), (.55, -.5, 2.6)]), olho.chao(.93, .655), escala=1.28)
     p += _na_grama(olho, [(.04, .72), (.11, .785), (.3, .69), (.7, .685), (.95, .755), (.86, .80), (.2, .93), (.8, .95)],
                    lambda i: tufo("4DBB69", .8, i), onda)
     cores = (BRANCO, ROSA, MEL, BRANCO, CORAL, ROSA, BRANCO)
     p += _na_grama(olho, [(.07, .755), (.8, .70), (.9, .775), (.32, .665), (.83, .735), (.03, .84), (.96, .86)],
                    lambda i: flor(cores[i], MEL if cores[i] != MEL else CORAL, .8), onda)
+    return olho
+
+
+def quintal():
+    olho = jardim()
+    mover(_casa_do_filhote(), olho.chao(.16, .672), (0, 0, 20))
+    mover(arvore("3BB368", TERRA, [(-.5, -.5, 2.0), (.15, -.75, 2.45), (-.2, -.78, 1.9), (.55, -.5, 2.6)]), olho.chao(.93, .655), escala=1.28)
 
 
 def praia():
