@@ -1,0 +1,125 @@
+package com.victormenegate.ninho.filhote.casa
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.victormenegate.ninho.R
+import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.paleta
+import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.Tecla
+
+/** Plaquinha chata é só para ler; com quina embaixo, dá para tocar. */
+@Composable
+fun Topo(
+    nome: String,
+    nivel: Int,
+    progresso: Float,
+    ossinhos: Int,
+    sequencia: Int,
+    /** Já fizeram algo um pelo outro hoje. */
+    acesa: Boolean,
+    festa: Festa,
+    abrir: (Rota) -> Unit,
+    modifier: Modifier = Modifier,
+) = Row(
+    modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(7.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Plaquinha(
+        Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$nome, nível $nivel" },
+        recuo = 5.dp,
+    ) {
+        Box(
+            Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL).size(38.dp).clip(CircleShape).background(Mel.face),
+            contentAlignment = Alignment.Center,
+        ) { Text("$nivel", style = MaterialTheme.typography.titleMedium, color = Mel.texto) }
+        Column(Modifier.weight(1f).padding(end = 9.dp)) {
+            Text(nome, style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))
+        }
+    }
+    if (sequencia > 0) Plaquinha(
+        Modifier.clearAndSetSemantics { contentDescription = "$sequencia dias seguidos" },
+        recuo = 9.dp,
+    ) { Numero(R.drawable.obj_fogo, sequencia, if (acesa) 1f else .4f) }
+
+    val contados by animateIntAsState(ossinhos, spring(stiffness = 120f), label = "ossinhos")
+    Tecla(
+        { abrir(Rota.LOJA) },
+        Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS).height(52.dp).semantics { contentDescription = "$ossinhos ossinhos, abrir a loja" },
+        Papel, CircleShape, altura = 4.dp,
+    ) {
+        Row(
+            Modifier.fillMaxHeight().padding(horizontal = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+        ) { Numero(R.drawable.obj_ossinho, contados) }
+    }
+    BotaoRedondo(R.drawable.obj_engrenagem, "Ajustes", { abrir(Rota.AJUSTES) }, lado = 48.dp)
+}
+
+@Composable
+private fun Plaquinha(modifier: Modifier, recuo: Dp, conteudo: @Composable RowScope.() -> Unit) = Row(
+    modifier.height(48.dp).clip(CircleShape).background(Color.White).padding(horizontal = recuo),
+    horizontalArrangement = Arrangement.spacedBy(if (recuo > 8.dp) 5.dp else 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    content = conteudo,
+)
+
+@Composable
+private fun Numero(@DrawableRes figura: Int, quanto: Int, forca: Float = 1f) {
+    Image(painterResource(figura), null, Modifier.size(26.dp).alpha(forca))
+    Text("$quanto", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
+}
+
+@Composable
+private fun Progresso(quanto: Float, modifier: Modifier) {
+    val cheio by animateFloatAsState(quanto, spring(dampingRatio = .7f, stiffness = 200f), label = "progresso")
+    val trilho = paleta.macio
+    val cor = paleta.forte.face
+    Spacer(
+        modifier.drawBehind {
+            val canto = CornerRadius(size.height / 2)
+            drawRoundRect(trilho, cornerRadius = canto)
+            // Nunca menor que a própria altura, para a ponta continuar redonda.
+            if (cheio > 0) drawRoundRect(cor, size = Size((size.width * cheio.coerceAtMost(1f)).coerceAtLeast(size.height), size.height), cornerRadius = canto)
+        },
+    )
+}
