@@ -27,8 +27,10 @@ import com.victormenegate.ninho.MainActivity
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.widget.atualizarRetrato
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -48,12 +50,17 @@ class Mensageiro : FirebaseMessagingService() {
         val dados = message.data
         if (dados["para"] != Nuvem.uid) return
         if (dados["tipo"] != "desenho") {
-            val titulo = dados["titulo"] ?: return
-            notificar(this, CASAL, titulo, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA)
+            dados["titulo"]?.let { notificar(this, CASAL, it, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA) }
+            runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } }
             return
         }
         // O processo pode morrer quando este método volta, então a busca acontece aqui dentro.
-        val ok = runBlocking { withTimeoutOrNull(8_000) { receber(this@Mensageiro) } }
+        val ok = runBlocking {
+            withTimeoutOrNull(8_000) {
+                launch { atualizarRetrato(this@Mensageiro) }
+                receber(this@Mensageiro)
+            }
+        }
         if (ok != true) buscarAssimQueDer(this)
     }
 }
@@ -72,7 +79,10 @@ suspend fun receber(c: Context): Boolean = try {
 }
 
 class Buscador(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
-    override suspend fun doWork() = if (receber(applicationContext)) Result.success() else Result.retry()
+    override suspend fun doWork(): Result {
+        atualizarRetrato(applicationContext)
+        return if (receber(applicationContext)) Result.success() else Result.retry()
+    }
 }
 
 private val comRede = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

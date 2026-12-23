@@ -26,6 +26,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/atalhos" />
         </activity>
 
         <service
@@ -46,6 +49,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_desenho" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ReceptorDoFilhote"
+            android:exported="true"
+            android:label="@string/widget_filhote">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_filhote" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ReceptorDoNosso"
+            android:exported="true"
+            android:label="@string/widget_nosso">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_nosso" />
         </receiver>
     </application>
 </manifest>

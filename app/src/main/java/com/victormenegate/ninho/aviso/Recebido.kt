@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import com.victormenegate.ninho.desenho.paraBitmap
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.WidgetDesenho
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +57,14 @@ object Recebido {
         }
     }
 
-    suspend fun esquecer(c: Context) = trava.withLock {
-        arquivo(c).delete()
-        notas(c).edit(commit = true) { clear() }
-        mudou(c)
+    /** Chamado ao sair da conta: limpa o que todos os widgets guardam. */
+    suspend fun esquecer(c: Context) {
+        trava.withLock {
+            arquivo(c).delete()
+            notas(c).edit(commit = true) { clear() }
+            mudou(c)
+        }
+        Retrato.esquecer(c)
     }
 
     private suspend fun mudou(c: Context) {

@@ -1,0 +1,161 @@
+package com.victormenegate.ninho
+
+import android.app.Application
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.test.core.app.ApplicationProvider
+import com.victormenegate.ninho.aviso.Recebido
+import com.victormenegate.ninho.datas.Data
+import com.victormenegate.ninho.desenho.Desenho
+import com.victormenegate.ninho.desenho.Traco
+import com.victormenegate.ninho.desenho.paraBitmap
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.humor.Humor
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.widget.ConteudoDesenho
+import com.victormenegate.ninho.widget.ConteudoFilhote
+import com.victormenegate.ninho.widget.ConteudoNosso
+import com.victormenegate.ninho.widget.Retrato
+import java.io.File
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Desenha os widgets de verdade, pelas RemoteViews, sobre um papel de parede escuro. */
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "pt-rBR-w411dp-h891dp-xhdpi", application = Application::class)
+class WidgetFotos {
+    private val contexto = ApplicationProvider.getApplicationContext<Context>()
+    private val densidade get() = contexto.resources.displayMetrics.density
+    private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
+
+    private fun retrato(barriga: Int = 82, energia: Int = 90, cor: Paleta = Paleta.AZUL, nome: String = "Beto") = Retrato(
+        outroNome = nome, minhaCor = cor, corDoOutro = if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
+        fuso = "America/Sao_Paulo",
+        filhote = Filhote(
+            "Golden", 0, 0,
+            mapOf(Necessidade.BARRIGA to barriga, Necessidade.ENERGIA to energia, Necessidade.CARINHO to 80, Necessidade.BANHO to 75)
+                .mapValues { Filhote.Medida(it.value.toDouble(), agora) },
+            vestindo = mapOf(Lugar.PESCOCO to "bandana-azul"),
+        ),
+        humor = Humor.FELIZ, humorDia = LocalDate.of(2026, 12, 23),
+        datas = listOf(Data("d", "Natal", LocalDate.of(2020, 12, 25), true, "presente", "")),
+    )
+
+    private val coracao = Desenho(
+        0xFFFFF6E3.toInt(),
+        listOf(
+            Traco(0xFFF0574A.toInt(), 60, (0..40).flatMap { i ->
+                val t = i / 40.0 * 2 * Math.PI
+                val x = 16 * sin(t) * sin(t) * sin(t)
+                val y = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)
+                listOf((500 + x * 20).toInt(), (470 - y * 20).toInt())
+            }),
+        ),
+    )
+
+    private fun widget(largura: Int, altura: Int, conteudo: @Composable () -> Unit): Bitmap {
+        val remotas = runBlocking {
+            GlanceRemoteViews().compose(contexto, DpSize(largura.dp, altura.dp), content = conteudo).remoteViews
+        }
+        val w = (largura * densidade).roundToInt()
+        val h = (altura * densidade).roundToInt()
+        val pai = FrameLayout(contexto)
+        pai.addView(remotas.apply(contexto, pai), FrameLayout.LayoutParams(w, h))
+        pai.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        pai.layout(0, 0, w, h)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { pai.draw(Canvas(it)) }
+    }
+
+    private fun salvar(nome: String, imagem: Bitmap) {
+        val arquivo = File("build/fotos/$nome.png")
+        arquivo.parentFile?.mkdirs()
+        arquivo.outputStream().use { imagem.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Uma linha de widgets por lista. */
+    private fun tela(nome: String, vararg linhas: List<Bitmap>) {
+        val vao = 16
+        val w = linhas.maxOf { l -> l.sumOf { it.width + vao } } + vao
+        val h = linhas.sumOf { l -> l.maxOf { it.height } + vao } + vao
+        val fundo = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(fundo).apply { drawColor(Color.rgb(40, 52, 74)) }
+        var y = vao
+        for (linha in linhas) {
+            var x = vao
+            for (b in linha) {
+                c.drawBitmap(b, x.toFloat(), y.toFloat(), null)
+                x += b.width + vao
+            }
+            y += linha.maxOf { it.height } + vao
+        }
+        salvar(nome, fundo)
+    }
+
+    @Test fun filhote() = tela(
+        "widget-filhote",
+        listOf(
+            widget(180, 200) { ConteudoFilhote(retrato(), agora) },
+            widget(160, 180) { ConteudoFilhote(retrato(barriga = 10, cor = Paleta.ROXO), agora) },
+        ),
+        listOf(
+            widget(130, 130) { ConteudoFilhote(retrato(energia = 5), agora) },
+            widget(220, 220) { ConteudoFilhote(null, agora) },
+        ),
+        listOf(widget(360, 300) { ConteudoFilhote(retrato(), agora) }),
+    )
+
+    @Test fun nosso() = tela(
+        "widget-nosso",
+        listOf(widget(360, 90) { ConteudoNosso(retrato(), agora) }),
+        listOf(widget(280, 56) { ConteudoNosso(retrato(), agora) }),
+        listOf(widget(360, 90) { ConteudoNosso(retrato(cor = Paleta.ROXO, nome = "Ana Carolina").copy(humor = null, datas = emptyList()), agora) }),
+        listOf(
+            widget(180, 90) { ConteudoNosso(retrato(), agora) },
+            widget(180, 90) { ConteudoNosso(null, agora) },
+        ),
+    )
+
+    @Test fun desenho() {
+        val recebido = Recebido.Atual("Beto", coracao.papel, coracao.paraBitmap(600))
+        tela(
+            "widget-desenho",
+            listOf(
+                widget(220, 220) { ConteudoDesenho(recebido, Paleta.ROXO) },
+                widget(220, 220) { ConteudoDesenho(null, Paleta.ROXO) },
+            ),
+            listOf(
+                widget(120, 120) { ConteudoDesenho(null, Paleta.AZUL) },
+                widget(300, 180) { ConteudoDesenho(recebido.copy(nome = "Ana"), Paleta.AZUL) },
+            ),
+        )
+    }
+
+    /** As imagens do seletor de widgets; copie de build/fotos para res/drawable-nodpi quando mudarem, rodando só esta classe. */
+    @Test fun previas() {
+        salvar("previa_filhote", widget(180, 180) { ConteudoFilhote(retrato(), agora) })
+        salvar("previa_nosso", widget(320, 80) { ConteudoNosso(retrato(), agora) })
+        salvar("previa_desenho", widget(180, 180) { ConteudoDesenho(Recebido.Atual("Beto", coracao.papel, coracao.paraBitmap(360)), Paleta.ROXO) })
+    }
+}
