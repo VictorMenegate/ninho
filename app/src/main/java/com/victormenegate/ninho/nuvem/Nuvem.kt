@@ -24,23 +24,30 @@ import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.victormenegate.ninho.BuildConfig
+import com.victormenegate.ninho.aviso.Recebido
+import com.victormenegate.ninho.desenho.BRANCO
 import com.victormenegate.ninho.desenho.Desenho
-import com.victormenegate.ninho.desenho.Traco
 import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 data class DesenhoGuardado(val id: String, val autor: String, val em: Long, val desenho: Desenho)
@@ -91,7 +98,9 @@ object Nuvem {
         auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
     }
 
-    suspend fun sair(contexto: Context) {
+    val saindo = MutableStateFlow(false)
+
+    suspend fun sair(contexto: Context) = ateOFim(saindo) {
         // Sem isto o aparelho continuaria recebendo os desenhos da conta que saiu.
         tentar("esquecendo aparelho") {
             withTimeout(5_000) {
@@ -100,8 +109,19 @@ object Nuvem {
             }
         }
         auth.signOut()
+        Recebido.esquecer(contexto)
         tentar("limpando credencial") {
             CredentialManager.create(contexto).clearCredentialState(ClearCredentialStateRequest())
+        }
+    }
+
+    /** Roda inteira mesmo que a tela que pediu suma no meio; [rodando] é para o app cobrir tudo enquanto isso. */
+    internal suspend fun ateOFim(rodando: MutableStateFlow<Boolean>, acao: suspend () -> Unit) = withContext(NonCancellable) {
+        rodando.value = true
+        try {
+            acao()
+        } finally {
+            rodando.value = false
         }
     }
 
@@ -200,8 +220,9 @@ object Nuvem {
         chamar("aceitarConvite", mapOf("codigo" to codigo, "fuso" to TimeZone.getDefault().id))
     }
 
-    suspend fun trocarCores() {
-        chamar("trocarCores")
+    /** Diz a cor que quer, e não "troque": repetir um pedido que ficou sem resposta não pode desfazer a troca. */
+    suspend fun trocarCores(minha: Paleta) {
+        chamar("trocarCores", mapOf("minha" to minha.id))
     }
 
     // ---- servidor ----
@@ -217,35 +238,38 @@ object Nuvem {
 
     // ---- desenhos ----
 
-    fun enviar(s: Sessao.Juntos, desenho: Desenho) = semEsperar(
-        "enviando desenho",
-        noCasal(s, "desenhos").add(
-            mapOf(
-                "autor" to s.uid,
-                "papel" to desenho.papel,
-                "tracos" to desenho.tracos.paraTexto(),
-                "criadoEm" to FieldValue.serverTimestamp(),
-            ),
+    /** A tarefa só termina quando o servidor recebe; sem internet, o Firestore guarda e manda depois. */
+    fun enviar(s: Sessao.Juntos, desenho: Desenho): Task<*> = noCasal(s, "desenhos").add(
+        mapOf(
+            "autor" to s.uid,
+            "papel" to desenho.papel,
+            "tracos" to desenho.tracos.paraTexto(),
+            "criadoEm" to FieldValue.serverTimestamp(),
         ),
-    )
+    ).also { semEsperar("enviando desenho", it) }
 
-    fun recentes(s: Sessao.Juntos): Flow<List<DesenhoGuardado>> =
-        lista(noCasal(s, "desenhos").orderBy("criadoEm", Query.Direction.DESCENDING).limit(30))
-            .map { it.mapNotNull(::ler) }
+    fun recentes(s: Sessao.Juntos, quantos: Long = 30): Flow<List<DesenhoGuardado>> = flow {
+        // Os traços de um desenho não mudam: ler de novo os 30 a cada aviso do banco travaria a tela.
+        var lidos = emptyMap<String, DesenhoGuardado>()
+        lista(noCasal(s, "desenhos").orderBy("criadoEm", Query.Direction.DESCENDING).limit(quantos)).collect { docs ->
+            val agora = docs.mapNotNull { d -> ler(d, lidos[d.id]?.desenho) }
+            lidos = agora.associateBy { it.id }
+            emit(agora)
+        }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun ultimoDoOutro(s: Sessao.Juntos): DesenhoGuardado? =
         noCasal(s, "desenhos").whereEqualTo("autor", s.outroUid)
             .orderBy("criadoEm", Query.Direction.DESCENDING).limit(1)
             .get(Source.SERVER).await().documents.firstOrNull()?.let(::ler)
 
-    private fun ler(d: DocumentSnapshot): DesenhoGuardado? {
-        val tracos: List<Traco> = lerTracos(d.getString("tracos") ?: return null)
+    private fun ler(d: DocumentSnapshot, jaLido: Desenho? = null): DesenhoGuardado? {
         val em = d.getTimestamp("criadoEm", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
         return DesenhoGuardado(
             d.id,
             d.getString("autor") ?: return null,
             em.toDate().time,
-            Desenho(d.getLong("papel")?.toInt() ?: -1, tracos),
+            jaLido ?: Desenho(d.getLong("papel")?.toInt() ?: BRANCO, lerTracos(d.getString("tracos") ?: return null)),
         )
     }
 

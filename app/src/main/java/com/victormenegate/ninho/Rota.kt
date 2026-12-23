@@ -12,6 +12,8 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     PEDIDOS("pedidos", aba = true),
     NOSSO("nosso", aba = true),
     DESENHOS("desenhos"),
+    /** O último que chegou, aberto: é para onde leva o aviso. */
+    DESENHO("desenho"),
     HUMOR("humor"),
     LOJA("loja"),
     RECADO("recado"),

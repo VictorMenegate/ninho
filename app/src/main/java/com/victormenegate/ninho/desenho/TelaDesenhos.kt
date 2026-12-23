@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -46,30 +47,37 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.ajustes.FolhaDosWidgets
+import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.lembrarAparelho
 import com.victormenegate.ninho.aviso.receber
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
-import com.victormenegate.ninho.tela.pecas.Vazio
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.granulado
 
+/** [chegou]: a pessoa veio pelo aviso, então o que chegou já aparece aberto. */
 @Composable
-fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador) {
+fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador, chegou: Boolean = false) {
     val contexto = LocalContext.current
     val fluxo = remember(s.casalId) { Nuvem.recentes(s) }
     val recentes by fluxo.collectAsStateWithLifecycle(null)
@@ -79,16 +87,19 @@ fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador) {
     LaunchedEffect(doOutro?.id) { if (doOutro != null) receber(contexto) }
 
     val aparelho = lembrarAparelho()
+    var pondoWidget by rememberSaveable { mutableStateOf(false) }
+    if (pondoWidget) FolhaDosWidgets(aparelho) { pondoWidget = false }
     DesenhosConteudo(
         s = s,
         desenhos = recentes,
-        semWidget = aparelho.semWidget,
-        podeAtrasar = aparelho.podeAtrasar,
+        semWidget = WidgetDoApp.DESENHO !in aparelho.postos,
+        podeAtrasar = !aparelho.avisaNaHora,
         aoVoltar = nav::voltar,
         aoDesenhar = { nav.abrir(Rota.DESENHAR) },
-        aoPorWidget = aparelho::porWidget,
-        aoLiberar = { aparelho.liberarBateria() },
+        aoPorWidget = { pondoWidget = true },
+        aoLigarAvisos = aparelho::ligarAvisos,
         aoApagar = { Nuvem.semEsperar("apagando desenho", Nuvem.noCasal(s, "desenhos").document(it.id).delete()) },
+        chegou = chegou,
     )
 }
 
@@ -102,15 +113,17 @@ fun DesenhosConteudo(
     aoVoltar: () -> Unit,
     aoDesenhar: () -> Unit,
     aoPorWidget: () -> Unit,
-    aoLiberar: () -> Unit,
+    aoLigarAvisos: () -> Unit,
     aoApagar: (DesenhoGuardado) -> Unit,
     agora: Long = System.currentTimeMillis(),
     abertoNoInicio: String? = null,
+    chegou: Boolean = false,
 ) {
     var aberto by rememberSaveable { mutableStateOf(abertoNoInicio) }
     // O último que chegou ganha a parede inteira.
     val destaque = desenhos?.firstOrNull { it.autor == s.outroUid }
     val resto = desenhos.orEmpty().filter { it.id != destaque?.id }
+    LaunchedEffect(destaque?.id) { if (chegou && destaque != null) aberto = destaque.id }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -122,17 +135,22 @@ fun DesenhosConteudo(
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Dica(R.drawable.obj_moldura, "Na tela inicial", "Pôr widget", aoPorWidget)
-                }
-                if (podeAtrasar) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Dica(R.drawable.obj_sol, "Chegar na hora", "Liberar", aoLiberar)
-                }
                 if (desenhos != null && desenhos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Vazio(R.drawable.obj_lapis, "Parede vazia", texto = "Cole o primeiro.")
+                    Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        FilhoteAnimado(Animacao.FELIZ, Modifier.size(230.dp), segurando = "lapis")
+                        Text("Parede vazia", style = MaterialTheme.typography.headlineSmall)
+                        Text("Cole o primeiro.", color = paleta.tintaFraca)
+                    }
                 }
                 if (destaque != null) item(span = { GridItemSpan(maxLineSpan) }) {
                     Foto(s, destaque, -1.5f, Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { aberto = destaque.id }
+                }
+                // Depois do desenho que chegou: preparar o celular nunca vem antes dele.
+                if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Dica(R.drawable.obj_moldura, "Na tela inicial", "Pôr", aoPorWidget)
+                }
+                if (podeAtrasar) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Dica(R.drawable.obj_envelope, "Avisos na hora", "Ligar", aoLigarAvisos)
                 }
                 itemsIndexed(resto, key = { _, d -> d.id }) { i, d ->
                     Foto(s, d, INCLINACOES[i % INCLINACOES.size]) { aberto = d.id }
@@ -147,10 +165,12 @@ fun DesenhosConteudo(
             )
         }
         desenhos?.firstOrNull { it.id == aberto }?.let { d ->
-            Grande(s, d, agora, aoFechar = { aberto = null }) {
-                aoApagar(d)
-                aberto = null
-            }
+            Grande(
+                s, d, agora, festa = chegou && d.id == destaque?.id,
+                aoFechar = { aberto = null },
+                aoResponder = { aberto = null; aoDesenhar() },
+                aoApagar = { aberto = null; aoApagar(d) },
+            )
         }
     }
 }
@@ -161,54 +181,59 @@ private fun autor(s: Sessao.Juntos, d: DesenhoGuardado) = if (d.autor == s.uid) 
 
 /** Foto colada com fita: a borda é a cor de quem fez. */
 @Composable
-private fun Foto(s: Sessao.Juntos, d: DesenhoGuardado, giro: Float, modifier: Modifier = Modifier, aoTocar: (() -> Unit)? = null) =
-    Box(modifier.rotate(giro), Alignment.TopCenter) {
-        val cor = s.corDe(d.autor).forte.face
-        val forma = RoundedCornerShape(18.dp)
-        Column(
-            Modifier.shadow(5.dp, forma).clip(forma).background(cor)
-                .then(if (aoTocar != null) Modifier.clickable(role = Role.Button, onClick = aoTocar) else Modifier)
-                .semantics(mergeDescendants = true) { contentDescription = "Desenho de ${autor(s, d)}" }
-                .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Folha(d.desenho, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
-            Text(autor(s, d), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Box(Modifier.offset(y = (-9).dp).size(56.dp, 20.dp).rotate(-giro * 2).background(Mel.face.copy(alpha = .85f)))
+private fun Foto(
+    s: Sessao.Juntos, d: DesenhoGuardado, giro: Float, modifier: Modifier = Modifier,
+    /** Sobre um fundo da própria cor, a moldura é branca. */
+    clara: Boolean = false,
+    aoTocar: (() -> Unit)? = null,
+) = Box(modifier.rotate(giro), Alignment.TopCenter) {
+    val cor = s.corDe(d.autor).forte.face
+    val forma = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.shadow(5.dp, forma).clip(forma).background(if (clara) Color.White else cor)
+            .then(if (aoTocar != null) Modifier.clickable(role = Role.Button, onClick = aoTocar) else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = "Desenho de ${autor(s, d)}" }
+            .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Folha(d.desenho, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
+        Text(autor(s, d), color = if (clara) cor else Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    Box(Modifier.offset(y = (-9).dp).size(56.dp, 20.dp).rotate(-giro * 2).background(Mel.face.copy(alpha = .85f)))
+}
 
+/** Um desenho com a tela só para ele, na cor de quem fez. */
 @Composable
-private fun Grande(s: Sessao.Juntos, d: DesenhoGuardado, agora: Long, aoFechar: () -> Unit, aoApagar: () -> Unit) {
+private fun Grande(
+    s: Sessao.Juntos, d: DesenhoGuardado, agora: Long, festa: Boolean, aoFechar: () -> Unit, aoResponder: () -> Unit, aoApagar: () -> Unit,
+) {
     var confirmando by remember(d.id) { mutableStateOf(false) }
+    RelogioClaro()
     BackHandler(onBack = aoFechar)
     Box(
-        Modifier.fillMaxSize().background(paleta.tinta.copy(alpha = .9f))
+        Modifier.fillMaxSize().background(s.corDe(d.autor).forte.face).granulado()
             .pointerInput(Unit) { detectTapGestures { aoFechar() } },
     ) {
         Column(
             Modifier.align(Alignment.Center).safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
             else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
-            Foto(s, d, 0f, Modifier.weight(1f, fill = false))
-            Text(
-                "${autor(s, d)}, $quando",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            if (confirmando) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BotaoGordo("Ficar", { confirmando = false }, Modifier.weight(1f))
+            Foto(s, d, -1.5f, Modifier.weight(1f, fill = false), clara = true)
+            Text(quando, color = Color.White, style = MaterialTheme.typography.titleMedium)
+            when {
+                d.autor == s.outroUid ->
+                    BotaoGordo("Responder", aoResponder, Modifier.widthIn(min = 220.dp), Mel, R.drawable.obj_lapis)
+                confirmando -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BotaoGordo("Ficar", { confirmando = false }, Modifier.weight(1f), Papel)
                     BotaoGordo("Apagar", aoApagar, Modifier.weight(1f), Coral, R.drawable.ic_lixo)
                 }
-            } else if (d.autor == s.uid) {
-                BotaoTexto("Apagar", { confirmando = true }, cor = Color.White)
+                else -> BotaoTexto("Apagar", { confirmando = true }, cor = Color.White)
             }
         }
+        if (festa) Confete(Modifier.fillMaxSize())
         BotaoRedondo(R.drawable.ic_fechar, "Fechar", aoFechar, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
     }
 }
