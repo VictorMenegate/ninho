@@ -1,11 +1,7 @@
 package com.victormenegate.ninho.tela
 
-import android.Manifest
-import android.os.Build
 import android.util.Log
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -56,17 +51,20 @@ import com.victormenegate.ninho.pedidos.TelaPedidos
 import com.victormenegate.ninho.recados.TelaRecado
 import com.victormenegate.ninho.tela.pecas.ALTURA_DA_BARRA
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.temBarra
 
 @Composable
 fun App(pedida: Rota?, atendida: () -> Unit) {
     val fluxo = remember { Nuvem.sessao() }
     val sessao by fluxo.collectAsStateWithLifecycle(Sessao.Carregando)
+    val saindo by Nuvem.saindo.collectAsStateWithLifecycle()
 
     TemaNinho((sessao as? Sessao.Juntos)?.minhaCor ?: Paleta.AZUL) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when (val s = sessao) {
-                Sessao.Carregando -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            when (val s = if (saindo) null else sessao) {
+                null -> Esperando("Saindo…")
+                Sessao.Carregando -> Esperando()
                 Sessao.Fora -> TelaEntrar()
                 is Sessao.SemCasal -> TelaConectar()
                 is Sessao.Juntos -> {
@@ -80,7 +78,8 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                     }
                     BackHandler(nav.podeVoltar, nav::voltar)
                     Telas(s, nav)
-                    FestaDoEncontro(s)
+                    // A janela do sistema por cima da festa a estragaria, e ela só acontece uma vez.
+                    if (esperandoPar) FestaDoEncontro(s) else ConviteParaAvisos(s.outroNome)
                 }
             }
         }
@@ -105,6 +104,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
                 Rota.CASA -> TelaCasa(s, nav)
                 Rota.DESENHAR -> TelaDesenhar(s, nav)
                 Rota.DESENHOS -> TelaDesenhos(s, nav)
+                Rota.DESENHO -> TelaDesenhos(s, nav, chegou = true)
                 Rota.PEDIDOS -> TelaPedidos(s, nav)
                 Rota.NOSSO -> TelaNosso(s, nav)
                 Rota.HUMOR -> TelaHumor(s, nav)
@@ -130,9 +130,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
 @Composable
 private fun PrepararAvisos(s: Sessao.Juntos) {
     val contexto = LocalContext.current
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(s.uid) {
-        if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
         buscarDeHoraEmHora(contexto)
         agendarLembretes(contexto)
         runCatching { Nuvem.pedirRegistro() }.onFailure { Log.w("App", "registrando aparelho", it) }

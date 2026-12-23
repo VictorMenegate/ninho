@@ -3,12 +3,9 @@ package com.victormenegate.ninho.tela
 import android.content.Intent
 import android.util.Log
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +19,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,8 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,24 +54,20 @@ import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
-import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Nuvem
-import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
-import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tecla
-import com.victormenegate.ninho.tela.pecas.granulado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class Caminho { ESCOLHER, DIGITAR, MANDAR }
 
-/** Quem passou por [TelaConectar] e ganhou um casal merece a festa; quem já entra conectado, não. */
-private var esperandoPar by mutableStateOf(false)
+/** Quem passou por [TelaConectar] e ganhou um casal merece a [FestaDoEncontro]; quem já entra conectado, não. */
+internal var esperandoPar by mutableStateOf(false)
 
 @Composable
 fun TelaConectar() {
@@ -174,73 +164,77 @@ fun ConectarConteudo(
     aoGerar: () -> Unit,
     aoCompartilhar: () -> Unit,
     aoSair: () -> Unit,
-) = Column(
-    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-) {
+) = Column(Modifier.fillMaxSize().safeDrawingPadding()) {
     val titulo = when (caminho) {
         Caminho.ESCOLHER -> "Juntar vocês"
         Caminho.DIGITAR -> "Digite o código"
         Caminho.MANDAR -> "Seu código"
     }
-    Cabecalho(titulo, aoVoltar = if (caminho == Caminho.ESCOLHER) null else ({ aoEscolher(Caminho.ESCOLHER) }))
+    Cabecalho(titulo, Modifier.padding(horizontal = 20.dp), if (caminho == Caminho.ESCOLHER) null else ({ aoEscolher(Caminho.ESCOLHER) }))
 
-    when (caminho) {
-        Caminho.ESCOLHER -> {
-            var vez by remember { mutableIntStateOf(0) }
-            FilhoteAnimado(Animacao.FELIZ, Modifier.size(190.dp), vez = vez) { vez++ }
-            Escolha("Tenho um código", R.drawable.obj_envelope, Paleta.AZUL.forte) { aoEscolher(Caminho.DIGITAR) }
-            Escolha("Quero mandar o meu", R.drawable.obj_presente, Paleta.ROXO.forte) { aoEscolher(Caminho.MANDAR) }
-        }
+    val escolhendo = caminho == Caminho.ESCOLHER
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, if (escolhendo) Alignment.CenterVertically else Alignment.Top),
+    ) {
+        when (caminho) {
+            Caminho.ESCOLHER -> {
+                var vez by remember { mutableIntStateOf(0) }
+                FilhoteAnimado(Animacao.FELIZ, Modifier.size(200.dp), vez = vez) { vez++ }
+                // Na ordem em que o casal faz, e já na cor que cada um ganha: quem cria o código fica azul.
+                Escolha("Criar código", R.drawable.obj_presente, Paleta.AZUL.forte) { aoEscolher(Caminho.MANDAR) }
+                Escolha("Tenho um código", R.drawable.obj_envelope, Paleta.ROXO.forte) { aoEscolher(Caminho.DIGITAR) }
+                BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+            }
 
-        Caminho.DIGITAR -> {
-            val foco = remember { FocusRequester() }
-            LaunchedEffect(Unit) { foco.requestFocus() }
-            BasicTextField(
-                digitado,
-                aoDigitar,
-                Modifier.fillMaxWidth().padding(top = 24.dp).focusRequester(foco).semantics { contentDescription = "Código de 6 dígitos" },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { aoConectar() }),
-                decorationBox = { Caixinhas(digitado, comCursor = true) },
-            )
-            Aviso(erro)
-            BotaoGordo(if (ocupado) "Um instante…" else "Conectar", aoConectar, Modifier.fillMaxWidth(), ligado = digitado.length == 6 && !ocupado)
-        }
+            Caminho.DIGITAR -> {
+                val foco = remember { FocusRequester() }
+                LaunchedEffect(Unit) { foco.requestFocus() }
+                BasicTextField(
+                    digitado,
+                    aoDigitar,
+                    Modifier.fillMaxWidth().padding(top = 24.dp).focusRequester(foco).semantics { contentDescription = "Código de 6 dígitos" },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { aoConectar() }),
+                    decorationBox = { Caixinhas(digitado, comCursor = true) },
+                )
+                Aviso(erro)
+                BotaoGordo(if (ocupado) "Um instante…" else "Conectar", aoConectar, Modifier.fillMaxWidth(), ligado = digitado.length == 6 && !ocupado)
+            }
 
-        Caminho.MANDAR -> {
-            Spacer(Modifier.size(8.dp))
-            Caixinhas(codigo.orEmpty(), comCursor = false)
-            Text(
-                when {
-                    codigo != null -> "Vale por %d:%02d".format(faltam / 60, faltam % 60)
-                    ocupado -> "Um instante…"
-                    else -> "Código vencido"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = paleta.tintaFraca,
-            )
-            var vez by remember { mutableIntStateOf(0) }
-            FilhoteAnimado(Animacao.SENTAR, Modifier.size(190.dp), vez = vez) { vez++ }
-            Aviso(erro)
-            if (codigo != null) BotaoGordo("Compartilhar", aoCompartilhar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar)
-            else BotaoGordo("Novo código", aoGerar, Modifier.fillMaxWidth(), Mel, ligado = !ocupado)
+            Caminho.MANDAR -> {
+                Spacer(Modifier.size(8.dp))
+                Caixinhas(codigo.orEmpty(), comCursor = false)
+                Text(
+                    when {
+                        codigo != null -> "Vale por %d:%02d".format(faltam / 60, faltam % 60)
+                        ocupado -> "Um instante…"
+                        else -> "Código vencido"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = paleta.tintaFraca,
+                )
+                var vez by remember { mutableIntStateOf(0) }
+                FilhoteAnimado(Animacao.SENTAR, Modifier.size(190.dp), vez = vez) { vez++ }
+                Aviso(erro)
+                if (codigo != null) BotaoGordo("Compartilhar", aoCompartilhar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar)
+                else BotaoGordo("Novo código", aoGerar, Modifier.fillMaxWidth(), Mel, ligado = !ocupado)
+            }
         }
     }
-    if (caminho == Caminho.ESCOLHER) BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
 }
 
 @Composable
 private fun Escolha(texto: String, figura: Int, tom: Tom, aoTocar: () -> Unit) =
     Tecla(aoTocar, Modifier.fillMaxWidth(), tom, RoundedCornerShape(30.dp), altura = 8.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 26.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Image(painterResource(figura), null, Modifier.size(68.dp))
+            Image(painterResource(figura), null, Modifier.size(60.dp))
             Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         }
     }
@@ -272,57 +266,4 @@ private fun Caixinhas(texto: String, comCursor: Boolean) = Row(
 @Composable
 private fun Aviso(erro: String?) {
     if (erro != null) Text(erro, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-}
-
-/** Vai por cima do app: a tela de conectar some no instante em que o casal nasce. */
-@Composable
-fun FestaDoEncontro(s: Sessao.Juntos) {
-    if (!esperandoPar) return
-    LaunchedEffect(Unit) {
-        delay(7_000)
-        esperandoPar = false
-    }
-    BackHandler { esperandoPar = false }
-    EncontroConteudo(s) { esperandoPar = false }
-}
-
-@Composable
-fun EncontroConteudo(s: Sessao.Juntos, aoFechar: () -> Unit) {
-    RelogioClaro()
-    val chegada = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { chegada.animateTo(1f, spring(dampingRatio = .55f, stiffness = 120f)) }
-    // O azul vem da esquerda, como na metade de cima da entrada.
-    val azulSouEu = s.minhaCor == Paleta.AZUL
-    val esquerda = if (azulSouEu) s.meuNome else s.outroNome
-    val direita = if (azulSouEu) s.outroNome else s.meuNome
-
-    Box(
-        Modifier.fillMaxSize().duasMetades().pointerInput(Unit) { detectTapGestures {} },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().safeDrawingPadding().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                @Composable
-                fun Cara(nome: String, cor: Paleta, lado: Float) = Box(
-                    Modifier.graphicsLayer { translationX = (1 - chegada.value) * lado * 200.dp.toPx() }
-                        .size(100.dp).clip(CircleShape).background(cor.forte.face).border(5.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text(nome.take(1).uppercase(), style = MaterialTheme.typography.displayLarge, color = Color.White) }
-                Cara(esquerda, Paleta.AZUL, -1f)
-                Image(painterResource(R.drawable.obj_coracao), null, Modifier.padding(horizontal = 8.dp).size(72.dp))
-                Cara(direita, Paleta.ROXO, 1f)
-            }
-            Text("$esquerda e $direita", style = MaterialTheme.typography.displaySmall, color = Color.White, textAlign = TextAlign.Center)
-            var vez by remember { mutableIntStateOf(0) }
-            Box(Modifier.size(270.dp).clip(CircleShape).background(Creme).granulado(), Alignment.Center) {
-                FilhoteAnimado(Animacao.PULO, Modifier.size(240.dp), vez = vez) { vez++ }
-            }
-            BotaoGordo("Oba!", aoFechar, Modifier.padding(top = 12.dp).widthIn(min = 200.dp), Mel)
-        }
-        Confete(Modifier.fillMaxSize())
-    }
 }
