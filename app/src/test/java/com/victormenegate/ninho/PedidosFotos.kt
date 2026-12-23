@@ -5,9 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,10 +24,12 @@ import com.victormenegate.ninho.pedidos.NovoPedido
 import com.victormenegate.ninho.pedidos.NovoVale
 import com.victormenegate.ninho.pedidos.Pedido
 import com.victormenegate.ninho.pedidos.PedidosConteudo
+import com.victormenegate.ninho.pedidos.Uso
 import com.victormenegate.ninho.pedidos.Vale
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
+import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -33,6 +40,7 @@ class PedidosFotos : Fotos() {
         fazer = { feitas += "fazer $it" },
         confirmar = { id, ok -> feitas += "confirmar $id $ok" },
         comprar = { feitas += "comprar $it" },
+        cumprir = { feitas += "cumprir $it" },
     )
 
     private val pedidos = listOf(
@@ -50,7 +58,8 @@ class PedidosFotos : Fotos() {
     )
     private val guardados = listOf(
         Guardado("g", "f", "beto", "ana", "Escolher o filme", 10),
-        Guardado("h", "x", "beto", "ana", "Sem louça hoje", 25, usado = true),
+        Guardado("k", "c", "ana", "beto", "Café na cama", 40, Uso.COBRADO),
+        Guardado("h", "x", "beto", "ana", "Sem louça hoje", 25, Uso.CUMPRIDO),
     )
 
     @Composable
@@ -65,6 +74,9 @@ class PedidosFotos : Fotos() {
         tela.onNodeWithText("Confirmar").performClick()
         denovo("pedidos-confirmando", 800)
         assertEquals(listOf("confirmar 2 true"), feitas)
+        tela.onAllNodesWithText("Fiz!")[0].performClick()
+        denovo("pedidos-cumprindo")
+        assertEquals("cumprir k", feitas.last())
     }
 
     /** Só o que espera pela outra pessoa, com o histórico aberto, numa tela estreita. */
@@ -83,6 +95,40 @@ class PedidosFotos : Fotos() {
         }
         tela.onNodeWithText("Feitos (1)").performClick()
         denovo("pedidos-esperando", 700)
+    }
+
+    /** O que eu fiz foi confirmado: a festa é aqui, não só no celular de quem confirmou. */
+    @Test fun ganhei() {
+        var visto = 0L
+        foto("pedidos-ganhei", depoisMs = 650) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    var ate by remember { mutableLongStateOf(100L) }
+                    PedidosConteudo(
+                        ana,
+                        listOf(
+                            Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO, confirmadoEm = 200),
+                            Pedido("6", "beto", "ana", "Buscar o bolo", 10, Estado.CONFIRMADO, confirmadoEm = 300),
+                            Pedido("7", "beto", "ana", "Lavar a louça", 10, Estado.CONFIRMADO, confirmadoEm = 90),
+                            Pedido("8", "ana", "beto", "Comprar pão", 5, Estado.CONFIRMADO, confirmadoEm = 400),
+                        ),
+                        vales, guardados.take(1), acoes, vistoAte = ate, aoVerGanhos = { ate = it; visto = it },
+                    )
+                }
+                BarraDeBaixo(Rota.PEDIDOS, {})
+            }
+        }
+        tela.onNodeWithText("+15 ossinhos!").assertExists()
+        denovo("pedidos-ganhei-depois", 2_500)
+        assertEquals(300L, visto)
+    }
+
+    @Test fun emDia() = foto("pedidos-em-dia-roxo", Paleta.ROXO) {
+        Tela(
+            beto,
+            listOf(Pedido("3", "beto", "ana", "Me ligar", 5), Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO)),
+            emptyList(), emptyList(),
+        )
     }
 
     @Test fun vazio() = foto("pedidos-vazio-roxo", Paleta.ROXO) { Tela(beto, emptyList(), emptyList(), emptyList()) }
@@ -110,8 +156,8 @@ class PedidosFotos : Fotos() {
             Box(Modifier.background(Color.White)) { conteudo() }
         }
 
-    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido { _, _ -> } } } }
+    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido("", lembrarTarefa()) { _, _, _ -> } } } }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    @Test fun novoVale() = foto("vales-novo-baixo", Paleta.ROXO) { Folha { ConteudoDaFolha("Criar vale") { NovoVale { _, _ -> } } } }
+    @Test fun novoVale() = foto("vales-novo-baixo", Paleta.ROXO) { Folha { ConteudoDaFolha("Criar vale") { NovoVale("", lembrarTarefa()) { _, _ -> } } } }
 }
