@@ -1,13 +1,15 @@
 package com.victormenegate.ninho.filhote.arte
 
-import androidx.compose.foundation.Image
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -15,32 +17,28 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.tela.pecas.figuraDe
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-/** As que não voltam ([Pelicula.volta] falso) começam e terminam na pose do [PARADO]. */
 enum class Animacao(val id: String) {
     PARADO("parado"), FELIZ("feliz"), TRISTE("triste"), DORMINDO("dormindo"), COMENDO("comendo"),
     CARINHO("carinho"), CORRENDO("correndo"), PULO("pulo"), SACUDIR("sacudir"), SENTAR("sentar"),
     PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"),
 }
 
+/** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
+const val CHAO = .92f
+
+/** Meio da boca, em fração do quadro, com ele sentado de frente. */
+val BOCA = Offset(.54f, .38f)
+
 /**
- * O golden, em qualquer tamanho. O quadro é quadrado e ele pisa a [CHAO] da altura.
- * [aoAcabar] só vale para as animações que não se repetem; mude [vez] para tocar a mesma de novo.
+ * O golden, em qualquer tamanho, desenhado na hora. [aoAcabar] só vale para as animações que não se
+ * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
+ * eixo, e é lido a cada quadro.
  */
 @Composable
 fun FilhoteAnimado(
@@ -48,75 +46,96 @@ fun FilhoteAnimado(
     modifier: Modifier = Modifier,
     vestindo: Map<Lugar, String> = emptyMap(),
     vez: Int = 0,
+    olhar: () -> Offset = { Offset.Zero },
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
-    val pelicula = remember(animacao) { Pelicula.de(contexto.assets, animacao) ?: Pelicula.de(contexto.assets, Animacao.PARADO) }
-    if (pelicula == null) {
-        Image(painterResource(R.drawable.filhote), null, modifier.aspectRatio(1f))
-        return
-    }
-
-    // O primeiro quadro sai na hora, para trocar de animação sem piscar.
-    var quadro by remember(animacao, vez) { mutableStateOf(pelicula.quadro(0)) }
-    var indice by remember(animacao, vez) { mutableIntStateOf(0) }
+    val cena = encenar(animacao)
+    var t by remember(animacao, vez) { mutableFloatStateOf(0f) }
     val acabou by rememberUpdatedState(aoAcabar)
     LaunchedEffect(animacao, vez) {
-        val passo = 1_000_000_000L / pelicula.fps
-        var proxima = withFrameNanos { it } + passo
-        var i = 1
+        val inicio = withFrameNanos { it }
         while (true) {
-            if (i == pelicula.quadros) {
-                if (!pelicula.volta) break
-                i = 0
-            }
-            val imagem = withContext(Dispatchers.Default) { pelicula.quadro(i) }
-            var agora = withFrameNanos { it }
-            while (agora < proxima) agora = withFrameNanos { it }
-            quadro = imagem
-            indice = i
-            // Atrasou mais de um passo (app travado ou voltando do fundo): segue daqui, sem correr atrás.
-            proxima = if (agora - proxima > passo) agora + passo else proxima + passo
-            i++
+            val voltas = (withFrameNanos { it } - inicio) / 1e9f / cena.segundos
+            if (!cena.volta && voltas >= 1f) break
+            t = voltas % 1f
         }
+        t = 0f
         acabou()
     }
+    val roupas = remember(vestindo) { Corpo.entries.associateWith { roupasDe(contexto, it, vestindo) } }
+    val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
 
-    val resources = contexto.resources
-    val roupas = remember(vestindo) {
-        vestindo.map { (lugar, item) ->
-            lugar to ImageBitmap.imageResource(resources, figuraDe(contexto, "obj_" + item.replace('-', '_')))
-        }.sortedByDescending { it.first }
-    }
     Spacer(
         modifier.aspectRatio(1f).drawBehind {
-            drawImage(
-                quadro,
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.Medium,
-            )
-            for ((lugar, imagem) in roupas) pelicula.ancora(lugar, indice)?.let { vestir(imagem, it) }
+            val corpo = cena.corpo(t)
+            val pose = poses.getValue(corpo)
+            pose.montar(cena, t, olhar())
+            drawIntoCanvas { Boneco.de(contexto, corpo).desenhar(it.nativeCanvas, size.width, pose, roupas.getValue(corpo)) }
         },
     )
 }
 
-const val CHAO = .92f
-
-/** Meio da boca, em fração do quadro, com ele sentado de frente. */
-val BOCA = Offset(.54f, .38f)
-
-private fun DrawScope.vestir(imagem: ImageBitmap, a: Ancora) {
-    val largura = a.escala * size.width
-    val altura = largura * imagem.height / imagem.width
-    withTransform({
-        translate(a.x * size.width - largura / 2, a.y * size.height - altura / 2)
-        rotate(a.graus, Offset(largura / 2, altura / 2))
-    }) {
-        drawImage(
-            imagem,
-            dstOffset = IntOffset.Zero,
-            dstSize = IntSize(largura.roundToInt(), altura.roundToInt()),
-            filterQuality = FilterQuality.Medium,
-        )
+/** Um quadro parado, para widget e aviso. */
+fun retratoDoFilhote(contexto: Context, animacao: Animacao, vestindo: Map<Lugar, String>, lado: Int, t: Float = 0f): Bitmap {
+    val cena = encenar(animacao)
+    val corpo = cena.corpo(t)
+    val boneco = Boneco.de(contexto, corpo)
+    val pose = boneco.novaPose().apply { montar(cena, t, Offset.Zero) }
+    return Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888).also {
+        val tela = Canvas(it)
+        // Com chapéu ele fica um pouco menor, com os pés no mesmo lugar, para o alto caber no quadro.
+        if (vestindo[Lugar.CABECA] in ALTOS) tela.scale(.86f, .86f, lado / 2f, lado * CHAO)
+        boneco.desenhar(tela, lado.toFloat(), pose, roupasDe(contexto, corpo, vestindo))
     }
+}
+
+private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
+    repousar()
+    cena.posar(this, t)
+    val x = olhar.x.coerceIn(-1f, 1f)
+    val y = olhar.y.coerceIn(-1f, 1f)
+    for (l in "ed") {
+        this["pupila_$l"].x += 6 * x
+        this["pupila_$l"].y += 6 * y
+    }
+    this["rosto"].x += 5 * x
+    this["rosto"].y += 4 * y
+    this["cabeca"].graus += 4 * x
+}
+
+private class Caimento(val x: Float, val y: Float, val largura: Float, val graus: Float = 0f)
+
+/** Medidas na cabeça em pé; servem para os três corpos, que dividem a mesma cabeça. */
+private val NA_CABECA = mapOf(
+    "flor" to Caimento(286f, 92f, 96f, -14f),
+    "laco" to Caimento(430f, 84f, 132f, 14f),
+    "festa" to Caimento(372f, 14f, 156f, 3f),
+    "gorro" to Caimento(364f, 34f, 262f),
+    "coroa" to Caimento(366f, 40f, 170f),
+    "oculos" to Caimento(362f, 172f, 200f),
+)
+
+private val ALTOS = setOf("festa", "gorro", "coroa")
+
+private val NO_PESCOCO = mapOf(
+    Corpo.FRENTE to Caimento(345f, 352f, 250f),
+    Corpo.PERFIL to Caimento(500f, 452f, 210f, -8f),
+    Corpo.DEITADO to Caimento(388f, 590f, 250f),
+)
+
+private val imagens = HashMap<String, Bitmap>()
+
+private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, String>): List<RoupaPosta> = vestindo.map { (lugar, item) ->
+    val imagem = synchronized(imagens) {
+        imagens.getOrPut(item) {
+            BitmapFactory.decodeResource(
+                contexto.resources,
+                figuraDe(contexto, "obj_" + item.replace('-', '_')),
+                BitmapFactory.Options().apply { inScaled = false },
+            )
+        }
+    }
+    val c = if (lugar == Lugar.PESCOCO) NO_PESCOCO.getValue(corpo) else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
+    RoupaPosta(imagem, if (lugar == Lugar.PESCOCO) "tronco" else "cabeca", c.x, c.y, c.largura, c.graus)
 }

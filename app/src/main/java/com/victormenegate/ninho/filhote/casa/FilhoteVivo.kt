@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,11 +49,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
-import com.victormenegate.ninho.filhote.arte.Ancora
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
-import com.victormenegate.ninho.filhote.arte.Pelicula
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -208,14 +206,10 @@ fun FilhoteVivo(
     ) {
         FilhoteAnimado(mostra, Modifier.fillMaxSize(), vestindo, vez) { reacao = null }
         if (comRecado && !dormindo) {
-            val contexto = LocalContext.current
-            val boca = remember(mostra) {
-                (Pelicula.de(contexto.assets, mostra) ?: Pelicula.de(contexto.assets, Animacao.PARADO))?.boca(0) ?: Ancora(.5f, .62f, 0f, .2f)
-            }
             val largura = lado * .3f
             Image(
                 painterResource(R.drawable.obj_envelope), null,
-                Modifier.offset(lado * boca.x - largura / 2, lado * boca.y - largura * .32f)
+                Modifier.offset(lado * BOCA.x - largura / 2, lado * BOCA.y - largura * .32f)
                     .size(largura)
                     .graphicsLayer { rotationZ = -7f + 9f * pulo.value },
             )

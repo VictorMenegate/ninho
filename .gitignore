@@ -14,3 +14,4 @@ google-services.json
 *-debug.log
 ui-debug.log
 .env*
+__pycache__/

@@ -1,30 +1,30 @@
 # Arte do Ninho
 
-Toda a arte sai do Blender, sem janela, a partir dos scripts desta pasta. As imagens prontas ficam no
-app; os scripts ficam aqui para poder refazer qualquer uma.
+O filhote é desenho vetorial feito em código e animado no próprio aparelho. Objetos e cenários são
+modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta pasta.
 
 ## O filhote
 
-`app/src/main/assets/filhote/<animação>/00.webp, 01.webp…` e `app/src/main/assets/filhote/<animação>.json`:
+`arte/filhote/` desenha três corpos (sentado de frente, de perfil e deitado) que dividem a mesma cabeça.
+`python3 publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
 
-```json
-{ "quadros": 16, "fps": 12, "volta": true,
-  "ancoras": { "cabeca": [[0.50, 0.14, 0, 0.30], …], "rosto": […], "pescoco": […], "boca": […] } }
-```
+- `ossos`: nome, eixo de giro e osso de cima. Girar o `tronco` leva junto `cabeca`, `orelha_e`, `rabo`…
+- `formas`: caminhos SVG na ordem de pintura, cada um preso a um osso, com cor, gradiente ou traço.
 
-- Quadro de 640 x 640, fundo transparente, sem sombra no chão. As patas pisam a 92% da altura, com o
-  corpo centrado em x = 0,5. A câmera e a luz são as mesmas em todas as animações.
-- Uma âncora por quadro: `[x, y, graus, largura]`, com x, y e largura em fração do quadro e graus no
-  sentido do relógio. `cabeca` é onde pousa um chapéu, `rosto` o meio dos olhos, `pescoco` a coleira,
-  `boca` a ponta do focinho.
-- `volta: true` fecha o ciclo sem salto. `volta: false` começa e termina na pose do quadro 0 de `parado`.
+No app, `Boneco` pinta, `Pose` guarda giro, deslocamento, escala e transparência de cada osso e
+`Encenacao.kt` diz como a pose muda com o tempo. Não há quadro gravado: a mesma animação sai lisa em
+qualquer tamanho e taxa de atualização, e a roupa acompanha o osso em que está presa.
+
+- As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
+- Animação que não se repete começa e termina na pose de `parado`; há teste para isso.
+- `python3 folha.py` monta uma folha com as poses e `python3 rostos.py` refaz as caras de humor e o ícone.
 
 | Animação | Volta | O que acontece |
 | --- | --- | --- |
 | parado | sim | sentado de frente, respira, pisca, mexe o rabo |
 | feliz | sim | rabo rápido, língua de fora, corpo balança |
 | triste | sim | cabeça baixa, orelhas caídas, olha para cima |
-| dormindo | sim | enrolado, respiração lenta |
+| dormindo | sim | deitado, respiração lenta |
 | comendo | sim | cabeça baixa mastigando, orelhas balançam |
 | carinho | sim | olhos fechados, cabeça empurra para cima, uma pata treme |
 | correndo | sim | galope de perfil, virado para a direita |
