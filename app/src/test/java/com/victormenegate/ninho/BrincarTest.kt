@@ -10,9 +10,12 @@ import com.victormenegate.ninho.filhote.brincar.Lance
 import com.victormenegate.ninho.filhote.brincar.Vencedor
 import com.victormenegate.ninho.filhote.brincar.avancar
 import com.victormenegate.ninho.filhote.brincar.deformacao
+import com.victormenegate.ninho.filhote.brincar.forcaDaDica
 import com.victormenegate.ninho.filhote.brincar.ladoVisivel
 import com.victormenegate.ninho.filhote.brincar.lancamento
+import com.victormenegate.ninho.filhote.brincar.momentoDaDica
 import com.victormenegate.ninho.filhote.brincar.voar
+import org.junit.Assert.assertFalse
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -117,6 +120,23 @@ class BrincarTest {
         assertEquals(Vencedor.PESSOA, c.vencedor)
         assertTrue("${c.tempo}", c.tempo >= CABO_MINIMO_S)
     }
+
+    @Test fun `quem vence leva a barra ate a ponta, mesmo vencendo por pouco`() {
+        for ((onde, ponta) in listOf(.1f to 1f, -.1f to -1f)) {
+            var c = Cabo(posicao = onde, tempo = CABO_MAXIMO_S, comecou = true)
+            repeat(60) { c = avancar(c, quadro) }
+            assertEquals(ponta, c.posicao, .01f)
+        }
+    }
+
+    @Test fun `os tres segundos finais avisam`() {
+        assertFalse(Cabo(tempo = 11.9f, comecou = true).acabando)
+        assertTrue(Cabo(tempo = 12.1f, comecou = true).acabando)
+        assertFalse(Cabo(tempo = 15f, comecou = true, vencedor = Vencedor.ELE).acabando)
+    }
+
+    /** Com "Remover animações" o Compose entrega o fim da volta, em que a luva já sumiu. */
+    @Test fun `sem animacoes a luva da dica continua a vista`() = assertEquals(1f, forcaDaDica(momentoDaDica(1f, animada = false)))
 
     @Test fun `ninguem passa do tempo maximo`() {
         for (puxao in listOf(.1f, .2f, .25f, .3f)) assertTrue(disputa(puxao, .8f).tempo <= CABO_MAXIMO_S + .1f)

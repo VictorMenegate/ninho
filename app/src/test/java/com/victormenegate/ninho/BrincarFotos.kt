@@ -1,9 +1,13 @@
 package com.victormenegate.ninho
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
@@ -11,6 +15,7 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.brincar.BolinhaConteudo
 import com.victormenegate.ninho.filhote.brincar.CaboConteudo
 import com.victormenegate.ninho.tela.Paleta
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -85,21 +90,47 @@ class BrincarFotos : Fotos() {
         var vezes = 0
         while (cuidados == 0 && vezes++ < 30) puxar()
         assertEquals(1, cuidados)
-        denovo("cabo-ganhou", 1_800)
+        denovo("cabo-ganhou", 1_500)
+        tela.onNodeWithText("Você ganhou!").assertExists()
     }
 
     @Test fun caboEle() {
         foto("cabo-roxo", Paleta.ROXO) {
             CaboConteudo(beto, filhote, Contrato.de(LocalContext.current), agora, {}, { cuidados++; premio })
         }
-        tela.onNodeWithContentDescription("Puxar a corda").performTouchInput { down(center); up() }
+        val corda = tela.onNodeWithContentDescription("Puxar a corda")
+        corda.performTouchInput { down(center); up() }
         passar(7_900)
         denovo("cabo-rosnando", 0)
+        // Dois puxões, para a disputa chegar aberta aos segundos finais.
+        repeat(2) { corda.performTouchInput { swipe(centerLeft, centerRight, 200) }; passar(400) }
+        passar(3_600)
+        denovo("cabo-acabando", 0)
         var quadros = 0
         while (cuidados == 0 && quadros++ < 700) passar(16)
         assertEquals(1, cuidados)
         denovo("cabo-volta", 700)
         denovo("cabo-ele-ganhou", 2_600)
+    }
+
+    /** O banco avisa do nível novo antes de a resposta do servidor chegar. */
+    @Test fun `a festa mostra o nivel que ele alcancou, e nao um a mais`() {
+        var dele by mutableStateOf(filhote.copy(xp = 75))
+        foto("bolinha-nivel") {
+            BolinhaConteudo(
+                ana, dele, Contrato.de(LocalContext.current), agora, {},
+                {
+                    dele = dele.copy(xp = 81)
+                    delay(100)
+                    premio.copy(subiu = true)
+                },
+            )
+        }
+        repeat(3) {
+            lancar(0f)
+            passar(5_000)
+        }
+        tela.onNodeWithText("Nível 3!").assertExists()
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

@@ -25,11 +25,18 @@ data class Cabo(
 
     /** De tempos em tempos ele rosna e dá um tranco. */
     val rosnando: Boolean get() = comecou && vencedor == null && tempo % 2.4f in 1.5f..2.1f
+
+    /** O tempo está no fim: vence quem estiver na frente. */
+    val acabando: Boolean get() = vencedor == null && tempo > CABO_MAXIMO_S - 3
 }
 
 fun avancar(c: Cabo, passo: Float): Cabo {
     val dt = min(passo, PASSO_MAXIMO)
-    if (c.vencedor != null) return c.copy(desdeOFim = c.desdeOFim + dt)
+    if (c.vencedor != null) {
+        // Quem venceu por pouco também leva a barra até a ponta dele: sem isto o fim parece empate.
+        val ponta = if (c.vencedor == Vencedor.PESSOA) 1f else -1f
+        return c.copy(desdeOFim = c.desdeOFim + dt, posicao = c.posicao + (ponta - c.posicao) * min(1f, 9 * dt))
+    }
     if (!c.comecou) return c
     val tempo = c.tempo + dt
     val sentido = min(c.reserva, .22f * dt)
