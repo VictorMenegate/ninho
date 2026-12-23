@@ -55,11 +55,11 @@ class TruquesFotos : Fotos() {
         denovo("truques-sentando", 500)
         assertEquals(listOf("sentar"), treinos)
         denovo("truques-petisco", 1_050)
-        // Descansando: ele faz de novo, mas não chama o servidor.
+        // Truque novo se treina em seguida, sem pausa.
         tela.mainClock.advanceTimeBy(3_000)
         dele.performTouchInput { descer(); up() }
         tela.mainClock.advanceTimeBy(500)
-        assertEquals(listOf("sentar"), treinos)
+        assertEquals(listOf("sentar", "sentar"), treinos)
         tela.onNodeWithContentDescription("Dá a pata").performClick()
         denovo("truques-pata", 900)
     }
@@ -80,6 +80,17 @@ class TruquesFotos : Fotos() {
         denovo("truques-mostrar", 600)
         tela.onNodeWithText("Mostrar").performClick()
         denovo("truques-mostrando", 700)
+    }
+
+    @Test fun `o que ele ja sabe descansa entre um e outro`() {
+        filhote = filhote.copy(
+            xp = 170, truques = listOf("sentar", "pata", "latir", "deitar", "rolar").associateWith { 5 },
+            ultimas = mapOf("truque" to System.currentTimeMillis()),
+        )
+        abrir("truques-livre")
+        tela.onNodeWithContentDescription("Fazer um gesto em Golden").performTouchInput { descer(); up() }
+        denovo("truques-livre-sentando", 500)
+        assertEquals(emptyList<String>(), treinos)
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

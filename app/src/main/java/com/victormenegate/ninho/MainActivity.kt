@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.victormenegate.ninho.aviso.buscarAssimQueDer
 import com.victormenegate.ninho.tela.App
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         naFrente = false
+        // O que a pessoa fez aqui dentro (cuidar, vestir, marcar data) aparece logo nos widgets dela.
+        buscarAssimQueDer(this)
     }
 
     private fun rotaDe(intent: Intent) = Rota.de(intent.getStringExtra(TELA))

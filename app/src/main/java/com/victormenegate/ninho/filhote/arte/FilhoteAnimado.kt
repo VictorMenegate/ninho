@@ -159,7 +159,8 @@ private fun imagemDe(contexto: Context, item: String) = synchronized(imagens) {
             contexto.resources,
             figuraDe(contexto, "obj_" + item.replace('-', '_')),
             BitmapFactory.Options().apply { inScaled = false },
-        )
+            // Sem densidade, o Canvas de um widget não estica a roupa por conta própria.
+        ).apply { density = Bitmap.DENSITY_NONE }
     }
 }
 
