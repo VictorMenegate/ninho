@@ -175,7 +175,7 @@ fun CasaConteudo(
     val hoje = diaDe(agora, s)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
-    val pior = quanto.minBy { it.value }.takeIf { it.value < POUCO }?.key
+    val pior = filhote.maisPrecisa(contrato, agora).takeIf { it.second < POUCO }?.first
 
     val festa = lembrarFesta()
     val sono = lembrarTarefa()
@@ -204,8 +204,9 @@ fun CasaConteudo(
     }
 
     fun dormir() {
-        if (filhote.esperaMs(Acao.DORMIR, contrato, agora) > 0) {
-            dizendo = "Tô sem sono"
+        val espera = filhote.esperaMs(Acao.DORMIR, contrato, agora)
+        if (espera > 0) {
+            dizendo = if (quanto.getValue(Necessidade.ENERGIA) < POUCO) "Sono em ${minutos(espera)}" else "Tô sem sono"
             return
         }
         sono.fazer({ if (it == "muito-cedo") "Tô sem sono" else null }) {
@@ -226,8 +227,8 @@ fun CasaConteudo(
 
     fun carinho() {
         ensinando = false
-        if (filhote.esperaMs(Acao.CARINHO, contrato, agora) > 0) return
-        // Sem aviso se falhar: o carinho já aconteceu na tela.
+        // A espera é o servidor quem confere, porque o relógio do celular pode estar errado. Sem aviso se
+        // ele recusar: o carinho já aconteceu na tela.
         mimo.fazer { festa.comemorar(cuidar(Acao.CARINHO), nivel, meioDele[0]) }
     }
 
@@ -295,6 +296,8 @@ fun CasaConteudo(
         s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
         Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
     )
+    // No alto da cabeça, do lado de fora do chapéu.
+    val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .175f).toPx()) }
     val fala = when {
         dizendo != null -> Fala(dizendo.orEmpty())
         ensinando -> Fala("Passe o dedo")
@@ -303,14 +306,15 @@ fun CasaConteudo(
     }
     AnimatedContent(
         fala,
-        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = pertoDaCabeca - if (apertado) 0.dp else 14.dp).then(deDia),
+        Modifier.saindoDe(nuca).then(deDia),
         transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
-        contentAlignment = Alignment.BottomEnd,
+        contentAlignment = Alignment.BottomStart,
         label = "pensamento",
     ) { f ->
         if (f != null) Pensamento(
             f,
             curto = baixa,
+            largura = 104.dp,
             aoTocar = when {
                 f.figura == null -> null
                 recado != null -> { { lendo = recado; aoLerRecado(recado) } }
@@ -346,7 +350,7 @@ fun CasaConteudo(
             .padding(start = 14.dp, end = 14.dp, bottom = 12.dp).then(deDia),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Medidores(quanto, ::atender)
+        Medidores(quanto, pior, ::atender)
         LinhaDeAcoes({ brincando = true }, abrir)
     }
 

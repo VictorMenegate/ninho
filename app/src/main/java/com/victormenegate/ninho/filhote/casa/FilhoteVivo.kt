@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -275,11 +274,7 @@ fun FilhoteVivo(
 
     CamadaDe(soltas, Modifier.fillMaxSize())
     if (ensinando) Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            val dedo = dedoDaLicao(size)
-            drawCircle(Color.White.copy(alpha = .55f), 24.dp.toPx(), dedo)
-            drawCircle(Color.White, 24.dp.toPx(), dedo, style = Stroke(4.dp.toPx()))
-        },
+        Modifier.fillMaxSize().drawBehind { luva(dedoDaLicao(size)) },
     )
 }
 

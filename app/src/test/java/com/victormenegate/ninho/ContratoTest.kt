@@ -8,6 +8,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.TipoDeItem
+import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -48,6 +49,21 @@ class ContratoTest {
         assertEquals(Jeito.FELIZ, filhote().jeito(contrato, 0))
         assertEquals(Jeito.BEM, filhote(45.0).jeito(contrato, 0))
         assertEquals(Jeito.FAMINTO, filhote(10.0).jeito(contrato, 0))
+    }
+
+    @Test fun `sono so conta quando da para dormir`() {
+        fun cansado(dormiuEm: Long) = filhote(45.0).copy(
+            necessidades = filhote(45.0).necessidades + (Necessidade.ENERGIA to Filhote.Medida(5.0, 0)),
+            ultimas = mapOf("dormir" to dormiuEm),
+        )
+        assertEquals(Jeito.BEM, cansado(-hora).jeito(contrato, 0))
+        assertEquals(Necessidade.BARRIGA, cansado(-hora).maisPrecisa(contrato, 0).first)
+        assertEquals(Jeito.COM_SONO, cansado(-2 * hora).jeito(contrato, 0))
+    }
+
+    @Test fun `o leitor de tela acerta o singular`() {
+        assertEquals("1 dia seguido", contar(1, "dia seguido", "dias seguidos"))
+        assertEquals("2 dias seguidos", contar(2, "dia seguido", "dias seguidos"))
     }
 
     @Test fun `nivel, progresso e espera`() {
