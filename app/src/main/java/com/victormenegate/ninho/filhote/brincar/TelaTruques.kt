@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,6 +99,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tecla
@@ -114,7 +114,7 @@ fun TelaTruques(s: Sessao.Juntos, nav: Navegador) {
     val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val ele = filhote
     if (ele == null) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        Esperando()
         return
     }
     TruquesConteudo(ele, contrato, cuidar = { CuidadorDaNuvem.cuidar(Acao.TRUQUE, it) }, voltar = nav::voltar)

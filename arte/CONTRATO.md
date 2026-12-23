@@ -16,7 +16,8 @@ No app, `Boneco` pinta, `Pose` guarda giro, deslocamento, escala e transparênci
 qualquer tamanho e taxa de atualização, e a roupa acompanha o osso em que está presa.
 
 - As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
-- Animação que não se repete começa e termina na pose de `parado`; há teste para isso.
+- Animação que não se repete começa e termina na pose de `parado`; há teste para isso. Só
+  `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
 - `python3 folha.py` monta uma folha com as poses e `python3 rostos.py` refaz as caras de humor e o ícone.
 
 | Animação | Volta | O que acontece |
@@ -36,6 +37,8 @@ qualquer tamanho e taxa de atualização, e a roupa acompanha o osso em que est�
 | rolar | não | rola no chão e volta |
 | latir | não | dois latidos, a cabeça vai junto |
 | puxar | sim | de perfil para a direita, corpo para trás, puxando com a boca |
+| em-pe | sim | de pé, esperando a ordem no treino |
+| sentar-de-pe | não | de pé, senta e fica sentado |
 
 ## O resto
 

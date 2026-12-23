@@ -29,6 +29,8 @@ export type Cuidado =
   | { acao: 'truque'; truque: Truque }
   | { acao: Exclude<Acao, 'comer' | 'truque'> };
 
+type Casal = Awaited<ReturnType<typeof meuCasal>>;
+
 const nivel = (xp: number) => 1 + Math.floor(xp / XP_POR_NIVEL);
 
 /** A mesma conta de `Filhote.quanto` no app, sem arredondar o que é guardado. */
@@ -37,25 +39,43 @@ function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number
   return Math.min(100, Math.max(0, m.valor - (horas * 100) / HORAS_ATE_ZERO[n]));
 }
 
-/** Abre o filhote do casal numa transação e grava o que `mudar` deixou nele. */
+const FEITOS_GUARDADOS = 12;
+
+/**
+ * Abre o filhote do casal numa transação e grava o que `mudar` deixou nele.
+ * Com um `id` já atendido não muda nada: devolve o que respondeu da primeira vez.
+ */
 function comFilhote<T>(
   db: Firestore,
   uid: string,
-  mudar: (f: Filhote, casal: Awaited<ReturnType<typeof meuCasal>>, tx: Transaction) => T,
+  mudar: (f: Filhote, casal: Casal, tx: Transaction) => T,
+  id?: string,
 ): Promise<T> {
   return db.runTransaction(async (tx) => {
     const casal = await meuCasal(db, tx, uid);
     const ref = casal.ref.collection('filhote').doc('atual');
     const f = (await tx.get(ref)).data() as Filhote;
+    const feito = id && f.feitos?.find((p) => p.id === id);
+    if (feito) return feito.resposta as T;
     const r = mudar(f, casal, tx);
+    if (id) f.feitos = [...(f.feitos ?? []), { id, resposta: r ?? null }].slice(-FEITOS_GUARDADOS);
     tx.set(ref, f);
     return r;
   });
 }
 
-export async function cuidar(db: Firestore, eu: Pessoa, pedido: Cuidado, avisar: Avisar, agora = Date.now()) {
+export async function cuidar(
+  db: Firestore,
+  eu: Pessoa,
+  pedido: Cuidado,
+  avisar: Avisar,
+  agora = Date.now(),
+  id?: string,
+) {
   const regra = ACOES[pedido.acao];
-  const r = await comFilhote(db, eu.uid, (f, { ref, doc }, tx) => {
+  let repetido = true;
+  const mudar = (f: Filhote, { ref, doc }: Casal, tx: Transaction) => {
+    repetido = false;
     const ultima = f.ultimas[pedido.acao];
     // Truque novo se treina quantas vezes quiser; só repetir o que ele já sabe tem espera.
     const treinando = pedido.acao === 'truque' && (f.truques[pedido.truque.id] ?? 0) < VEZES_PARA_APRENDER;
@@ -104,9 +124,10 @@ export async function cuidar(db: Firestore, eu: Pessoa, pedido: Cuidado, avisar:
     }
 
     return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes, aprendeu };
-  });
+  };
+  const r = await comFilhote(db, eu.uid, mudar, id);
 
-  if (r.subiu || r.aprendeu) {
+  if (!repetido && (r.subiu || r.aprendeu)) {
     const titulo = r.aprendeu ? `${r.nome} aprendeu um truque` : `${r.nome} subiu de nível`;
     const texto = [r.aprendeu?.nome, r.subiu ? `Nível ${r.nivel}` : null].filter(Boolean).join('. ');
     // O cuidado já está gravado: push que falha não pode virar erro na tela.
@@ -118,8 +139,8 @@ export async function cuidar(db: Firestore, eu: Pessoa, pedido: Cuidado, avisar:
   return { xp: regra.xp, ossinhos: regra.ossinhos, subiu: r.subiu, aprendeu: r.aprendeu !== null };
 }
 
-export async function comprar(db: Firestore, eu: Pessoa, item: Item) {
-  await comFilhote(db, eu.uid, (f, { doc }, tx) => {
+export async function comprar(db: Firestore, eu: Pessoa, item: Item, id?: string) {
+  const mudar = (f: Filhote, { doc }: Casal, tx: Transaction) => {
     if (item.tipo === 'comida') {
       if (item.preco === 0) throw new ErroDeRegra<Motivo>('ja-tem');
       f.mochila[item.id] = (f.mochila[item.id] ?? 0) + 1;
@@ -128,7 +149,8 @@ export async function comprar(db: Firestore, eu: Pessoa, item: Item) {
       f.tem.push(item.id);
     }
     mexerOssinhos(tx, doc, eu.uid, -item.preco);
-  });
+  };
+  await comFilhote(db, eu.uid, mudar, id);
 }
 
 export async function vestir(db: Firestore, eu: Pessoa, lugar: Lugar, item: Item | null) {

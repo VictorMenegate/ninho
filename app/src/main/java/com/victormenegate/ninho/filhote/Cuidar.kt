@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.filhote
 
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.nuvem.Repetir
 import com.victormenegate.ninho.nuvem.Sessao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,8 +21,10 @@ interface Cuidador {
 }
 
 object CuidadorDaNuvem : Cuidador {
+    private val repetir = Repetir()
+
     override suspend fun cuidar(acao: Acao, item: String?): Premio {
-        val r = Nuvem.chamar("cuidar", mapOf("acao" to acao.id, "item" to item))
+        val r = repetir.com("${acao.id} $item") { Nuvem.chamar("cuidar", mapOf("acao" to acao.id, "item" to item, "id" to it)) }
         return Premio(
             (r["xp"] as? Number)?.toInt() ?: 0,
             (r["ossinhos"] as? Number)?.toInt() ?: 0,
@@ -30,7 +33,10 @@ object CuidadorDaNuvem : Cuidador {
         )
     }
 
-    override suspend fun comprar(item: String) { Nuvem.chamar("comprar", mapOf("item" to item)) }
+    override suspend fun comprar(item: String) {
+        repetir.com("comprar $item") { Nuvem.chamar("comprar", mapOf("item" to item, "id" to it)) }
+    }
+
     override suspend fun vestir(lugar: Lugar, item: String?) { Nuvem.chamar("vestir", mapOf("lugar" to lugar.id, "item" to item)) }
     override suspend fun morarEm(cenario: String) { Nuvem.chamar("morarEm", mapOf("cenario" to cenario)) }
     override suspend fun batizar(nome: String) { Nuvem.chamar("batizar", mapOf("nome" to nome)) }

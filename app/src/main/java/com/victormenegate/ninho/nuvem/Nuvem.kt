@@ -258,10 +258,14 @@ object Nuvem {
         }
     }.flowOn(Dispatchers.Default)
 
+    private fun doOutro(s: Sessao.Juntos) = noCasal(s, "desenhos").whereEqualTo("autor", s.outroUid)
+        .orderBy("criadoEm", Query.Direction.DESCENDING).limit(1)
+
+    fun desenhoDoOutro(s: Sessao.Juntos): Flow<DesenhoGuardado?> =
+        lista(doOutro(s)).map { it.firstOrNull()?.let(::ler) }.flowOn(Dispatchers.Default)
+
     suspend fun ultimoDoOutro(s: Sessao.Juntos): DesenhoGuardado? =
-        noCasal(s, "desenhos").whereEqualTo("autor", s.outroUid)
-            .orderBy("criadoEm", Query.Direction.DESCENDING).limit(1)
-            .get(Source.SERVER).await().documents.firstOrNull()?.let(::ler)
+        doOutro(s).get(Source.SERVER).await().documents.firstOrNull()?.let(::ler)
 
     private fun ler(d: DocumentSnapshot, jaLido: Desenho? = null): DesenhoGuardado? {
         val em = d.getTimestamp("criadoEm", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null

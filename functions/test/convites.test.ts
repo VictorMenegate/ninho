@@ -74,8 +74,12 @@ describe('convites', () => {
   it('troca as cores dos dois de uma vez', async () => {
     const { codigo } = await criarConvite(db, ana);
     const { casalId } = await aceitarConvite(db, beto, codigo);
-    await trocarCores(db, beto);
-    expect((await db.doc(`casais/${casalId}`).get()).get('cores')).toEqual({ ana: 'roxo', beto: 'azul' });
-    await expect(trocarCores(db, caio)).rejects.toThrow('sem-casal');
+    const cores = async () => (await db.doc(`casais/${casalId}`).get()).get('cores');
+    await trocarCores(db, beto, 'azul');
+    expect(await cores()).toEqual({ ana: 'roxo', beto: 'azul' });
+    // Repetir a chamada que ficou sem resposta não pode voltar atrás.
+    await trocarCores(db, beto, 'azul');
+    expect(await cores()).toEqual({ ana: 'roxo', beto: 'azul' });
+    await expect(trocarCores(db, caio, 'azul')).rejects.toThrow('sem-casal');
   });
 });

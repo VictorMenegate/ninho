@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,6 +85,7 @@ import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.async
@@ -105,7 +105,7 @@ fun TelaBanho(s: Sessao.Juntos, nav: Navegador) {
     val agora = lembrarAgora()
     val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val licao = lembrarPrimeiraVez("banho")
-    val ele = filhote ?: return Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+    val ele = filhote ?: return Esperando()
     BanhoConteudo(
         ele, contrato, agora, s.ossinhos,
         cuidar = { CuidadorDaNuvem.cuidar(Acao.BANHO) }, aoVoltar = nav::voltar,

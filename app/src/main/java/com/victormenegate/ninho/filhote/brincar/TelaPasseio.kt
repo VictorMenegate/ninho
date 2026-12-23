@@ -94,6 +94,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlin.math.sin
@@ -107,7 +108,7 @@ fun TelaPasseio(s: Sessao.Juntos, nav: Navegador) {
     var semente by remember { mutableIntStateOf(Random.nextInt()) }
     val ele = filhote
     if (ele == null) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        Esperando()
         return
     }
     key(semente) {

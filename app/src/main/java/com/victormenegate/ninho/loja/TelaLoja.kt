@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +90,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cabecalho
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
@@ -107,7 +107,7 @@ fun TelaLoja(s: Sessao.Juntos, nav: Navegador) {
     val contrato = remember { Contrato.de(contexto) }
     val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val ele = filhote
-    if (ele == null) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+    if (ele == null) Esperando()
     else LojaConteudo(s, ele, contrato, CuidadorDaNuvem, nav::abrir, nav::voltar)
 }
 

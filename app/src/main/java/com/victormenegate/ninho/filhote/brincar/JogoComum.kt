@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +72,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tarefa
@@ -100,7 +100,7 @@ internal fun TelaDeBrincar(
     val licao = lembrarPrimeiraVez(nome)
 
     val ele = filhote
-    if (ele == null) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+    if (ele == null) Esperando()
     else conteudo(ele, contrato, agora, { CuidadorDaNuvem.cuidar(acao) }, licao.ensinar, licao::aprendeu)
 }
 

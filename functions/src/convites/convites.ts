@@ -87,10 +87,12 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
   return r;
 }
 
-export async function trocarCores(db: Firestore, eu: Pessoa) {
+export type Cor = 'azul' | 'roxo';
+
+/** Recebe a cor desejada, e não "inverta": repetir a chamada, ou os dois trocarem juntos, não desfaz a troca. */
+export async function trocarCores(db: Firestore, eu: Pessoa, minha: Cor) {
   await db.runTransaction(async (tx) => {
-    const { ref, doc, outro } = await meuCasal(db, tx, eu.uid);
-    const minha = (doc.get('cores') as Record<string, string> | undefined)?.[eu.uid] ?? 'azul';
-    tx.update(ref, { cores: { [eu.uid]: minha === 'azul' ? 'roxo' : 'azul', [outro]: minha } });
+    const { ref, outro } = await meuCasal(db, tx, eu.uid);
+    tx.update(ref, { cores: { [eu.uid]: minha, [outro]: minha === 'azul' ? 'roxo' : 'azul' } });
   });
 }

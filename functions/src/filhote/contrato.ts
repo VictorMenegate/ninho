@@ -42,6 +42,8 @@ export interface Filhote {
   truques: Record<string, number>;
   /** Quem cuidou por último, para o outro ver. */
   ultimo: { uid: string; acao: Acao; em: number } | null;
+  /** Os últimos pedidos atendidos: o celular que ficou sem resposta repete o id e recebe a mesma. */
+  feitos?: { id: string; resposta: unknown }[];
 }
 
 export function novoFilhote(agora: number): Filhote {

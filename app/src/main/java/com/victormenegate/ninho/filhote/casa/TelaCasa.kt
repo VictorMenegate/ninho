@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +78,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.recados.marcarVisto
 import com.victormenegate.ninho.recados.recados
+import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.figura
@@ -113,7 +113,7 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     val hoje = diaDe(agora, s)
 
     val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
-    val desenhos by remember(s.casalId) { Nuvem.recentes(s) }.collectAsStateWithLifecycle(emptyList())
+    val desenho by remember(s.casalId) { Nuvem.desenhoDoOutro(s) }.collectAsStateWithLifecycle(null)
     val datas by remember(s.casalId) { datasDe(s) }.collectAsStateWithLifecycle(emptyList())
     // `null` enquanto não chegou, para o convite não piscar em quem já contou.
     val humoresDeHoje by remember(s.casalId, hoje) { humores(s, dias = 1) }.collectAsStateWithLifecycle(null)
@@ -123,13 +123,13 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
 
     val ele = filhote
     if (ele == null) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        Esperando()
         return
     }
     CasaConteudo(
         s, ele, contrato, agora, nav::abrir,
         cuidar = { CuidadorDaNuvem.cuidar(it) },
-        desenho = desenhos.firstOrNull { it.autor == s.outroUid }?.desenho,
+        desenho = desenho?.desenho,
         data = datas.porPerto(hoje).firstOrNull { it.proxima(hoje) != null },
         humorDoOutro = humoresDeHoje?.firstOrNull { it.autor == s.outroUid && it.dia == hoje }?.humor,
         conteiMeuHumor = humoresDeHoje?.any { it.autor == s.uid && it.dia == hoje } ?: true,

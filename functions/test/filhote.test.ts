@@ -186,6 +186,28 @@ describe('loja e casa', () => {
     expect((await oCasal()).ossinhos).toEqual({ ana: 7, beto: 0 });
   });
 
+  it('o mesmo id não compra nem dá de comer duas vezes, e responde igual', async () => {
+    await preparar({ mochila: { biscoito: 3 }, xp: 99 }, { ossinhos: { ana: 20, beto: 0 } });
+    await comprar(db, ana, item('biscoito'), 'c1');
+    await comprar(db, ana, item('biscoito'), 'c1');
+    expect((await ler()).mochila).toEqual({ biscoito: 4 });
+    expect((await oCasal()).ossinhos.ana).toBe(17);
+    await comprar(db, ana, item('biscoito'), 'c2');
+    expect((await ler()).mochila).toEqual({ biscoito: 5 });
+
+    const primeira = await cuidar(db, ana, carinho, avisar, T0, 'd1');
+    expect(primeira.subiu).toBe(true);
+    expect(await cuidar(db, ana, carinho, avisar, T0 + 1, 'd1')).toEqual(primeira);
+    expect(avisos).toHaveLength(1);
+    await expect(cuidar(db, ana, carinho, avisar, T0 + 1, 'd2')).rejects.toThrow('muito-cedo');
+  });
+
+  it('guarda só os últimos ids', async () => {
+    await preparar({}, { ossinhos: { ana: 100, beto: 0 } });
+    for (let i = 0; i < 15; i++) await comprar(db, ana, item('cenoura'), `c${i}`);
+    expect((await ler()).feitos).toHaveLength(12);
+  });
+
   it('os dois comprando a mesma roupa juntos, só um paga', async () => {
     await preparar({}, { ossinhos: { ana: 10, beto: 10 } });
     const r = await Promise.allSettled([comprar(db, ana, item('flor')), comprar(db, beto, item('flor'))]);

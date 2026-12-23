@@ -11,4 +11,7 @@ export const aceitarConvite = chamavel((eu, dados) => {
   return convites.aceitarConvite(getFirestore(), eu, codigo, dados.fuso);
 });
 
-export const trocarCores = chamavel((eu) => convites.trocarCores(getFirestore(), eu));
+export const trocarCores = chamavel((eu, { minha }) => {
+  if (minha !== 'azul' && minha !== 'roxo') throw new HttpsError('invalid-argument', 'cor');
+  return convites.trocarCores(getFirestore(), eu, minha);
+});
