@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,7 +23,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.datas.Data
+import com.victormenegate.ninho.datas.Escolha
+import com.victormenegate.ninho.datas.EscolherDia
+import com.victormenegate.ninho.datas.FormDaData
+import com.victormenegate.ninho.datas.porExtenso
+import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.tela.Coral
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
@@ -42,30 +48,35 @@ private val ICONES = listOf(
 /** Sugestões de um toque: título e ícone. */
 val SUGESTOES = listOf("Nosso namoro" to "coracao", "Aniversário" to "bolo")
 
-/** Criar ([inicial] sem id) ou editar uma data. Vai dentro de uma folha. */
+/**
+ * Editar [inicial] ou criar uma data. A nova começa sem dia: com o de hoje preenchido, dois toques
+ * gravavam um namoro que não é hoje. Vindo de uma [ideia], o calendário já abre e o resto se resolve sozinho.
+ */
 @Composable
-fun ColumnScope.FormDaData(inicial: Data, aoSalvar: (Data) -> Unit, aoApagar: () -> Unit) {
-    var titulo by rememberSaveable(inicial.id) { mutableStateOf(inicial.titulo) }
-    var dia by rememberSaveable(inicial.id) { mutableStateOf(inicial.dia.toString()) }
-    var todoAno by rememberSaveable(inicial.id) { mutableStateOf(inicial.todoAno) }
-    var icone by rememberSaveable(inicial.id) { mutableStateOf(inicial.icone) }
-    var escolhendo by remember { mutableStateOf(false) }
+fun ColumnScope.FormDaData(inicial: Data?, ideia: String, aoSalvar: (Data) -> Unit, aoApagar: () -> Unit) {
+    var titulo by rememberSaveable { mutableStateOf(inicial?.titulo ?: ideia) }
+    var dia by rememberSaveable { mutableStateOf(inicial?.dia?.toString()) }
+    var todoAno by rememberSaveable { mutableStateOf(inicial?.todoAno ?: true) }
+    var icone by rememberSaveable { mutableStateOf(inicial?.icone ?: SUGESTOES.toMap()[ideia] ?: "coracao") }
+    var escolhendo by rememberSaveable { mutableStateOf(ideia.isNotEmpty()) }
+    val escolhido = dia?.let(LocalDate::parse)
 
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (inicial.id.isEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        if (inicial == null && ideia.isEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             for ((nome, figura) in SUGESTOES) {
                 Escolha(nome, titulo == nome, { titulo = nome; icone = figura }, Modifier.weight(1f), figura("obj_$figura"))
             }
         }
         Campo(titulo, { titulo = it }, "Nome da data", maximo = 60)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            Escolha(LocalDate.parse(dia).porExtenso(), false, { escolhendo = true }, Modifier.weight(1f), R.drawable.obj_calendario)
+            if (escolhido == null) Escolha("Escolher o dia", false, { escolhendo = true }, Modifier.weight(1f), R.drawable.obj_calendario, Mel)
+            else Escolha(escolhido.porExtenso(), false, { escolhendo = true }, Modifier.weight(1f), R.drawable.obj_calendario)
             Escolha("Todo ano", todoAno, { todoAno = !todoAno })
         }
-        ICONES.chunked(4).forEach { linha ->
+        if (ideia.isEmpty()) ICONES.chunked(4).forEach { linha ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 for ((id, nome) in linha) {
                     Tecla(
@@ -81,11 +92,11 @@ fun ColumnScope.FormDaData(inicial: Data, aoSalvar: (Data) -> Unit, aoApagar: ()
     }
     BotaoGordo(
         "Salvar",
-        { aoSalvar(inicial.copy(titulo = titulo.trim(), dia = LocalDate.parse(dia), todoAno = todoAno, icone = icone)) },
+        { escolhido?.let { aoSalvar(Data(inicial?.id.orEmpty(), titulo.trim(), it, todoAno, icone, inicial?.autor.orEmpty())) } },
         Modifier.fillMaxWidth(),
-        ligado = titulo.isNotBlank(),
+        ligado = titulo.isNotBlank() && escolhido != null,
     )
-    if (inicial.id.isNotEmpty()) BotaoTexto("Apagar", aoApagar, Modifier.align(Alignment.CenterHorizontally), Coral.quina)
+    if (inicial != null) BotaoTexto("Apagar", aoApagar, Modifier.align(Alignment.CenterHorizontally), Coral.quina)
 
-    if (escolhendo) EscolherDia(LocalDate.parse(dia), { dia = it.toString() }, { escolhendo = false })
+    if (escolhendo) EscolherDia(escolhido, { dia = it.toString() }, { escolhendo = false })
 }
