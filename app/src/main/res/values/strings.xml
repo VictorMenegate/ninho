@@ -2,4 +2,12 @@
     <string name="app_name">Ninho</string>
     <string name="widget_desenho">Desenho do outro</string>
     <string name="widget_descricao">O último desenho que mandaram para você. Toque para responder.</string>
+    <string name="widget_filhote">Filhote</string>
+    <string name="widget_filhote_descricao">Seu golden na tela inicial, pedindo comida e brincadeira.</string>
+    <string name="widget_nosso">Humor e datas</string>
+    <string name="widget_nosso_descricao">Como o outro está hoje e quanto falta para a próxima data.</string>
+    <string name="atalho_desenhar">Desenhar</string>
+    <string name="atalho_comer">Dar comida</string>
+    <string name="atalho_recado">Recado</string>
+    <string name="atalho_pedidos">Pedidos</string>
 </resources>

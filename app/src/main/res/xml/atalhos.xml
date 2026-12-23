@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="desenhar"
+        android:icon="@drawable/atalho_desenhar"
+        android:shortcutShortLabel="@string/atalho_desenhar">
+        <intent
+            android:action="ninho.DESENHAR"
+            android:targetPackage="com.victormenegate.ninho"
+            android:targetClass="com.victormenegate.ninho.MainActivity">
+            <extra android:name="tela" android:value="desenhar" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="comer"
+        android:icon="@drawable/atalho_comer"
+        android:shortcutShortLabel="@string/atalho_comer">
+        <intent
+            android:action="ninho.COMER"
+            android:targetPackage="com.victormenegate.ninho"
+            android:targetClass="com.victormenegate.ninho.MainActivity">
+            <extra android:name="tela" android:value="comer" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="recado"
+        android:icon="@drawable/atalho_recado"
+        android:shortcutShortLabel="@string/atalho_recado">
+        <intent
+            android:action="ninho.RECADO"
+            android:targetPackage="com.victormenegate.ninho"
+            android:targetClass="com.victormenegate.ninho.MainActivity">
+            <extra android:name="tela" android:value="recado" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="pedidos"
+        android:icon="@drawable/atalho_pedidos"
+        android:shortcutShortLabel="@string/atalho_pedidos">
+        <intent
+            android:action="ninho.PEDIDOS"
+            android:targetPackage="com.victormenegate.ninho"
+            android:targetClass="com.victormenegate.ninho.MainActivity">
+            <extra android:name="tela" android:value="pedidos" />
+        </intent>
+    </shortcut>
+</shortcuts>

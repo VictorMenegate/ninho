@@ -6,8 +6,10 @@
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
-    android:previewImage="@drawable/filhote"
+    android:previewImage="@drawable/previa_desenho"
+    android:previewLayout="@layout/previa_desenho"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="3"
+    android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
