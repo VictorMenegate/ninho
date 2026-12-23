@@ -1,0 +1,85 @@
+# Ninho
+
+Um app Android só para duas pessoas: um filhote de golden que o casal cria junto, desenhos que aparecem na tela inicial do outro, humor do dia, datas especiais e pedidos que rendem ossinhos.
+
+Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Functions em TypeScript, FCM), arte e animação por código, testes automatizados e integração contínua.
+
+![Casa, brincadeiras e tela inicial](docs/inicio.webp)
+
+## O que faz
+
+- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre.
+- **Brincar**: bolinha, cabo de guerra, passeio com pulos e poças, e truques ensinados por gestos.
+- **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
+- **Recado**: um bilhete que o filhote entrega na boca.
+- **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme").
+- **Nosso**: humor do dia dos dois, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
+- **Widgets**: desenho do outro, filhote com botões de cuidar, e humor com a próxima data.
+- **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
+
+![Pedidos, vales, nosso, loja e recado](docs/casal.webp)
+
+![Widgets](docs/widgets.webp)
+
+## Como rodar
+
+Sem conta nenhuma: o app compila sem `google-services.json` e, nesse caso, conversa com os emuladores do Firebase e troca o login do Google por dois botões, “Sou Ana” e “Sou Beto”.
+
+Precisa de JDK 17 para o app, JDK 21 ou mais novo para os emuladores, Node 22 e o SDK do Android.
+
+```bash
+cd functions && npm ci && npm run build && cd ..
+functions/node_modules/.bin/firebase emulators:start --project demo-ninho
+```
+
+Em outro terminal, com um aparelho ou emulador ligado:
+
+```bash
+adb reverse tcp:9099 tcp:9099 && adb reverse tcp:8080 tcp:8080 && adb reverse tcp:5001 tcp:5001
+./gradlew :app:installDebug
+```
+
+Com um celular só, `functions/scripts/parceiro.mjs` faz o papel da outra pessoa: `node scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
+
+Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.md).
+
+## Decisões técnicas
+
+**O filhote é um boneco, não um vídeo.** Cada corpo (de frente, de perfil, deitado) é um desenho vetorial com ossos, gerado por scripts em `arte/filhote` e pintado no Canvas a cada quadro. Uma animação é uma função do tempo que gira e estica ossos. Por isso ela sai lisa em qualquer tamanho, as roupas acompanham a cabeça e o pescoço, os olhos seguem o dedo e ele carrega na boca o que for preciso, em 120 KB de JSON no lugar de centenas de imagens.
+
+**Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
+
+**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+
+**Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A Function avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
+
+**Conectar por código.** Seis números que valem dez minutos e um uso. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
+
+**Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender, sem arquivo de modelo no repositório. Rodar `arte/objetos/render.py` refaz todos.
+
+O que não há: versão para iPhone, mais de duas pessoas por ninho, e um jeito de separar o casal pelo app.
+
+## Estrutura
+
+```
+app/                     o app, um pacote por assunto
+  filhote/arte           boneco, poses e encenações
+  filhote/casa           a tela principal
+  filhote/brincar        cuidados e brincadeiras; a física e os gestos são funções puras
+  desenho, widget, aviso do dedo no papel até a tela inicial do outro
+  pedidos, nosso, humor, datas, afazeres, recados, loja
+functions/               Cloud Functions em TypeScript, regras em arquivos sem Firebase no nome
+arte/                    scripts que geram tudo o que é imagem
+firestore.rules          quem lê e escreve o quê
+```
+
+## Testes
+
+```bash
+./gradlew :app:testDebugUnitTest      # regras, gestos, física e fotos das telas em app/build/fotos
+cd functions && npm run conferir      # tipos, regras do Firestore e Functions nos emuladores
+```
+
+As fotos das telas saem do Robolectric, sem aparelho, nas duas cores e nos estados que importam (vazio, cheio, tela baixa, texto comprido). Elas são geradas para olhar, não comparadas com uma referência.
+
+A fonte é a [Baloo 2](https://github.com/EkType/Baloo2), sob a licença OFL.
