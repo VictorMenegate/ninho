@@ -1,3 +1,4 @@
+import { Filter } from 'firebase-admin/firestore';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Aviso } from '../src/comum/avisos.js';
@@ -8,6 +9,7 @@ import {
   comprarVale,
   confirmarPedido,
   criarPedido,
+  cumprirVale,
   fazerPedido,
   usarVale,
 } from '../src/pedidos/pedidos.js';
@@ -31,7 +33,7 @@ const ossinhos = async () => (await db.doc('casais/c').get()).get('ossinhos');
 describe('pedidos', () => {
   const pedir = async () => {
     await casal();
-    await criarPedido(db, ana, 'Buscar o bolo', 'medio', avisar);
+    await criarPedido(db, ana, 'p', 'Buscar o bolo', 'medio', avisar);
     return (await colecao('pedidos'))[0]!;
   };
 
@@ -71,6 +73,16 @@ describe('pedidos', () => {
     ]);
   });
 
+  it('a chamada repetida com o mesmo id não pede nem avisa de novo', async () => {
+    const p = await pedir();
+    await fazerPedido(db, beto, p.id, avisar);
+    await criarPedido(db, ana, 'p', 'Buscar o bolo', 'medio', avisar);
+    expect(await colecao('pedidos')).toHaveLength(1);
+    expect((await p.ref.get()).get('estado')).toBe('feito');
+    expect(avisos).toHaveLength(2);
+    await expect(criarPedido(db, beto, 'p', 'Outro', 'medio', avisar)).rejects.toThrow('ja-foi');
+  });
+
   it('devolve o pedido sem pagar', async () => {
     const p = await pedir();
     await fazerPedido(db, beto, p.id, avisar);
@@ -95,12 +107,17 @@ describe('pedidos', () => {
 
   it('não vira erro quando o push falha', async () => {
     await casal();
-    await criarPedido(db, ana, 'Oi', 'pequeno', async () => Promise.reject(new Error('sem rede')));
+    await criarPedido(db, ana, 'p', 'Oi', 'pequeno', async () => Promise.reject(new Error('sem rede')));
     expect(await colecao('pedidos')).toHaveLength(1);
   });
 });
 
 describe('vales', () => {
+  /** A consulta que o app faz para não perder um vale pendente atrás de cem mais novos. */
+  const pendentes = async () => {
+    const semFim = Filter.or(Filter.where('usadoEm', '==', null), Filter.where('cumpridoEm', '==', null));
+    return (await db.collection('casais/c/guardados').where(semFim).get()).size;
+  };
   const oferecer = async (tem: number) => {
     await casal({ ossinhos: { ana: tem, beto: 0 } });
     await db.doc('casais/c/vales/massagem').set({ titulo: 'Massagem', preco: 30, de: 'beto', em: new Date() });
@@ -132,6 +149,29 @@ describe('vales', () => {
     expect(await colecao('guardados')).toHaveLength(2);
   });
 
+  it('o vale usado espera quem ofereceu cumprir', async () => {
+    await oferecer(30);
+    await comprarVale(db, ana, 'massagem', avisar);
+    const [g] = await colecao('guardados');
+    await expect(cumprirVale(db, beto, g!.id, avisar)).rejects.toThrow('ja-foi');
+    expect(await pendentes()).toBe(1);
+
+    await usarVale(db, ana, g!.id, avisar);
+    expect(await pendentes()).toBe(1);
+    await expect(cumprirVale(db, ana, g!.id, avisar)).rejects.toThrow('nao-e-seu');
+    await cumprirVale(db, beto, g!.id, avisar);
+    await expect(cumprirVale(db, beto, g!.id, avisar)).rejects.toThrow('ja-foi');
+    expect(await pendentes()).toBe(0);
+    expect(avisos.at(-1)).toEqual(['beto', { tipo: 'vale', titulo: 'Beto cumpriu um vale', texto: 'Massagem', tela: 'pedidos' }]);
+  });
+
+  it('vale usado antes de existir o cumprir não é cobrado', async () => {
+    await casal();
+    await db.doc('casais/c/guardados/velho').set({ vale: 'x', titulo: 'Filme', preco: 5, de: 'beto', para: 'ana', em: new Date(), usadoEm: new Date() });
+    await expect(cumprirVale(db, beto, 'velho', avisar)).rejects.toThrow('ja-foi');
+    expect(await pendentes()).toBe(0);
+  });
+
   it('não vende sem ossinhos', async () => {
     await oferecer(29);
     await expect(comprarVale(db, ana, 'massagem', avisar)).rejects.toThrow('sem-ossinhos');
@@ -144,15 +184,17 @@ describe('vales', () => {
 describe('entrada', () => {
   it('recusa o que vem malformado', async () => {
     const casos: [keyof typeof chamaveis, unknown][] = [
-      ['criarPedido', { titulo: '  ', tamanho: 'medio' }],
-      ['criarPedido', { titulo: 'a'.repeat(61), tamanho: 'medio' }],
-      ['criarPedido', { titulo: 'Oi', tamanho: 'enorme' }],
-      ['criarPedido', { titulo: 'Oi', tamanho: 'toString' }],
+      ['criarPedido', { titulo: 'Oi', tamanho: 'medio' }],
+      ['criarPedido', { id: 'p', titulo: '  ', tamanho: 'medio' }],
+      ['criarPedido', { id: 'p', titulo: 'a'.repeat(61), tamanho: 'medio' }],
+      ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'enorme' }],
+      ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'toString' }],
       ['fazerPedido', { pedido: 'a/b' }],
       ['confirmarPedido', { pedido: 'x' }],
       ['apagarPedido', {}],
       ['comprarVale', { vale: 1 }],
       ['usarVale', {}],
+      ['cumprirVale', {}],
     ];
     for (const [nome, data] of casos) {
       const req = { data, auth: { uid: 'ana', token: { name: 'Ana' } } } as unknown as CallableRequest;

@@ -3,10 +3,17 @@ import { meuCasal, type Pessoa } from '../comum/chamada.js';
 import { ErroDeRegra } from '../comum/erros.js';
 import type { Avisar } from '../filhote/filhote.js';
 
-export async function mandarRecado(db: Firestore, eu: Pessoa, texto: string, avisar: Avisar) {
+/** Sorteado pelo aparelho, uma vez por bilhete: repetir a chamada que ficou sem resposta não manda em dobro. */
+export async function mandarRecado(db: Firestore, eu: Pessoa, id: string, texto: string, avisar: Avisar) {
   const casalId = await db.runTransaction(async (tx) => {
     const { ref } = await meuCasal(db, tx, eu.uid);
-    tx.create(ref.collection('recados').doc(), {
+    const novo = ref.collection('recados').doc(id);
+    const jaFoi = await tx.get(novo);
+    if (jaFoi.exists) {
+      if (jaFoi.get('autor') !== eu.uid) throw new ErroDeRegra('ja-foi');
+      return null;
+    }
+    tx.create(novo, {
       autor: eu.uid,
       texto,
       em: FieldValue.serverTimestamp(),
@@ -14,6 +21,7 @@ export async function mandarRecado(db: Firestore, eu: Pessoa, texto: string, avi
     });
     return ref.id;
   });
+  if (!casalId) return;
   // O recado já está gravado: um erro aqui faria a pessoa mandar de novo, em dobro.
   await avisar(casalId, eu.uid, (nome) => ({ tipo: 'recado', titulo: `${nome} mandou um recado`, tela: 'casa' })).catch(
     (e) => console.warn('aviso do recado', e),

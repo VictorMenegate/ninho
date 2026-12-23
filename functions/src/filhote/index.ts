@@ -1,11 +1,8 @@
 import { getFirestore } from 'firebase-admin/firestore';
-import { HttpsError } from 'firebase-functions/v2/https';
 import { avisar } from '../comum/avisos.js';
-import { chamavel } from '../comum/chamada.js';
+import { chamavel, invalido } from '../comum/chamada.js';
 import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.js';
 import * as filhote from './filhote.js';
-
-const invalido = (oque: string) => new HttpsError('invalid-argument', oque);
 
 function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
   const item = ITENS.find((i) => i.id === id);
