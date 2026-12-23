@@ -79,6 +79,8 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.async
@@ -150,6 +152,7 @@ fun RecadoConteudo(
                         throw it
                     }
                 }
+                Sons.tocar(Som.ENVIO)
                 aoSair()
             } catch (e: Exception) {
                 levando = null

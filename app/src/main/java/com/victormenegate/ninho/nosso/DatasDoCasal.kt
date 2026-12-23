@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
 import java.time.LocalDate
@@ -59,13 +62,18 @@ internal fun Destaque(data: Data, hoje: LocalDate, aoTocar: () -> Unit) {
     val eHoje = faltam == 0
     val anos = data.anos(hoje)?.let(::emAnos)
     var pulos by remember { mutableIntStateOf(PULOS) }
+    // Uma vez por visita à aba, e nunca na abertura do app.
+    LaunchedEffect(eHoje) { if (eHoje && Sons.teveDedo) Sons.tocar(Som.PREMIO, espera = 60_000) }
     Tecla(aoTocar, Modifier.fillMaxWidth(), if (eHoje) Coral else Mel, MaterialTheme.shapes.large) {
         if (!eHoje) Image(painterResource(figura("obj_" + data.icone)), null, Modifier.align(Alignment.TopStart).padding(14.dp).size(64.dp))
         else AnimatedVisibility(pulos > 0, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut(tween(900))) { Confete(Modifier.fillMaxSize()) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (eHoje) {
                 FilhoteAnimado(
-                    Animacao.PULO, Modifier.size(140.dp).clickable(null, null, onClickLabel = "Festejar") { pulos = PULOS }, vez = pulos,
+                    Animacao.PULO, Modifier.size(140.dp).clickable(null, null, onClickLabel = "Festejar") {
+                        pulos = PULOS
+                        Sons.tocar(Som.LATIDO, volume = .8f)
+                    }, vez = pulos,
                 ) { if (pulos > 0) pulos-- }
                 Gigante(anos?.plus("!") ?: "Hoje!", 76)
             } else {

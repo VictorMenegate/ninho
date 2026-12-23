@@ -87,6 +87,9 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.SomEnquanto
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -169,6 +172,8 @@ fun BanhoConteudo(
             coroutineScope {
                 val pedido = async { withTimeoutOrNull(15_000) { cuidar() } }
                 espirrar(soltas, palco)
+                // Duas voltas duram as três sacudidas.
+                Sons.tocar(Som.SACODE, volume = .8f, voltas = 1)
                 repeat(3) {
                     tremor.performHapticFeedback(HapticFeedbackType.LongPress)
                     sacudida.snapTo(0f)
@@ -189,6 +194,7 @@ fun BanhoConteudo(
         val saiu = espuma - nova
         val entrou = nova - espuma
         espuma = nova
+        if (entrou.isNotEmpty()) Sons.tocar(Som.BOLHA, volume = .6f)
         for (i in entrou.take(2)) subirBolha(soltas, palco.naTela(CORPO[i].x, CORPO[i].y))
         for (i in saiu.take(3)) escorrer(soltas, palco.naTela(CORPO[i].x, CORPO[i].y))
         if (passo == Passo.ENSABOAR && ensaboado(nova)) {
@@ -197,6 +203,7 @@ fun BanhoConteudo(
             mao = null
             antes[0] = null
             tremor.performHapticFeedback(HapticFeedbackType.LongPress)
+            Sons.tocar(Som.CERTO, volume = .7f)
         } else if (passo == Passo.ENXAGUAR && enxaguado(nova)) {
             for (i in nova) escorrer(soltas, palco.naTela(CORPO[i].x, CORPO[i].y))
             espuma = emptySet()
@@ -230,9 +237,12 @@ fun BanhoConteudo(
     fun bocado(palco: Palco) {
         if (passo == Passo.ENSABOAR || passo == Passo.ENXAGUAR) {
             tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+            if (passo == Passo.ENXAGUAR) Sons.tocar(Som.MERGULHO, volume = .6f)
             mudouAEspuma(umBocado(espuma, passo == Passo.ENSABOAR), palco)
         }
     }
+
+    SomEnquanto(mao != null && passo == Passo.ENXAGUAR, Som.AGUA, .7f)
 
     PalcoDoCuidado(
         filhote, contrato,

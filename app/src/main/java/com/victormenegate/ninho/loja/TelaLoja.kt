@@ -92,6 +92,8 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.figuraDe
@@ -188,18 +190,25 @@ fun LojaConteudo(
                             cuidador.comprar(item.id)
                             festejando = if (item.tipo == TipoDeItem.COMIDA) "Na mochila!" else "É seu!"
                             compras++
+                            Sons.tocar(if (item.tipo == TipoDeItem.COMIDA) Som.CERTO else Som.PREMIO)
                             // Comprou, já usa. Se só esta parte falhar, a peça é dele e o botão vira "Vestir".
                             if (item.tipo == TipoDeItem.CENARIO) cuidador.morarEm(item.id)
                             else item.lugar?.let { cuidador.vestir(it, item.id) }
                         }
                         is BotaoDaLoja.Faltam -> abrir(Rota.PEDIDOS)
-                        is BotaoDaLoja.Vestir -> tarefa.fazer { cuidador.vestir(botao.lugar, botao.item) }
+                        is BotaoDaLoja.Vestir -> tarefa.fazer {
+                            cuidador.vestir(botao.lugar, botao.item)
+                            Sons.tocar(Som.CERTO)
+                        }
                         is BotaoDaLoja.Tirar -> tarefa.fazer {
                             cuidador.vestir(botao.lugar, null)
                             // Sem isto a peça tirada continuaria nele, como prova.
                             prova = prova.copy(item = null)
                         }
-                        is BotaoDaLoja.Morar -> tarefa.fazer { cuidador.morarEm(botao.cenario) }
+                        is BotaoDaLoja.Morar -> tarefa.fazer {
+                            cuidador.morarEm(botao.cenario)
+                            Sons.tocar(Som.CERTO)
+                        }
                         BotaoDaLoja.DarRacao -> abrir(Rota.COMER)
                         BotaoDaLoja.Morando -> {}
                     }

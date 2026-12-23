@@ -76,6 +76,8 @@ import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import java.io.Serializable
@@ -150,7 +152,7 @@ fun PedidosConteudo(
         delay(100)
         // Quem entra no alto de uma lista com chaves fica escondido acima dela.
         if (parte == Parte.PEDIDOS) listaDePedidos.animateScrollToItem(0)
-        meuGanho.comemorar(soOssinhos(chegando), 0, cartaoDoGanho[0])
+        meuGanho.comemorar(soOssinhos(chegando), 0, cartaoDoGanho[0], calada = true)
         // O contador só sobe quando os ossinhos chegam nele.
         delay(900)
         tremor.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -231,6 +233,7 @@ fun PedidosConteudo(
                 noCartao(g.id) {
                     acoes.cumprir(g.id)
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    Sons.tocar(Som.CERTO)
                     aviso = "Mimo entregue!"
                 }
             }) { Etiqueta("Vale", cor = Color.White, corDoTexto = Papel.texto, icone = R.drawable.obj_presente) }
@@ -248,6 +251,7 @@ fun PedidosConteudo(
                 noCartao(p.id) {
                     acoes.fazer(p.id)
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    Sons.tocar(Som.ENVIO)
                     aviso = "Agora é com ${s.outroNome}"
                 }
             }, nota = "Quase! Falta um tiquinho.".takeIf { p.devolvido }) { Ganho(p.ossinhos) }
@@ -384,6 +388,7 @@ fun PedidosConteudo(
                 naFolha {
                     acoes.pedir(id, titulo, tamanho)
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                    Sons.tocar(Som.ENVIO)
                     aviso = "Pedido enviado"
                 }
             }
@@ -407,6 +412,7 @@ fun PedidosConteudo(
             FolhaDaPergunta("Usar agora?", "Usar", paleta.forte) {
                 acoes.usar(g.id)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.PREMIO)
                 festaDoVale = FestaDoVale("Aproveite!", g.titulo, "${s.outroNome} já sabe", s.corDoOutro)
             }
         }

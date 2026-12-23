@@ -35,6 +35,11 @@ abstract class Fotos {
     @get:Rule val tela = createComposeRule()
 
     fun foto(nome: String, cor: Paleta = Paleta.AZUL, depoisMs: Long = 800, conteudo: @Composable () -> Unit) {
+        montar(cor, conteudo)
+        denovo(nome, depoisMs)
+    }
+
+    protected fun montar(cor: Paleta = Paleta.AZUL, conteudo: @Composable () -> Unit) {
         tela.mainClock.autoAdvance = false
         tela.setContent {
             TemaNinho(cor) {
@@ -44,7 +49,6 @@ abstract class Fotos {
                 ) { Box(Modifier.fillMaxSize().background(paleta.fundo)) { conteudo() } }
             }
         }
-        denovo(nome, depoisMs)
     }
 
     fun denovo(nome: String, depoisMs: Long = 400) {

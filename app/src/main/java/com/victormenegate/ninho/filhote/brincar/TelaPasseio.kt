@@ -96,6 +96,8 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import kotlin.math.sin
 import kotlin.random.Random
@@ -163,11 +165,13 @@ fun PasseioConteudo(
         when (coisa.tipo) {
             Achado.BOLINHA, Achado.CORACAO -> {
                 tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                Sons.tocar(Som.OSSINHO, volume = .5f)
                 val figura = if (coisa.tipo == Achado.BOLINHA) bolinha else coracao
                 soltas.soltar(380) { t -> desenharFigura(figura, onde - Offset(0f, t * 60.dp.toPx()), (40 + 26 * t).dp.toPx(), alfa = 1 - t) }
             }
             Achado.POCA -> {
                 tremor.performHapticFeedback(HapticFeedbackType.LongPress)
+                Sons.tocar(Som.MERGULHO)
                 val pingos = List(16) { Triple(Random.nextFloat() * 2 - 1, .4f + Random.nextFloat(), 3 + Random.nextInt(6)) }
                 val palavra = letras.measure("Splash!", letraDoSplash)
                 soltas.soltar(800) { t ->
@@ -187,6 +191,7 @@ fun PasseioConteudo(
             }
             Achado.ESQUILO, Achado.FLOR -> {
                 tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                Sons.tocar(Som.AU, volume = .8f)
                 soltas.soltar(1_400) { t ->
                     desenharFigura(coracao, onde - Offset(0f, (100 + 80 * t).dp.toPx()), 40.dp.toPx(), sin(t * 12) * 10, (1 - t) * 2)
                 }
@@ -209,6 +214,7 @@ fun PasseioConteudo(
                 val novo = andar(c, trilha, apertou = dedo[0], segurando = dedo[1])
                 dedo[0] = false
                 sobra -= PASSO
+                if (c.noChao && !novo.noChao) Sons.tocar(Som.PULO, volume = .6f)
                 for (i in novo.feitas - c.feitas) {
                     quando[i] = novo.tempo
                     efeito(i, novo)
@@ -369,7 +375,12 @@ fun PasseioConteudo(
         premio = p
         festa.comemorar(p, nivelAntes, saida[0])
     }
-    LaunchedEffect(chegou) { if (chegou) receber() }
+    LaunchedEffect(chegou) {
+        if (chegou) {
+            Sons.tocar(Som.CERTO)
+            receber()
+        }
+    }
 
     AnimatedVisibility(
         chegou,

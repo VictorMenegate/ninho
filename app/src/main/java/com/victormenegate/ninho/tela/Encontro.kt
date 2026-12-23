@@ -53,6 +53,8 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 
@@ -81,6 +83,7 @@ fun FestaDoEncontro(s: Sessao.Juntos) {
             tarefa.fazer({ if (it == "nome-invalido") "Só letras e números." else null }) {
                 CuidadorDaNuvem.batizar(escrito)
                 euDei = escrito.trim()
+                Sons.tocar(Som.PREMIO)
             }
         },
         aoFechar = fechar,
@@ -101,6 +104,7 @@ private fun Roda(animacao: Animacao, modifier: Modifier = Modifier) = BoxWithCon
 fun EncontroConteudo(s: Sessao.Juntos, aoSeguir: () -> Unit) {
     RelogioClaro()
     val chegada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { Sons.tocar(Som.NIVEL) }
     LaunchedEffect(Unit) { chegada.animateTo(1f, spring(dampingRatio = .55f, stiffness = 120f)) }
     // O azul vem da esquerda, como na metade de cima da entrada.
     val azulSouEu = s.minhaCor == Paleta.AZUL

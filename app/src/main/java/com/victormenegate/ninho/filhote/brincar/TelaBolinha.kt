@@ -47,6 +47,8 @@ import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -121,11 +123,16 @@ fun BolinhaConteudo(
                 Lance.QUICOU -> {
                     patio.soltas.poeira(tela.projetar(novo.bola.x, novo.bola.z), escalaEm(novo.bola.z))
                     tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    Sons.tocar(Som.QUIQUE, volume = forcaDoQuique(novo.bola))
                 }
-                Lance.PEGOU -> tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                Lance.PEGOU -> {
+                    tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    Sons.tocar(Som.MORDIDA, volume = .7f)
+                }
                 Lance.ENTREGOU -> {
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                     val rodada = novo.buscas % BUSCAS_DA_RODADA == 0
+                    Sons.tocar(if (rodada) Som.CERTO else Som.AU, volume = .7f)
                     val cabeca = tela.projetar(novo.caoX, novo.caoZ, CAO * .6f)
                     repeat(if (rodada) 14 else 6) { i ->
                         val rumo = (i / (if (rodada) 13f else 5f) - .5f) * 2.4f
@@ -223,6 +230,7 @@ fun BolinhaConteudo(
             jogo = jogo.lancar(b)
             arrasto = Offset.Zero
             tremor.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            Sons.tocar(Som.PULO, volume = .5f)
             aprendeu()
         }
         Box(

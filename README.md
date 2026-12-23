@@ -57,6 +57,8 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 
 **Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender, sem arquivo de modelo no repositório. Rodar `arte/objetos/render.py` refaz todos.
 
+**Sons por script, com regra de quando calar.** Os 21 efeitos são síntese pura (`arte/sons/gerar.py`): nenhum arquivo gravado. No app eles só confirmam o que a mão fez. O que se repete tem intervalo mínimo e muda um pouco de tom, o quique da bolinha segue a força da batida, e nada toca com o app atrás, na abertura ou pelo que a outra pessoa fez. Os testes mexem nas telas e conferem a lista do que tocaria.
+
 O que não há: versão para iPhone, mais de duas pessoas por ninho, e um jeito de separar o casal pelo app.
 
 ## Estrutura
@@ -69,7 +71,7 @@ app/                     o app, um pacote por assunto
   desenho, widget, aviso do dedo no papel até a tela inicial do outro
   pedidos, nosso, humor, datas, afazeres, recados, loja
 functions/               Cloud Functions em TypeScript, regras em arquivos sem Firebase no nome
-arte/                    scripts que geram tudo o que é imagem
+arte/                    scripts que geram tudo o que é imagem e som
 firestore.rules          quem lê e escreve o quê
 ```
 

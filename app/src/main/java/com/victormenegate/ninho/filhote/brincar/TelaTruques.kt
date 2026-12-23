@@ -102,9 +102,12 @@ import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlinx.coroutines.delay
 
 @Composable
@@ -241,17 +244,22 @@ fun TruquesConteudo(
         emPe = false
         vez++
         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+        Sons.tocar(if (id == "latir") Som.LATIDO else Som.TOQUE)
         agora = relogio()
         if (esperaEm(agora) > 0 || tarefa.ocupada) return
+        val ganhaEstrela = treinando
+        val estrelas = vezes(id)
         tarefa.fazer({ if (it == "muito-cedo") "Ele está descansando" else null }) {
             val premio = cuidar(id)
             treinadoEm = relogio()
             agora = relogio()
+            if (ganhaEstrela) Sons.tocar(Som.ESTRELA, tomSubindo(estrelas, contrato.vezesParaAprender), .7f)
             // O petisco voa até a boca quando ele acaba de se mostrar.
             val boca = cantoPx + Offset(BOCA.x * ladoPx, BOCA.y * ladoPx)
             petiscoNoAr = true
             soltas.soltar(600, duracaoMs(id), aoAcabar = {
                 petiscoNoAr = false
+                Sons.tocar(if (premio.aprendeu) Som.PREMIO else Som.MORDIDA)
                 repeat(3) { i ->
                     soltas.soltar(900, i * 90L) { t ->
                         desenharFigura(coracao, boca + Offset((i - 1) * 44.dp.toPx() * t, -110.dp.toPx() * t), 34.dp.toPx(), alfa = (1 - t) * 2)
@@ -267,14 +275,19 @@ fun TruquesConteudo(
         }
     }
 
+    fun recusar(texto: String) {
+        fala = texto
+        Sons.tocar(Som.NAO, volume = .7f)
+    }
+
     fun entendeu(id: String?) {
         if (fazendo != null) return
         val feito = contrato.truques.firstOrNull { it.id == id }
         when {
-            treinando -> if (id == escolhido) fazer(id!!) else fala = "Quase!"
-            feito == null -> fala = "Hein?"
-            !liberado(feito) -> fala = "No nível ${feito.nivel}"
-            !filhote.sabe(feito.id, contrato) -> fala = "Treine ${feito.nome}"
+            treinando -> if (id == escolhido) fazer(id!!) else recusar("Quase!")
+            feito == null -> recusar("Hein?")
+            !liberado(feito) -> recusar("No nível ${feito.nivel}")
+            !filhote.sabe(feito.id, contrato) -> recusar("Treine ${feito.nome}")
             else -> fazer(feito.id)
         }
     }
@@ -443,7 +456,7 @@ fun TruquesConteudo(
                 total = contrato.vezesParaAprender,
                 Modifier.weight(1f),
             ) {
-                if (t != null && !liberado(t)) fala = "No nível ${t.nivel}"
+                if (t != null && !liberado(t)) recusar("No nível ${t.nivel}")
                 else {
                     escolhido = t?.id
                     emPe = !ocupado && pedeEmPe(escolhido)
