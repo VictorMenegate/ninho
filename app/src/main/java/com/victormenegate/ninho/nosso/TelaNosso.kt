@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,7 +42,6 @@ import com.victormenegate.ninho.afazeres.naOrdem
 import com.victormenegate.ninho.afazeres.salvarAfazer
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.FormDaData
-import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.datas.apagarData
 import com.victormenegate.ninho.datas.datasDe
 import com.victormenegate.ninho.datas.porPerto
@@ -65,8 +63,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    LaunchedEffect(Unit) { agendarLembretes(contexto) }
     val hoje = hoje(s)
     val humores by remember(s.casalId, hoje) { humores(s, dias = 1) }.collectAsStateWithLifecycle(emptyList())
     // `null` enquanto não chegou, para o vazio não piscar em quem já tem coisa.

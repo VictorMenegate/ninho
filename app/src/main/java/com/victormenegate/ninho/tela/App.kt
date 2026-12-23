@@ -32,6 +32,7 @@ import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.ajustes.TelaAjustes
 import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
+import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.desenho.TelaDesenhar
 import com.victormenegate.ninho.desenho.TelaDesenhos
 import com.victormenegate.ninho.filhote.brincar.TelaBanho
@@ -117,6 +118,7 @@ private fun PrepararAvisos(s: Sessao.Juntos) {
     LaunchedEffect(s.uid) {
         if (Build.VERSION.SDK_INT >= 33) pedir.launch(Manifest.permission.POST_NOTIFICATIONS)
         buscarDeHoraEmHora(contexto)
+        agendarLembretes(contexto)
         runCatching { Nuvem.pedirRegistro() }.onFailure { Log.w("App", "registrando aparelho", it) }
     }
 }
