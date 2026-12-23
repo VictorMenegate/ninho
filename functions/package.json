@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "conferir": "tsc --noEmit && firebase emulators:exec --only firestore --project demo-ninho \"cd functions && npx vitest run\""
   },
   "dependencies": {
     "firebase-admin": "^14.7.0",
