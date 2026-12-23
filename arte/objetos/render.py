@@ -1,0 +1,29 @@
+"""blender -b -P render.py -- <pasta> [--lado 640] [--amostras 48] [nome ...]   (sem nome: todos)"""
+import argparse
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import palco  # noqa: E402
+import comidas  # noqa: E402
+import cuidados  # noqa: E402
+import icones  # noqa: E402
+import roupas  # noqa: E402
+
+TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS
+DE_FRENTE = set(roupas.OBJETOS) | {"moldura"}
+
+a = argparse.ArgumentParser()
+a.add_argument("pasta")
+a.add_argument("nomes", nargs="*")
+a.add_argument("--lado", type=int, default=640)
+a.add_argument("--amostras", type=int, default=48)
+a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
+
+for nome in a.nomes or TODOS:
+    inicio = time.time()
+    palco.limpar()
+    palco.fotografar(TODOS[nome](), palco.FRENTE if nome in DE_FRENTE else palco.TRES_QUARTOS,
+                     os.path.join(a.pasta, f"{nome}.png"), a.lado, a.amostras)
+    print(f"{nome} {time.time() - inicio:.1f}s")
