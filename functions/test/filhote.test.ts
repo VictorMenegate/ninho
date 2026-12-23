@@ -187,7 +187,7 @@ describe('loja e casa', () => {
   });
 
   it('o mesmo id não compra nem dá de comer duas vezes, e responde igual', async () => {
-    await preparar({ mochila: { biscoito: 3 }, xp: 99 }, { ossinhos: { ana: 20, beto: 0 } });
+    await preparar({ xp: 39 }, { ossinhos: { ana: 20, beto: 0 } });
     await comprar(db, ana, item('biscoito'), 'c1');
     await comprar(db, ana, item('biscoito'), 'c1');
     expect((await ler()).mochila).toEqual({ biscoito: 4 });

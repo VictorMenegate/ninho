@@ -1,6 +1,7 @@
 package com.victormenegate.ninho
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,9 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.victormenegate.ninho.aviso.Novidade
+import com.victormenegate.ninho.aviso.selo
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -24,12 +29,22 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.FaixaDeNovidade
 import com.victormenegate.ninho.tela.pecas.Rosto
 import org.junit.Test
 
 class PecasFotos : Fotos() {
     @Test fun azul() = foto("pecas-azul") { Pecas() }
     @Test fun roxo() = foto("pecas-roxo", Paleta.ROXO) { Pecas() }
+
+    @Test fun novidade() = foto("novidade") {
+        val contexto = LocalContext.current
+        val figura = remember { selo(contexto, "recado", null, Paleta.ROXO) }
+        Box(Modifier.fillMaxSize()) {
+            FaixaDeNovidade(Novidade("Beto mandou um recado", null, Rota.CASA, figura), Paleta.ROXO.forte, {}, {})
+            BarraDeBaixo(Rota.CASA, {}, Modifier.align(Alignment.BottomCenter), pendentes = 3)
+        }
+    }
 
     @Composable
     private fun Pecas() = Column(Modifier.fillMaxSize()) {
