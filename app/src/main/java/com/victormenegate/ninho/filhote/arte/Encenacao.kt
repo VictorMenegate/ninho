@@ -9,7 +9,7 @@ import kotlin.math.sin
 
 /**
  * O que ele faz ao longo do tempo. [segundos] é uma volta inteira; [volta] diz se ela se repete.
- * As que não voltam começam e terminam na pose de [Animacao.PARADO].
+ * As que não voltam começam e terminam na pose de [Animacao.PARADO]; só [Animacao.SENTAR_DE_PE] começa em [Animacao.EM_PE].
  */
 class Encenacao(
     val segundos: Float,
@@ -36,14 +36,22 @@ private fun arco(t: Float, de: Float, ate: Float): Float {
     return 4 * k * (1 - k)
 }
 
+/** Nomes prontos: isto roda a cada quadro, em toda tela com ele. */
+private val OLHOS = listOf("aberto", "contente", "fechado", "coracao").map { Triple(it, "${it}_e", "${it}_d") }
+
 private fun Pose.olhos(qual: String) {
-    for (nome in listOf("aberto", "contente", "fechado", "coracao")) for (l in "ed") this["${nome}_$l"].alfa = if (nome == qual) 1f else 0f
+    for ((nome, e, d) in OLHOS) {
+        val alfa = if (nome == qual) 1f else 0f
+        this[e].alfa = alfa
+        this[d].alfa = alfa
+    }
 }
 
 /** [quanto] de 0 (aberto) a 1 (fechado). */
 private fun Pose.piscar(quanto: Float) {
     if (quanto > .8f) return olhos("fechado")
-    for (l in "ed") this["aberto_$l"].sy *= 1 - quanto
+    this["aberto_e"].sy *= 1 - quanto
+    this["aberto_d"].sy *= 1 - quanto
 }
 
 private fun Pose.piscarEm(t: Float, vararg quando: Float, dura: Float = .035f) =
@@ -195,13 +203,27 @@ private val sacudir = Encenacao(1.5f, false, { t -> if (t < .06f || t > .94f) Co
     esmagar(.1f * (janela(t, 0f, .12f, .05f) + janela(t, .88f, 1f, .05f)))
 }
 
-private val sentar = Encenacao(1.2f, false, { t -> if (t in .12f..<.5f) Corpo.PERFIL else Corpo.FRENTE }) { t ->
+private val emPe = Encenacao(4f, true, { Corpo.PERFIL }) { t ->
+    respirar(t, 2)
+    piscarEm(t, .3f, .74f, dura = .02f)
+    this["rabo"].graus = 16 * onda(t, 6)
+    this["cabeca"].graus = 3 * onda(t, 1, .2f)
+    orelhas(3 * onda(t, 2, .25f))
+}
+
+/** [levantaAntes] é para quem já está sentado: sem levantar, sentar não se vê. */
+private fun sentando(levantaAntes: Boolean) = Encenacao(
+    1.2f, false, { t -> if (t < .5f && (t >= .12f || !levantaAntes)) Corpo.PERFIL else Corpo.FRENTE },
+) { t ->
     esmagar(.14f * janela(t, .02f, .22f, .09f) + .16f * janela(t, .42f, .72f, .1f) - .05f * janela(t, .68f, .9f, .08f))
     this["rabo"].graus = 20 * onda(t, 5) * rampa(t, .5f, .7f)
     this["cabeca"].y = 12 * janela(t, .42f, .72f, .1f)
     orelhas(14 * janela(t, .5f, .8f, .12f))
     if (t > .62f && t < .95f) olhos("contente")
 }
+
+private val sentar = sentando(levantaAntes = true)
+private val sentarDePe = sentando(levantaAntes = false)
 
 private val pata = Encenacao(2f, false) { t ->
     val ergue = janela(t, .08f, .9f, .13f)
@@ -299,4 +321,6 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.ROLAR -> rolar
     Animacao.LATIR -> latir
     Animacao.PUXAR -> puxar
+    Animacao.EM_PE -> emPe
+    Animacao.SENTAR_DE_PE -> sentarDePe
 }

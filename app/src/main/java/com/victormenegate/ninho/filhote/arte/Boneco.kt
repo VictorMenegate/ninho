@@ -33,7 +33,11 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
 
     fun repousar() {
         for ((nome, junta) in juntas) junta.copiar(repouso.getValue(nome))
-        nenhum.copiar(Junta())
+        nenhum.copiar(NEUTRA)
+    }
+
+    private companion object {
+        val NEUTRA = Junta()
     }
 }
 
@@ -148,7 +152,7 @@ class Boneco(json: JSONObject) {
     fun desenhar(tela: Canvas, tamanho: Float, pose: Pose, roupas: List<RoupaPosta> = emptyList()) {
         articular(tamanho, pose)
         formas.forEachIndexed { i, f ->
-            if (i == primeiraDaCabeca) vestir(tela, roupas.filter { it.osso == "tronco" })
+            if (i == primeiraDaCabeca) vestir(tela, roupas, noTronco = true)
             val alfa = f.osso.alfa * f.alfa
             if (alfa <= .01f) return@forEachIndexed
             tela.save()
@@ -158,13 +162,14 @@ class Boneco(json: JSONObject) {
             tela.drawPath(f.caminho, f.pincel)
             tela.restore()
         }
-        vestir(tela, roupas.filter { it.osso != "tronco" })
+        vestir(tela, roupas, noTronco = false)
     }
 
     private val pincelDaRoupa = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-    private fun vestir(tela: Canvas, roupas: List<RoupaPosta>) {
+    private fun vestir(tela: Canvas, roupas: List<RoupaPosta>, noTronco: Boolean) {
         for (r in roupas) {
+            if ((r.osso == "tronco") != noTronco) continue
             tela.save()
             tela.concat(ossos.getValue(r.osso).matriz)
             tela.rotate(r.graus, r.x, r.y)
