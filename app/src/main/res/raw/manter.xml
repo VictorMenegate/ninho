@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O que o app acha pelo nome (`figura()` e o login do Google): sem isto, a versão final jogaria fora. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/obj_*,@drawable/humor_*,@drawable/cenario_*,@drawable/passeio_*,@string/default_web_client_id" />
