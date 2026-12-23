@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.victormenegate.ninho.aviso.buscarAssimQueDer
 import com.victormenegate.ninho.tela.App
+import com.victormenegate.ninho.tela.pecas.Sons
 
 class MainActivity : ComponentActivity() {
     /** Tela pedida por um aviso, widget ou atalho; o app consome assim que puder abrir. */
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Sons.preparar(this)
         if (savedInstanceState == null) pedida = rotaDe(intent)
         setContent { App(pedida) { pedida = null } }
     }
