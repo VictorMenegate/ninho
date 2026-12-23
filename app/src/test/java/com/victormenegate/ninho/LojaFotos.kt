@@ -91,7 +91,7 @@ class LojaFotos : Fotos() {
 
     @Composable
     private fun Recados(s: Sessao.Juntos, lista: List<Recado>) =
-        RecadoConteudo(s, lista, mapOf(Lugar.CABECA to "laco"), { mandados += it }, { saidas++ })
+        RecadoConteudo(s, lista, mapOf(Lugar.CABECA to "laco"), { _, texto -> mandados += texto }, { saidas++ })
 
     @Test fun recado() {
         foto("recado-cheio") { Recados(ana, bilhetes) }
