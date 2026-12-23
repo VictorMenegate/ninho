@@ -40,8 +40,17 @@ data class Filhote(
 
     fun sabe(truque: String, contrato: Contrato): Boolean = (truques[truque] ?: 0) >= contrato.vezesParaAprender
 
+    /**
+     * Do que ele mais precisa e dá para resolver agora, com o quanto dela. Enquanto não puder dormir
+     * de novo ele não pede sono: seria um pedido que ninguém atende.
+     */
+    fun maisPrecisa(contrato: Contrato, agora: Long): Pair<Necessidade, Int> = Necessidade.entries
+        .filter { it != Necessidade.ENERGIA || esperaMs(Acao.DORMIR, contrato, agora) == 0L }
+        .map { it to quanto(it, contrato, agora) }
+        .minBy { it.second }
+
     fun jeito(contrato: Contrato, agora: Long): Jeito {
-        val (pior, valor) = Necessidade.entries.map { it to quanto(it, contrato, agora) }.minBy { it.second }
+        val (pior, valor) = maisPrecisa(contrato, agora)
         return when {
             valor >= 60 -> Jeito.FELIZ
             valor >= 30 -> Jeito.BEM

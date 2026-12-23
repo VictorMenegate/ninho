@@ -1,12 +1,10 @@
 package com.victormenegate.ninho.filhote.brincar
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -67,6 +65,7 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.nuvem.Sessao
@@ -77,6 +76,7 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
@@ -91,6 +91,7 @@ private const val PE_Y = .76f
 /** Quanto a disputa arrasta os dois, em larguras de tela. */
 private const val DESLIZA = .11f
 private const val VOLTA_S = 2.6f
+private const val CONFETE_S = 2.4f
 
 @Composable
 fun CaboConteudo(
@@ -109,7 +110,17 @@ fun CaboConteudo(
 
     Patio(
         s, filhote, contrato, agora, Acao.CABO, voltar, cuidar, modifier,
-        placar = { BarraDeForca(s, { cabo.posicao }, Modifier.weight(1f).alvoDaFesta(it.festa, AlvoDaFesta.NIVEL)) },
+        placar = {
+            BarraDeForca(
+                s, { cabo.posicao },
+                Modifier.weight(1f).alvoDaFesta(it.festa, AlvoDaFesta.NIVEL).graphicsLayer {
+                    // Nos últimos segundos ela pulsa: vai acabar.
+                    val pulso = if (cabo.acabando) .06f * abs(sin(cabo.tempo * 9f)) else 0f
+                    scaleX = 1 + pulso
+                    scaleY = 1 + pulso * 2
+                },
+            )
+        },
     ) { patio ->
         val tremor = LocalHapticFeedback.current
         val densidade = LocalDensity.current
@@ -225,8 +236,12 @@ fun CaboConteudo(
                 val mao = Offset(size.width * .8f + recuo, altura + size.height * .025f)
                 when (venceu) {
                     null -> {
-                        corda(focinho, mao, if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx())
-                        desenharFigura(corda, (focinho + mao) / 2f, 62.dp.toPx(), cabo.posicao * 200)
+                        val barriga = if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx()
+                        corda(focinho, mao, barriga)
+                        // O nó acompanha a corda e balança a cada puxão. A figura já nasce uns 8 graus caída.
+                        val rumo = mao - focinho
+                        val graus = Math.toDegrees(atan2(rumo.y, rumo.x).toDouble()).toFloat()
+                        desenharFigura(corda, (focinho + mao) / 2f + Offset(0f, barriga), 62.dp.toPx(), graus - 8 - tranco.value * 200)
                         mao(mao, s)
                     }
                     Vencedor.PESSOA -> {
@@ -248,7 +263,7 @@ fun CaboConteudo(
         val rosnando by remember { derivedStateOf { cabo.rosnando } }
         val vencedor by remember { derivedStateOf { cabo.vencedor } }
         val fala = when {
-            vencedor == Vencedor.PESSOA -> "Mais!"
+            vencedor == Vencedor.PESSOA -> "Você ganhou!"
             vencedor == Vencedor.ELE -> "Ganhei!"
             rosnando -> "Grrr!"
             else -> null
@@ -257,17 +272,11 @@ fun CaboConteudo(
             Balao(fala)
         }
 
+        val festejando by remember { derivedStateOf { cabo.vencedor == Vencedor.PESSOA && cabo.desdeOFim < CONFETE_S } }
+        AnimatedVisibility(festejando, enter = fadeIn(), exit = fadeOut()) { Confete(Modifier.fillMaxSize()) }
+
         // ---- dica ----
-        if (ensinar && vencedor == null) {
-            val t by rememberInfiniteTransition(label = "dica").animateFloat(
-                0f, 1f, infiniteRepeatable(tween(1_200, easing = LinearEasing)), label = "dedo",
-            )
-            Spacer(
-                Modifier.fillMaxSize().drawBehind {
-                    dedoDaDica(size.ponto(.42f, .86f), size.ponto(.86f, .86f), t)
-                },
-            )
-        }
+        if (ensinar && vencedor == null) DedoDaDica(1_200, de = { ponto(.42f, .86f) }, ate = { ponto(.86f, .86f) })
 
         // ---- dedo: a tela inteira vale ----
         val aprendeu by rememberUpdatedState(aoAprender)

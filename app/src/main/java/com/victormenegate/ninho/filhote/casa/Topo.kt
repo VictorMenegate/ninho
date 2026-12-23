@@ -45,6 +45,12 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Tecla
 
+/** "1 dia", "2 dias": o que o leitor de tela diz. */
+fun contar(quantos: Int, um: String, varios: String): String = "$quantos " + if (quantos == 1) um else varios
+
+/** Quanto falta, com o número preso ao "min" quando a linha quebra. */
+fun minutos(ms: Long): String = "${(ms + 59_999) / 60_000}\u00A0min"
+
 /** Plaquinha chata é só para ler; com quina embaixo, dá para tocar. */
 @Composable
 fun Topo(
@@ -77,14 +83,15 @@ fun Topo(
         }
     }
     if (sequencia > 0) Plaquinha(
-        Modifier.clearAndSetSemantics { contentDescription = "$sequencia dias seguidos" },
+        Modifier.clearAndSetSemantics { contentDescription = contar(sequencia, "dia seguido", "dias seguidos") },
         recuo = 9.dp,
     ) { Numero(R.drawable.obj_fogo, sequencia, if (acesa) 1f else .4f) }
 
     val contados by animateIntAsState(ossinhos, spring(stiffness = 120f), label = "ossinhos")
     Tecla(
         { abrir(Rota.LOJA) },
-        Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS).height(52.dp).semantics { contentDescription = "$ossinhos ossinhos, abrir a loja" },
+        Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS).height(52.dp)
+            .semantics { contentDescription = contar(ossinhos, "ossinho", "ossinhos") + ", abrir a loja" },
         Papel, CircleShape, altura = 4.dp,
     ) {
         Row(

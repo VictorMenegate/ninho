@@ -28,7 +28,7 @@ private const val ALTURA_DELE = 125f
 
 const val COMPRIMENTO = VELOCIDADE * 40f
 
-enum class Achado { OSSO, CORACAO, BORBOLETA, POCA, ESQUILO, FLOR }
+enum class Achado { BOLINHA, CORACAO, BORBOLETA, POCA, ESQUILO, FLOR }
 
 data class Coisa(val tipo: Achado, val x: Float, val h: Float = 0f, val largura: Float = 0f)
 
@@ -38,7 +38,7 @@ data class Trilha(val coisas: List<Coisa>, val comprimento: Float = COMPRIMENTO)
 fun gerarTrilha(semente: Int): Trilha {
     val sorte = Random(semente)
     val coisas = mutableListOf<Coisa>()
-    fun premio() = if (sorte.nextInt(3) == 0) Achado.CORACAO else Achado.OSSO
+    fun premio() = if (sorte.nextInt(3) == 0) Achado.CORACAO else Achado.BOLINHA
 
     // Um trecho por vez: cada um tem no máximo uma poça, e sobra chão antes da próxima.
     var x = 420f
@@ -121,7 +121,7 @@ fun andar(c: Caminhada, trilha: Trilha, apertou: Boolean = false, segurando: Boo
         if (i in feitas) return@forEachIndexed
         val dx = coisa.x - x
         val aconteceu = when (coisa.tipo) {
-            Achado.OSSO, Achado.CORACAO -> dx in -ALCANCE..ALCANCE && coisa.h in h..h + ALTURA_DELE
+            Achado.BOLINHA, Achado.CORACAO -> dx in -ALCANCE..ALCANCE && coisa.h in h..h + ALTURA_DELE
             Achado.BORBOLETA -> dx < 110f
             Achado.ESQUILO, Achado.FLOR -> dx < 70f
             Achado.POCA -> h < 8f && x + PATAS > coisa.x - coisa.largura / 2 && x - PATAS < coisa.x + coisa.largura / 2

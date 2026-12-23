@@ -1,11 +1,5 @@
 package com.victormenegate.ninho.filhote.brincar
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -13,8 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,8 +47,6 @@ import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.nuvem.Sessao
-import com.victormenegate.ninho.tela.paleta
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -102,17 +92,8 @@ fun BolinhaConteudo(
                     if (resto == 0 && jogo.buscas > 0 && jogo.podeLancar) BUSCAS_DA_RODADA else resto
                 }
             }
-            val total by remember { derivedStateOf { jogo.buscas } }
             Box(Modifier.weight(1f), Alignment.Center) {
-                Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL).semantics { contentDescription = "$total buscas" }) {
-                    repeat(BUSCAS_DA_RODADA) { i ->
-                        Image(
-                            painterResource(R.drawable.obj_estrela), null,
-                            Modifier.requiredSize(30.dp).alpha(if (i < acesas) 1f else .22f),
-                        )
-                    }
-                    if (total > 0) Text("$total", style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
-                }
+                Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)) { Estrelas(acesas, BUSCAS_DA_RODADA, 32.dp) }
             }
         },
     ) { patio ->
@@ -230,17 +211,11 @@ fun BolinhaConteudo(
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
         // ---- dica ----
-        if (ensinar) {
-            val t by rememberInfiniteTransition(label = "dica").animateFloat(
-                0f, 1f, infiniteRepeatable(tween(1_700, easing = LinearEasing)), label = "dedo",
-            )
-            Spacer(
-                Modifier.fillMaxSize().drawBehind {
-                    val de = size.projetar(0f, 0f) - Offset(0f, size.width * BOLA / 2)
-                    dedoDaDica(de, de - Offset(-size.width * .08f, size.height * .24f), t)
-                },
-            )
-        }
+        if (ensinar) DedoDaDica(
+            1_700,
+            de = { projetar(0f, 0f) - Offset(0f, width * BOLA / 2) },
+            ate = { projetar(0f, 0f) + Offset(width * .08f, -width * BOLA / 2 - height * .24f) },
+        )
 
         // ---- dedo: a tela inteira vale ----
         val aprendeu by rememberUpdatedState(aoAprender)

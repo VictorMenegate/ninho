@@ -129,7 +129,7 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                     Modifier.fillMaxWidth().height(if (apertado) 60.dp else 86.dp).padding(horizontal = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     // Embaixo do número grande sobra o respiro da própria letra.
-                    verticalArrangement = Arrangement.spacedBy(if (apertado && data != null) (-7).dp else 0.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(if (data != null) (-8).dp else 0.dp, Alignment.CenterVertically),
                 ) {
                     when (faltam) {
                         null -> {
@@ -147,7 +147,7 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                             Row {
                                 Text(
                                     "$faltam", Modifier.alignByBaseline(),
-                                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp),
+                                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp),
                                     color = paleta.tinta, maxLines = 1,
                                 )
                                 Text(

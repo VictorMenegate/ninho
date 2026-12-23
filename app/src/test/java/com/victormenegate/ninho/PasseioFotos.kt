@@ -1,6 +1,9 @@
 package com.victormenegate.ninho
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +47,22 @@ class PasseioFotos : Fotos() {
         tela.mainClock.advanceTimeBy(36_000)
         denovo("passeio-chegada", 2_500)
         assertEquals(1, premios)
+    }
+
+    /** O outro sobe um nível no meio do passeio, e a chegada sobe mais um. */
+    @Test fun `a festa conta o nivel de agora, e nao o da saida`() {
+        var dele by mutableStateOf(Filhote(nome = "Golden", nasceu = 0, xp = 35, necessidades = emptyMap()))
+        foto("passeio-nivel") {
+            PasseioConteudo(
+                dele, Contrato.de(LocalContext.current), semente = 3,
+                cuidar = { Premio(15, 5, subiu = true, aprendeu = false) }, voltar = {}, outraVez = {},
+            )
+        }
+        tela.onNodeWithText("Vamos!").performClick()
+        tela.mainClock.advanceTimeBy(5_000)
+        dele = dele.copy(xp = 75)
+        tela.mainClock.advanceTimeBy(42_000)
+        tela.onNodeWithText("Nível 3!").assertExists()
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

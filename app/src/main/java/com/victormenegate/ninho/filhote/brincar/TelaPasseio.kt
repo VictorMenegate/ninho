@@ -39,6 +39,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -49,7 +50,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -73,7 +73,6 @@ import com.victormenegate.ninho.filhote.Acao
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
-import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
@@ -81,10 +80,12 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
+import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
@@ -95,8 +96,6 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -140,7 +139,7 @@ fun PasseioConteudo(
     val quando = remember { HashMap<Int, Float>() }
 
     val camadas = lembrarCamadas()
-    val osso = painterResource(R.drawable.obj_osso)
+    val bolinha = painterResource(R.drawable.obj_bolinha)
     val coracao = painterResource(R.drawable.obj_coracao)
     val borboleta = painterResource(R.drawable.obj_borboleta)
     val flor = painterResource(R.drawable.obj_flor)
@@ -161,9 +160,9 @@ fun PasseioConteudo(
         val coisa = trilha.coisas[i]
         val onde = Offset(meioPx + (coisa.x - c.x) * u, pePx - coisa.h * u)
         when (coisa.tipo) {
-            Achado.OSSO, Achado.CORACAO -> {
+            Achado.BOLINHA, Achado.CORACAO -> {
                 tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                val figura = if (coisa.tipo == Achado.OSSO) osso else coracao
+                val figura = if (coisa.tipo == Achado.BOLINHA) bolinha else coracao
                 soltas.soltar(380) { t -> desenharFigura(figura, onde - Offset(0f, t * 60.dp.toPx()), (40 + 26 * t).dp.toPx(), alfa = 1 - t) }
             }
             Achado.POCA -> {
@@ -219,7 +218,7 @@ fun PasseioConteudo(
         }
     }
 
-    val ossos by remember { derivedStateOf { estado.quantos(trilha, Achado.OSSO) } }
+    val bolinhas by remember { derivedStateOf { estado.quantos(trilha, Achado.BOLINHA) } }
     val coracoes by remember { derivedStateOf { estado.quantos(trilha, Achado.CORACAO) } }
     val chegou by remember { derivedStateOf { estado.chegou } }
 
@@ -246,7 +245,8 @@ fun PasseioConteudo(
         paisagem(camadas, andou)
         val pe = pista()
         fun naTela(x: Float) = meioPx + x * u - andou
-        casinha(naTela(trilha.comprimento + 160), pe + 6.dp.toPx(), 170.dp.toPx())
+        val chegada = naTela(trilha.comprimento + 160)
+        if (chegada < size.width + 120.dp.toPx()) casinha(chegada, pe + 6.dp.toPx(), 170.dp.toPx())
         trilha.coisas.forEachIndexed { i, coisa ->
             val x = naTela(coisa.x)
             if (x < -120.dp.toPx() || x > size.width + 120.dp.toPx()) return@forEachIndexed
@@ -255,9 +255,9 @@ fun PasseioConteudo(
             val balanca = sin(c.tempo * 4 + i)
             val alto = pe - coisa.h * u
             when (coisa.tipo) {
-                Achado.OSSO, Achado.CORACAO -> if (!feita) desenharFigura(
-                    if (coisa.tipo == Achado.OSSO) osso else coracao,
-                    Offset(x, alto + balanca * 4.dp.toPx()), 40.dp.toPx(), balanca * 8,
+                Achado.BOLINHA, Achado.CORACAO -> if (!feita) desenharFigura(
+                    if (coisa.tipo == Achado.BOLINHA) bolinha else coracao,
+                    Offset(x, alto + balanca * 4.dp.toPx()), 38.dp.toPx(), balanca * 8,
                 )
                 Achado.BORBOLETA -> desenharFigura(
                     borboleta,
@@ -323,7 +323,7 @@ fun PasseioConteudo(
         }
         AnimatedVisibility(saiu && !chegou, enter = fadeIn(), exit = fadeOut()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Contador(R.drawable.obj_osso, ossos)
+                Contador(R.drawable.obj_bolinha, bolinhas)
                 Contador(R.drawable.obj_coracao, coracoes)
             }
         }
@@ -347,7 +347,7 @@ fun PasseioConteudo(
                 style = MaterialTheme.typography.headlineSmall, color = paleta.tinta,
             )
             val espera = filhote.esperaMs(Acao.PASSEIO, contrato, remember { System.currentTimeMillis() })
-            if (espera > 0) Etiqueta("Prêmio em ${(espera + 59_999) / 60_000} min", icone = R.drawable.obj_ossinho)
+            if (espera > 0) Etiqueta("Prêmio em ${minutos(espera)}", icone = R.drawable.obj_ossinho)
         }
     }
 
@@ -360,8 +360,10 @@ fun PasseioConteudo(
     var semPremio by remember { mutableStateOf(false) }
     // Só é lido na hora de comemorar.
     val saida = remember { arrayOf(Offset.Unspecified) }
-    val nivelAntes = remember { filhote.nivel(contrato) }
+    val nivel by rememberUpdatedState(filhote.nivel(contrato))
     fun receber() = premiar.fazer({ semPremio = it == "muito-cedo"; null }) {
+        // O de agora, e não o da saída: o outro pode ter subido o nível no meio do passeio.
+        val nivelAntes = nivel
         val p = cuidar()
         premio = p
         festa.comemorar(p, nivelAntes, saida[0])
@@ -385,9 +387,9 @@ fun PasseioConteudo(
                 Text("Chegamos!", style = MaterialTheme.typography.headlineSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val tile = Modifier.weight(1f)
-                    Trouxe(ossos, "Ossos", tile, baixa) { Image(painterResource(R.drawable.obj_osso), null, Modifier.size(42.dp)) }
+                    Trouxe(bolinhas, "Bolinhas", tile, baixa) { Image(bolinha, null, Modifier.size(42.dp)) }
                     Trouxe(coracoes, "Amor", tile, baixa) { Image(coracao, null, Modifier.size(42.dp)) }
-                    Trouxe(estado.quantos(trilha, Achado.BORBOLETA), "Voos", tile, baixa) { Image(borboleta, null, Modifier.size(42.dp)) }
+                    Trouxe(estado.quantos(trilha, Achado.BORBOLETA), "Sustos", tile, baixa) { Image(borboleta, null, Modifier.size(42.dp)) }
                     if (trilha.coisas.any { it.tipo == Achado.ESQUILO }) Trouxe(1, "Esquilo", tile, baixa) {
                         Canvas(Modifier.size(42.dp)) { esquilo(size.width * .44f, size.height, size.height) }
                     } else Trouxe(1, "Flor", tile, baixa) { Image(flor, null, Modifier.size(42.dp)) }
@@ -415,6 +417,7 @@ fun PasseioConteudo(
         }
     }
 
+    if (premio != null) Confete(Modifier.fillMaxSize())
     CamadaDaFesta(festa, Modifier.fillMaxSize(), filhote.vestindo)
 }
 

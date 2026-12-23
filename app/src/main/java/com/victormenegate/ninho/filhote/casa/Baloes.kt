@@ -32,9 +32,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Acao
@@ -46,6 +48,8 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** O que ele está pensando ou dizendo. */
 data class Fala(val texto: String, @DrawableRes val figura: Int? = null)
@@ -73,9 +77,12 @@ fun oQueFez(acao: String): Pair<String, Int>? = when (Acao.entries.firstOrNull {
     null -> null
 }
 
-/** Balão de pensamento, com as bolinhas descendo para a cabeça dele, à esquerda. [curto] mostra só a figura, se houver. */
+/**
+ * Balão de pensamento, com as bolinhas descendo para a cabeça dele, à esquerda. [curto] mostra só a figura,
+ * se houver; o texto quebra de linha em [largura].
+ */
 @Composable
-fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier, curto: Boolean = false) {
+fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier, curto: Boolean = false, largura: Dp = 170.dp) {
     val boia by rememberInfiniteTransition(label = "pensamento").animateFloat(
         -1f, 1f, infiniteRepeatable(tween(1_500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "boia",
     )
@@ -87,7 +94,7 @@ fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (fala.figura != null) Image(painterResource(fala.figura), fala.texto.takeIf { curto }, Modifier.size(32.dp))
-                if (fala.figura == null || !curto) Text(fala.texto, Modifier.widthIn(max = 150.dp), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
+                if (fala.figura == null || !curto) Text(fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
             }
         }
         if (aoTocar != null) Tecla(aoTocar, tom = Papel, altura = 4.dp) { dentro() }
@@ -98,6 +105,14 @@ fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier
                 drawCircle(Color.White, 4.dp.toPx(), Offset(8.dp.toPx(), 21.dp.toPx()))
             },
         )
+    }
+}
+
+/** Põe a ponta do balão em [ponta], em pixels da tela, e puxa para a esquerda o que passaria da borda. */
+fun Modifier.saindoDe(ponta: Offset): Modifier = layout { medivel, limites ->
+    val balao = medivel.measure(limites.copy(minWidth = 0, minHeight = 0))
+    layout(balao.width, balao.height) {
+        balao.place(min(ponta.x.roundToInt(), limites.maxWidth - balao.width - 12.dp.roundToPx()), ponta.y.roundToInt() - balao.height)
     }
 }
 

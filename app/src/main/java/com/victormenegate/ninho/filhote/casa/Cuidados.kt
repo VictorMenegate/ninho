@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -57,13 +59,12 @@ import com.victormenegate.ninho.tela.pecas.Tecla
 /** Abaixo disto ele pede, e o medidor chama. */
 const val POUCO = 30
 
-/** Os quatro medidores, que são também os botões de cuidar. */
+/** Os quatro medidores, que são também os botões de cuidar. O do que ele pede, em [pior], se mexe para chamar. */
 @Composable
-fun Medidores(quanto: Map<Necessidade, Int>, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier) = Row(
+fun Medidores(quanto: Map<Necessidade, Int>, pior: Necessidade?, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
 ) {
-    val pior = quanto.minBy { it.value }.takeIf { it.value < POUCO }?.key
     for (n in listOf(Necessidade.BARRIGA, Necessidade.BANHO, Necessidade.ENERGIA, Necessidade.CARINHO)) {
         Medidor(n, quanto.getValue(n), chamando = n == pior) { aoTocar(n) }
     }
@@ -143,27 +144,35 @@ fun ColumnScope.Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, 
         Modifier.fillMaxWidth().height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        for (b in linha) BotaoFigura(
-            b.figura, b.nome, { abrir(b.rota) }, Modifier.weight(1f).fillMaxHeight(), figuraDp = 84.dp,
-            rodape = {
+        for (b in linha) Tecla({ abrir(b.rota) }, Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = b.nome }, Papel) {
+            Column(
+                Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // A corda é fina e deitada: inclinada e maior, enche o cartão como as outras.
+                val ajuste = if (b.acao == Acao.CABO) Modifier.graphicsLayer { rotationZ = -34f; scaleX = 1.3f; scaleY = 1.3f } else Modifier
+                Image(painterResource(b.figura), null, Modifier.size(84.dp).then(ajuste))
+                Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 val falta = filhote.esperaMs(b.acao, contrato, agora)
                 val premio = contrato.acoes.getValue(b.acao).ossinhos
                 when {
                     b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size}")
-                    falta > 0 -> Rodape("em ${(falta + 59_999) / 60_000} min")
+                    // Dá para brincar já; quem espera é o prêmio, por isso o ossinho fica, apagado.
+                    falta > 0 -> Rodape(minutos(falta), R.drawable.obj_ossinho, .4f)
                     else -> Rodape("+$premio", R.drawable.obj_ossinho)
                 }
-            },
-        )
+            }
+        }
     }
 }
 
 @Composable
-private fun Rodape(texto: String, figura: Int? = null) = Row(
+private fun Rodape(texto: String, figura: Int? = null, forca: Float = 1f) = Row(
     Modifier.padding(top = 2.dp).clip(CircleShape).background(paleta.fundo).padding(horizontal = 10.dp, vertical = 3.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (figura != null) Image(painterResource(figura), null, Modifier.size(20.dp))
-    Text(texto, style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
+    if (figura != null) Image(painterResource(figura), null, Modifier.size(20.dp).alpha(forca))
+    Text(texto, style = MaterialTheme.typography.labelMedium, color = if (forca < 1f) paleta.tintaFraca else paleta.tinta)
 }

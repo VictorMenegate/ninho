@@ -4,10 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
@@ -53,8 +58,9 @@ class TruquesFotos : Fotos() {
         assertEquals(emptyList<String>(), treinos)
         dele.performTouchInput { descer(); up() }
         denovo("truques-sentando", 500)
+        denovo("truques-sentado", 500)
         assertEquals(listOf("sentar"), treinos)
-        denovo("truques-petisco", 1_050)
+        denovo("truques-petisco", 550)
         // Truque novo se treina em seguida, sem pausa.
         tela.mainClock.advanceTimeBy(3_000)
         dele.performTouchInput { descer(); up() }
@@ -62,6 +68,14 @@ class TruquesFotos : Fotos() {
         assertEquals(listOf("sentar", "sentar"), treinos)
         tela.onNodeWithContentDescription("Dá a pata").performClick()
         denovo("truques-pata", 900)
+    }
+
+    /** Quem usa leitor de tela não faz gesto: ativar treina o truque da vez. */
+    @Test fun `treina sem gesto pelo leitor de tela`() {
+        abrir("truques-senta")
+        tela.onNodeWithContentDescription("Fazer um gesto em Golden").performSemanticsAction(SemanticsActions.OnClick)
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(listOf("sentar"), treinos)
     }
 
     @Test fun sabido() {
@@ -91,6 +105,12 @@ class TruquesFotos : Fotos() {
         tela.onNodeWithContentDescription("Fazer um gesto em Golden").performTouchInput { descer(); up() }
         denovo("truques-livre-sentando", 500)
         assertEquals(emptyList<String>(), treinos)
+        // E a tela diz por que não veio petisco, também no truque escolhido.
+        tela.mainClock.advanceTimeBy(3_000)
+        tela.onNodeWithContentDescription("Senta").performClick()
+        denovo("truques-descansando", 600)
+        tela.onNodeWithText("Mostrar").assertExists()
+        tela.onNode(hasText("em \\d+ s".toRegex())).assertExists()
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
@@ -99,5 +119,9 @@ class TruquesFotos : Fotos() {
         abrir("truques-baixa")
         tela.onNodeWithContentDescription("Rola, travado").performClick()
         denovo("truques-travado", 500)
+    }
+
+    private fun hasText(padrao: Regex) = SemanticsMatcher("texto $padrao") { no ->
+        no.config.getOrNull(SemanticsProperties.Text).orEmpty().any { padrao.matches(it.text) }
     }
 }

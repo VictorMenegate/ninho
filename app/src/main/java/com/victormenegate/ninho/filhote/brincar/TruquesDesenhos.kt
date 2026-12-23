@@ -1,10 +1,20 @@
 package com.victormenegate.ninho.filhote.brincar
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -14,11 +24,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.paleta
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -70,7 +83,34 @@ internal fun IconeDoTruque(truque: String, cor: Color, lado: Dp) {
     }
 }
 
-internal fun DrawScope.estrela(meio: Offset, raio: Float, cor: Color) {
+/** As [cheias] em amarelo; a que acabou de chegar dá um pulo. */
+@Composable
+internal fun Estrelas(cheias: Int, total: Int, lado: Dp, apagada: Color = paleta.macio) {
+    val pulo = remember { Animatable(1f) }
+    var antes by remember { mutableIntStateOf(cheias) }
+    LaunchedEffect(cheias) {
+        if (cheias > antes) {
+            pulo.snapTo(1.9f)
+            pulo.animateTo(1f, spring(dampingRatio = .4f, stiffness = 260f))
+        }
+        antes = cheias
+    }
+    Row(Modifier.semantics { contentDescription = "$cheias de $total estrelas" }) {
+        repeat(total) { i ->
+            Spacer(
+                Modifier.size(lado)
+                    .graphicsLayer {
+                        val escala = if (i == cheias - 1) pulo.value else 1f
+                        scaleX = escala
+                        scaleY = escala
+                    }
+                    .drawBehind { estrela(center, size.width * .4f, if (i < cheias) Mel.face else apagada) },
+            )
+        }
+    }
+}
+
+private fun DrawScope.estrela(meio: Offset, raio: Float, cor: Color) {
     val caminho = Path().apply {
         repeat(10) { i ->
             val a = i * PI.toFloat() / 5 - PI.toFloat() / 2
@@ -104,24 +144,4 @@ internal fun maoEm(caminho: List<Ponto>, ms: Long): Offset {
     val b = caminho[depois]
     val t = (ms - a.ms) / (b.ms - a.ms).coerceAtLeast(1).toFloat()
     return Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-}
-
-/** Luva branca de desenho animado, com a ponta do dedo em [ponta]. */
-internal fun DrawScope.mao(ponta: Offset, apertando: Boolean) {
-    val u = 1.dp.toPx() * if (apertando) .92f else 1f
-    val borda = Color(0xFF24304D)
-    withTransform({
-        translate(ponta.x, ponta.y)
-        rotate(-24f, Offset.Zero)
-    }) {
-        val pecas = listOf(
-            Triple(Offset(-11f, -6f), Size(22f, 56f), 11f),
-            Triple(Offset(-13f, 32f), Size(48f, 40f), 18f),
-            Triple(Offset(-25f, 40f), Size(20f, 24f), 10f),
-        )
-        // Primeiro o contorno de tudo, depois o branco por cima: fica um só desenho.
-        for ((o, s, r) in pecas) drawRoundRect(borda, (o - Offset(4f, 4f)) * u, Size(s.width + 8, s.height + 8) * u, CornerRadius((r + 4) * u))
-        for ((o, s, r) in pecas) drawRoundRect(Color.White, o * u, s * u, CornerRadius(r * u))
-        for (x in listOf(12f, 23f)) drawLine(borda, Offset(x, 36f) * u, Offset(x, 46f) * u, 3 * u, StrokeCap.Round)
-    }
 }

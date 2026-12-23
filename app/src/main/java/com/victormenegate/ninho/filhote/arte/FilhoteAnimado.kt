@@ -27,7 +27,7 @@ import com.victormenegate.ninho.tela.pecas.figuraDe
 enum class Animacao(val id: String) {
     PARADO("parado"), FELIZ("feliz"), TRISTE("triste"), DORMINDO("dormindo"), COMENDO("comendo"),
     CARINHO("carinho"), CORRENDO("correndo"), PULO("pulo"), SACUDIR("sacudir"), SENTAR("sentar"),
-    PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"),
+    PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"), EM_PE("em-pe"), SENTAR_DE_PE("sentar-de-pe"),
 }
 
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
@@ -118,14 +118,16 @@ private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
     cena.posar(this, t)
     val x = olhar.x.coerceIn(-1f, 1f)
     val y = olhar.y.coerceIn(-1f, 1f)
-    for (l in "ed") {
-        this["pupila_$l"].x += 6 * x
-        this["pupila_$l"].y += 6 * y
+    for (pupila in PUPILAS) {
+        this[pupila].x += 6 * x
+        this[pupila].y += 6 * y
     }
     this["rosto"].x += 5 * x
     this["rosto"].y += 4 * y
     this["cabeca"].graus += 4 * x
 }
+
+private val PUPILAS = arrayOf("pupila_e", "pupila_d")
 
 private class Caimento(val x: Float, val y: Float, val largura: Float, val graus: Float = 0f)
 
