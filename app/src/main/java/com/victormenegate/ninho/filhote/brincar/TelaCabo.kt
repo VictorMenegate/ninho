@@ -62,9 +62,9 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
@@ -122,7 +122,7 @@ fun CaboConteudo(
         val tranco = remember { Animatable(0f) }
         var relogio by remember { mutableStateOf(0f) }
         var vibrouEm by remember { mutableStateOf(0f) }
-
+        val boca = remember { PontoDaBoca() }
 
         // A volta da vitória: sai pela direita e reaparece pela esquerda.
         fun voltaDaVitoria(): Float? {
@@ -144,7 +144,7 @@ fun CaboConteudo(
             return tela.ponto(x + rosna, PE_Y)
         }
 
-        fun bocaDele() = peDele() + Offset((BOCA.x - .5f) * tela.width * CAO, (BOCA.y - CHAO) * tela.width * CAO)
+        fun bocaDele() = peDele() + Offset((boca.onde.x - .5f) * tela.width * CAO, (boca.onde.y - CHAO) * tela.width * CAO)
 
         Laco { dt ->
             relogio += dt
@@ -212,6 +212,7 @@ fun CaboConteudo(
             },
             filhote.vestindo,
             rodada,
+            boca = boca,
         )
 
         // ---- corda e mão ----
@@ -219,7 +220,7 @@ fun CaboConteudo(
             Modifier.fillMaxSize().drawBehind {
                 val venceu = cabo.vencedor
                 val focinho = bocaDele()
-                val altura = tela.height * PE_Y + (BOCA.y - CHAO) * size.width * CAO
+                val altura = tela.height * PE_Y + (boca.onde.y - CHAO) * size.width * CAO
                 val recuo = (tranco.value + if (venceu == null) cabo.posicao * DESLIZA else 0f) * size.width
                 val mao = Offset(size.width * .8f + recuo, altura + size.height * .025f)
                 when (venceu) {

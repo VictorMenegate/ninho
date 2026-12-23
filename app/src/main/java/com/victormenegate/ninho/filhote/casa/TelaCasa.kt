@@ -68,6 +68,9 @@ import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.Olhar
+import com.victormenegate.ninho.filhote.arte.chamarOlhar
+import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.humores
@@ -166,7 +169,8 @@ fun CasaConteudo(
     conteiMeuHumor: Boolean = true,
     recado: Recado? = null,
     aoLerRecado: (Recado) -> Unit = {},
-) = BoxWithConstraints(modifier.fillMaxSize()) {
+    olhar: Olhar = lembrarOlhar(),
+) = BoxWithConstraints(modifier.fillMaxSize().chamarOlhar(olhar)) {
     val hoje = diaDe(agora, s)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
@@ -281,6 +285,7 @@ fun CasaConteudo(
         comRecado = recado != null,
         ensinando = ensinando,
         noite = { noite },
+        olhar = olhar,
         aoTocar = recado?.let { { lendo = it; aoLerRecado(it) } },
         aoFazerCarinho = ::carinho,
     )

@@ -48,7 +48,6 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
@@ -190,6 +189,7 @@ fun BolinhaConteudo(
         }
         val lado = with(densidade) { (tela.width * CAO).toDp() }
         val buscas by remember { derivedStateOf { jogo.buscas } }
+        val naBoca by remember { derivedStateOf { jogo.fase == Fase.VOLTANDO } }
         FilhoteAnimado(
             animacao,
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(lado).graphicsLayer {
@@ -205,6 +205,7 @@ fun BolinhaConteudo(
             },
             filhote.vestindo,
             buscas,
+            segurando = if (naBoca) "bolinha" else null,
         )
 
         // ---- bola ----
@@ -212,15 +213,8 @@ fun BolinhaConteudo(
             Modifier.fillMaxSize().drawBehind {
                 val b = jogo.bola
                 val raio = size.width * BOLA / 2
-                if (jogo.fase == Fase.VOLTANDO) {
-                    val e = escalaEm(jogo.caoZ)
-                    val pe = size.projetar(jogo.caoX, jogo.caoZ)
-                    val quadro = size.width * CAO * e
-                    val x = if (jogo.paraDireita) BOCA.x else 1 - BOCA.x
-                    val pulo = abs(sin(jogo.tempo * 13f)) * quadro * .05f
-                    desenharFigura(bola, pe + Offset((x - .5f) * quadro, (BOCA.y - CHAO) * quadro - pulo), raio * 1.8f * e)
-                    return@drawBehind
-                }
+                // Na volta quem leva é ele, na boca.
+                if (jogo.fase == Fase.VOLTANDO) return@drawBehind
                 val e = if (jogo.podeLancar) 1f else escalaEm(b.z)
                 val chao = if (jogo.podeLancar) naMao() else size.projetar(b.x, b.z, b.h)
                 val (sx, sy) = if (jogo.podeLancar) 1f to 1f else deformacao(b)

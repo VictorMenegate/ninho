@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,9 +47,11 @@ import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.Olhar
+import com.victormenegate.ninho.filhote.arte.donoDoOlhar
+import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -78,11 +77,11 @@ fun FilhoteVivo(
     ensinando: Boolean = false,
     /** De 0 a 1, o quanto a noite caiu. Lida só no desenho. */
     noite: () -> Float = { 0f },
+    olhar: Olhar = lembrarOlhar(),
     /** No lugar da reação dele ao toque curto. */
     aoTocar: (() -> Unit)? = null,
     aoFazerCarinho: () -> Unit = {},
 ) = BoxWithConstraints(modifier) {
-    val lado = maxWidth
     val tremor = LocalHapticFeedback.current
     val coracao = painterResource(R.drawable.obj_coracao)
     val letras = rememberTextMeasurer()
@@ -204,16 +203,10 @@ fun FilhoteVivo(
                 if (noite() > 0) drawRect(Noite.copy(alpha = .38f * noite()), blendMode = BlendMode.SrcAtop)
             },
     ) {
-        FilhoteAnimado(mostra, Modifier.fillMaxSize(), vestindo, vez) { reacao = null }
-        if (comRecado && !dormindo) {
-            val largura = lado * .3f
-            Image(
-                painterResource(R.drawable.obj_envelope), null,
-                Modifier.offset(lado * BOCA.x - largura / 2, lado * BOCA.y - largura * .32f)
-                    .size(largura)
-                    .graphicsLayer { rotationZ = -7f + 9f * pulo.value },
-            )
-        }
+        FilhoteAnimado(
+            mostra, Modifier.fillMaxSize().donoDoOlhar(olhar), vestindo, vez, { olhar.onde },
+            segurando = if (comRecado && !dormindo) "envelope" else null,
+        ) { reacao = null }
     }
 
     // ---- dedo ----

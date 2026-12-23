@@ -131,6 +131,7 @@ private class Caimento(val x: Float, val y: Float, val largura: Float, val graus
 
 /** Entre os dentes, na cabeça em pé. */
 private val NA_BOCA = Offset(384f, 274f)
+private val NA_BOCA_LARGURA = mapOf("envelope" to 240f, "corda" to 230f)
 
 /** Medidas na cabeça em pé; servem para os três corpos, que dividem a mesma cabeça. */
 private val NA_CABECA = mapOf(
@@ -167,5 +168,5 @@ private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, Strin
         val c = if (lugar == Lugar.PESCOCO) NO_PESCOCO.getValue(corpo) else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
         add(RoupaPosta(imagemDe(contexto, item), if (lugar == Lugar.PESCOCO) "tronco" else "cabeca", c.x, c.y, c.largura, c.graus))
     }
-    if (segurando != null) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, 116f, 0f))
+    if (segurando != null) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
 }
