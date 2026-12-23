@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.tela.pecas.figuraDe
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 enum class Animacao(val id: String) {
@@ -48,6 +50,7 @@ class PontoDaBoca {
  * O golden, em qualquer tamanho, desenhado na hora. [aoAcabar] só vale para as animações que não se
  * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
  * eixo, e é lido a cada quadro. [segurando] é o objeto que ele carrega na boca ("bolinha", "corda").
+ * Com [trecho] ele fica indo e vindo só naquele pedaço da animação, sem acabar: é como segura uma pose.
  */
 @Composable
 fun FilhoteAnimado(
@@ -58,11 +61,12 @@ fun FilhoteAnimado(
     olhar: () -> Offset = { Offset.Zero },
     segurando: String? = null,
     boca: PontoDaBoca? = null,
+    trecho: ClosedFloatingPointRange<Float>? = null,
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val cena = encenar(animacao)
-    var t by remember(animacao, vez) { mutableFloatStateOf(0f) }
+    var t by remember(animacao, vez) { mutableFloatStateOf(trecho.em(0f)) }
     val acabou by rememberUpdatedState(aoAcabar)
     val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
     fun acharBoca() {
@@ -71,19 +75,19 @@ fun FilhoteAnimado(
         val pose = poses.getValue(corpo).apply { montar(cena, t, olhar()) }
         boca.onde = Boneco.de(contexto, corpo).ponto(pose, "rosto", NA_BOCA.x, NA_BOCA.y)
     }
-    LaunchedEffect(animacao, vez, boca) {
+    LaunchedEffect(animacao, vez, boca, trecho) {
         if (!ValueAnimator.areAnimatorsEnabled()) {
             // Quem desligou as animações do celular vê a pose parada, mas a brincadeira segue no mesmo tempo.
             acharBoca()
             if (!cena.volta) delay((cena.segundos * 1000).toLong())
-            acabou()
+            if (trecho == null) acabou()
             return@LaunchedEffect
         }
         val inicio = withFrameNanos { it }
         while (true) {
             val voltas = (withFrameNanos { it } - inicio) / 1e9f / cena.segundos
-            if (!cena.volta && voltas >= 1f) break
-            t = voltas % 1f
+            if (trecho == null && !cena.volta && voltas >= 1f) break
+            t = if (trecho == null) voltas % 1f else trecho.em(voltas)
             acharBoca()
         }
         t = 0f
@@ -101,6 +105,27 @@ fun FilhoteAnimado(
     )
 }
 
+/** Parte do meio, vai até uma ponta, volta e passa à outra. */
+private fun ClosedFloatingPointRange<Float>?.em(voltas: Float): Float =
+    if (this == null) 0f else (start + endInclusive) / 2 + (endInclusive - start) / 2 * sin(voltas * 2 * PI).toFloat()
+
+/** Um quadro dele direto em [tela], num quadrado de [lado] a partir do canto. O chapéu e o pulo podem passar do quadrado. */
+fun desenharFilhote(
+    contexto: Context,
+    tela: Canvas,
+    animacao: Animacao,
+    vestindo: Map<Lugar, String>,
+    lado: Float,
+    t: Float = 0f,
+    segurando: String? = null,
+) {
+    val cena = encenar(animacao)
+    val corpo = cena.corpo(t)
+    val boneco = Boneco.de(contexto, corpo)
+    val pose = boneco.novaPose().apply { montar(cena, t, Offset.Zero) }
+    boneco.desenhar(tela, lado, pose, roupasDe(contexto, corpo, vestindo, segurando))
+}
+
 /** Um quadro parado, para widget e aviso. */
 fun retratoDoFilhote(
     contexto: Context,
@@ -109,17 +134,11 @@ fun retratoDoFilhote(
     lado: Int,
     t: Float = 0f,
     segurando: String? = null,
-): Bitmap {
-    val cena = encenar(animacao)
-    val corpo = cena.corpo(t)
-    val boneco = Boneco.de(contexto, corpo)
-    val pose = boneco.novaPose().apply { montar(cena, t, Offset.Zero) }
-    return Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888).also {
-        val tela = Canvas(it)
-        // Com chapéu ele fica um pouco menor, com os pés no mesmo lugar, para o alto caber no quadro.
-        if (vestindo[Lugar.CABECA] in ALTOS) tela.scale(.86f, .86f, lado / 2f, lado * CHAO)
-        boneco.desenhar(tela, lado.toFloat(), pose, roupasDe(contexto, corpo, vestindo, segurando))
-    }
+): Bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888).also {
+    val tela = Canvas(it)
+    // Com chapéu ele fica um pouco menor, com os pés no mesmo lugar, para o alto caber no quadro.
+    if (vestindo[Lugar.CABECA] in ALTOS) tela.scale(.86f, .86f, lado / 2f, lado * CHAO)
+    desenharFilhote(contexto, tela, animacao, vestindo, lado.toFloat(), t, segurando)
 }
 
 private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
