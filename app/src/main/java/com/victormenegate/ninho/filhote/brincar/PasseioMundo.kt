@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -135,24 +136,36 @@ private fun DrawScope.calcada(topo: Float, altura: Float, rolou: Float) {
     }
 }
 
-/** A casinha do fim, com a base em [pe]. */
+/** A casinha do fim, com a base em [pe]: paredes, telhado e janelas arredondados e com luz vindo da esquerda, como as da rua. */
 internal fun DrawScope.casinha(meio: Float, pe: Float, largura: Float) {
     val l = largura
-    drawRoundRect(Color(0xFF8A5430), Offset(meio + l * .2f, pe - l * .98f), Size(l * .12f, l * .3f), CornerRadius(l * .03f))
-    drawRoundRect(Color(0xFFFFF3DC), Offset(meio - l * .4f, pe - l * .62f), Size(l * .8f, l * .62f), CornerRadius(l * .07f))
+    fun p(x: Float, y: Float) = Offset(meio + x * l, pe - y * l)
+    fun bloco(x: Float, y: Float, w: Float, h: Float, raio: Float, claro: Long, escuro: Long) = drawRoundRect(
+        Brush.horizontalGradient(listOf(Color(claro), Color(escuro)), meio + x * l, meio + (x + w) * l),
+        p(x, y + h), Size(w * l, h * l), CornerRadius(raio * l),
+    )
+    drawOval(Color.Black.copy(alpha = .2f), p(-.54f, .055f), Size(1.08f * l, .11f * l))
+    bloco(.2f, .7f, .14f, .32f, .04f, 0xFFFF7A66, 0xFFC93A30)
+    bloco(-.42f, 0f, .84f, .66f, .07f, 0xFFFFF8E8, 0xFFF1D9AE)
+    // Sombra que o beiral faz na parede.
+    drawRoundRect(Color(0x26703A10), p(-.42f, .64f), Size(.84f * l, .1f * l), CornerRadius(.03f * l))
     val telhado = Path().apply {
-        moveTo(meio - l * .52f, pe - l * .56f)
-        lineTo(meio, pe - l * 1.04f)
-        lineTo(meio + l * .52f, pe - l * .56f)
+        p(-.5f, .6f).let { moveTo(it.x, it.y) }
+        p(0f, 1.02f).let { lineTo(it.x, it.y) }
+        p(.5f, .6f).let { lineTo(it.x, it.y) }
         close()
     }
-    // A borda arredondada e a sombra embaixo dão o volume das casas pintadas.
-    drawRect(Color.Black.copy(alpha = .08f), Offset(meio - l * .4f, pe - l * .56f), Size(l * .8f, l * .08f))
-    drawPath(telhado, Color(0xFFD9483C), style = Stroke(l * .09f, join = StrokeJoin.Round))
-    drawPath(telhado, Color(0xFFF0574A))
-    drawRoundRect(Color(0xFF8A5430), Offset(meio - l * .13f, pe - l * .36f), Size(l * .26f, l * .36f), CornerRadius(l * .13f))
-    drawCircle(Color(0xFFFFC145), l * .024f, Offset(meio + l * .07f, pe - l * .17f))
-    drawCircle(Color(0xFF9CC2FF), l * .09f, Offset(meio, pe - l * .64f))
+    val vermelho = Brush.linearGradient(listOf(Color(0xFFFF7A66), Color(0xFFF0574A), Color(0xFFC93A30)), p(-.4f, .95f), p(.45f, .6f))
+    drawPath(telhado, vermelho, style = Stroke(l * .13f, join = StrokeJoin.Round))
+    drawPath(telhado, vermelho)
+    drawLine(Color.White.copy(alpha = .35f), p(-.42f, .69f), p(-.06f, .99f), l * .035f, StrokeCap.Round)
+    for (x in floatArrayOf(-.33f, .13f)) {
+        bloco(x, .25f, .2f, .22f, .05f, 0xFFFFFFFF, 0xFFE6E2F2)
+        bloco(x + .035f, .285f, .13f, .15f, .03f, 0xFFBFE6FF, 0xFF7FC0F5)
+    }
+    bloco(-.115f, 0f, .23f, .42f, .115f, 0xFFFFFFFF, 0xFFE6E2F2)
+    bloco(-.08f, 0f, .16f, .375f, .08f, 0xFF4E8BFF, 0xFF2456D6)
+    drawCircle(Color(0xFFFFC145), l * .02f, p(.045f, .17f))
 }
 
 /** Poça de lama, achatada no chão. */

@@ -39,7 +39,7 @@ class CaminhadaTest {
         val c = passear(trilha, null)
         assertTrue(c.chegou)
         assertTrue(c.quantos(trilha, Achado.POCA) > 0)
-        assertTrue(c.quantos(trilha, Achado.OSSO) > 0)
+        assertTrue(c.quantos(trilha, Achado.BOLINHA) > 0)
         assertEquals(1, c.quantos(trilha, Achado.ESQUILO) + c.quantos(trilha, Achado.FLOR))
     }
 
