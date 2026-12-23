@@ -78,6 +78,8 @@ class BrincarTest {
                 lances += novos
             }
             assertEquals(listOf(Lance.PEGOU, Lance.ENTREGOU), lances.filter { it != Lance.QUICOU })
+            // Pega no quique: no ar, a bola nunca chegaria a tocar o chão.
+            assertEquals(Lance.QUICOU, lances.first())
             assertEquals(i + 1, j.buscas)
         }
     }

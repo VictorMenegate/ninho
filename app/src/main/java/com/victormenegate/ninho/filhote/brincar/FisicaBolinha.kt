@@ -97,6 +97,9 @@ fun deformacao(b: Bola): Pair<Float, Float> {
     return 1 - estica * .6f to 1 + estica
 }
 
+/** Volume do quique, de 0 a 1: o tombo do alto é forte, o último pulinho quase não se ouve, e longe é mais baixo. */
+fun forcaDoQuique(b: Bola): Float = (b.batida / 1.6f).coerceIn(0f, 1f) * (.4f + .6f * escalaEm(b.z))
+
 enum class Fase { NA_MAO, BUSCANDO, VOLTANDO, FESTEJANDO }
 
 enum class Lance { QUICOU, PEGOU, ENTREGOU }
@@ -130,7 +133,9 @@ fun avancar(j: Busca, passo: Float): Pair<Busca, List<Lance>> {
             if (bola.quique == 0f) lances += Lance.QUICOU
             // Um instante de surpresa antes de disparar.
             val andou = if (tempo < .2f) j else correr(j, bola.x, bola.z, dt)
-            val alcancou = hypot(andou.caoX - bola.x, andou.caoZ - bola.z) < .06f && bola.h < .3f && tempo > .35f
+            // Ele chega antes e espera ela subir do primeiro quique.
+            val quicou = bola.batida > 0f && bola.quique > .12f
+            val alcancou = quicou && hypot(andou.caoX - bola.x, andou.caoZ - bola.z) < .06f && bola.h < .3f
             if (alcancou) lances += Lance.PEGOU
             andou.copy(bola = bola, fase = if (alcancou) Fase.VOLTANDO else Fase.BUSCANDO, tempo = if (alcancou) 0f else tempo) to lances
         }

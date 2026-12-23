@@ -53,7 +53,7 @@ class BrincarFotos : Fotos() {
         passar(3_500)
         assertEquals(0, cuidados)
         lancar(0f)
-        passar(1_200)
+        passar(1_400)
         denovo("bolinha-voltando", 100)
         var quadros = 0
         while (cuidados == 0 && quadros++ < 400) passar(16)
