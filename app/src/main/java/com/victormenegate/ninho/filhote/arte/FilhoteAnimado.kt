@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -35,10 +36,16 @@ const val CHAO = .92f
 /** Meio da boca, em fração do quadro, com ele sentado de frente. */
 val BOCA = Offset(.54f, .38f)
 
+/** Acompanha a boca enquanto ele se mexe: passe um destes ao [FilhoteAnimado] e leia [onde] ao desenhar. */
+class PontoDaBoca {
+    var onde by mutableStateOf(BOCA)
+        internal set
+}
+
 /**
  * O golden, em qualquer tamanho, desenhado na hora. [aoAcabar] só vale para as animações que não se
  * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
- * eixo, e é lido a cada quadro.
+ * eixo, e é lido a cada quadro. [segurando] é o objeto que ele carrega na boca ("bolinha", "corda").
  */
 @Composable
 fun FilhoteAnimado(
@@ -47,24 +54,33 @@ fun FilhoteAnimado(
     vestindo: Map<Lugar, String> = emptyMap(),
     vez: Int = 0,
     olhar: () -> Offset = { Offset.Zero },
+    segurando: String? = null,
+    boca: PontoDaBoca? = null,
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val cena = encenar(animacao)
     var t by remember(animacao, vez) { mutableFloatStateOf(0f) }
     val acabou by rememberUpdatedState(aoAcabar)
-    LaunchedEffect(animacao, vez) {
+    val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
+    fun acharBoca() {
+        if (boca == null) return
+        val corpo = cena.corpo(t)
+        val pose = poses.getValue(corpo).apply { montar(cena, t, olhar()) }
+        boca.onde = Boneco.de(contexto, corpo).ponto(pose, "rosto", NA_BOCA.x, NA_BOCA.y)
+    }
+    LaunchedEffect(animacao, vez, boca) {
         val inicio = withFrameNanos { it }
         while (true) {
             val voltas = (withFrameNanos { it } - inicio) / 1e9f / cena.segundos
             if (!cena.volta && voltas >= 1f) break
             t = voltas % 1f
+            acharBoca()
         }
         t = 0f
         acabou()
     }
-    val roupas = remember(vestindo) { Corpo.entries.associateWith { roupasDe(contexto, it, vestindo) } }
-    val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
+    val roupas = remember(vestindo, segurando) { Corpo.entries.associateWith { roupasDe(contexto, it, vestindo, segurando) } }
 
     Spacer(
         modifier.aspectRatio(1f).drawBehind {
@@ -77,7 +93,14 @@ fun FilhoteAnimado(
 }
 
 /** Um quadro parado, para widget e aviso. */
-fun retratoDoFilhote(contexto: Context, animacao: Animacao, vestindo: Map<Lugar, String>, lado: Int, t: Float = 0f): Bitmap {
+fun retratoDoFilhote(
+    contexto: Context,
+    animacao: Animacao,
+    vestindo: Map<Lugar, String>,
+    lado: Int,
+    t: Float = 0f,
+    segurando: String? = null,
+): Bitmap {
     val cena = encenar(animacao)
     val corpo = cena.corpo(t)
     val boneco = Boneco.de(contexto, corpo)
@@ -86,7 +109,7 @@ fun retratoDoFilhote(contexto: Context, animacao: Animacao, vestindo: Map<Lugar,
         val tela = Canvas(it)
         // Com chapéu ele fica um pouco menor, com os pés no mesmo lugar, para o alto caber no quadro.
         if (vestindo[Lugar.CABECA] in ALTOS) tela.scale(.86f, .86f, lado / 2f, lado * CHAO)
-        boneco.desenhar(tela, lado.toFloat(), pose, roupasDe(contexto, corpo, vestindo))
+        boneco.desenhar(tela, lado.toFloat(), pose, roupasDe(contexto, corpo, vestindo, segurando))
     }
 }
 
@@ -105,6 +128,9 @@ private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
 }
 
 private class Caimento(val x: Float, val y: Float, val largura: Float, val graus: Float = 0f)
+
+/** Entre os dentes, na cabeça em pé. */
+private val NA_BOCA = Offset(384f, 274f)
 
 /** Medidas na cabeça em pé; servem para os três corpos, que dividem a mesma cabeça. */
 private val NA_CABECA = mapOf(
@@ -126,16 +152,20 @@ private val NO_PESCOCO = mapOf(
 
 private val imagens = HashMap<String, Bitmap>()
 
-private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, String>): List<RoupaPosta> = vestindo.map { (lugar, item) ->
-    val imagem = synchronized(imagens) {
-        imagens.getOrPut(item) {
-            BitmapFactory.decodeResource(
-                contexto.resources,
-                figuraDe(contexto, "obj_" + item.replace('-', '_')),
-                BitmapFactory.Options().apply { inScaled = false },
-            )
-        }
+private fun imagemDe(contexto: Context, item: String) = synchronized(imagens) {
+    imagens.getOrPut(item) {
+        BitmapFactory.decodeResource(
+            contexto.resources,
+            figuraDe(contexto, "obj_" + item.replace('-', '_')),
+            BitmapFactory.Options().apply { inScaled = false },
+        )
     }
-    val c = if (lugar == Lugar.PESCOCO) NO_PESCOCO.getValue(corpo) else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
-    RoupaPosta(imagem, if (lugar == Lugar.PESCOCO) "tronco" else "cabeca", c.x, c.y, c.largura, c.graus)
+}
+
+private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, String>, segurando: String?): List<RoupaPosta> = buildList {
+    for ((lugar, item) in vestindo) {
+        val c = if (lugar == Lugar.PESCOCO) NO_PESCOCO.getValue(corpo) else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
+        add(RoupaPosta(imagemDe(contexto, item), if (lugar == Lugar.PESCOCO) "tronco" else "cabeca", c.x, c.y, c.largura, c.graus))
+    }
+    if (segurando != null) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, 116f, 0f))
 }

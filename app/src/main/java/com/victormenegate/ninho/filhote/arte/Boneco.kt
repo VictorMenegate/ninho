@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.compose.ui.geometry.Offset
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.toColorInt
 import org.json.JSONArray
@@ -120,8 +121,7 @@ class Boneco(json: JSONObject) {
 
     private val mundo = Matrix()
 
-    /** A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. */
-    fun desenhar(tela: Canvas, tamanho: Float, pose: Pose, roupas: List<RoupaPosta> = emptyList()) {
+    private fun articular(tamanho: Float, pose: Pose) {
         mundo.setScale(tamanho / lado, tamanho / lado)
         mundo.preTranslate(-quadroX, -quadroY)
         for (o in ossos.values) {
@@ -134,6 +134,19 @@ class Boneco(json: JSONObject) {
             o.matriz.preTranslate(-o.px, -o.py)
             o.alfa = (o.pai?.alfa ?: 1f) * j.alfa
         }
+    }
+
+    /** Onde um ponto preso a [osso] foi parar, em fração do quadro. */
+    fun ponto(pose: Pose, osso: String, x: Float, y: Float): Offset {
+        articular(1f, pose)
+        val p = floatArrayOf(x, y)
+        ossos.getValue(osso).matriz.mapPoints(p)
+        return Offset(p[0], p[1])
+    }
+
+    /** A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. */
+    fun desenhar(tela: Canvas, tamanho: Float, pose: Pose, roupas: List<RoupaPosta> = emptyList()) {
+        articular(tamanho, pose)
         formas.forEachIndexed { i, f ->
             if (i == primeiraDaCabeca) vestir(tela, roupas.filter { it.osso == "tronco" })
             val alfa = f.osso.alfa * f.alfa
