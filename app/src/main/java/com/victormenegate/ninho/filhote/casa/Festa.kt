@@ -22,10 +22,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -228,7 +229,7 @@ internal fun CenaDeFesta(
     ) {
         Confete(Modifier.fillMaxSize())
         Column(
-            Modifier.fillMaxWidth().padding(24.dp).graphicsLayer { scaleX = entrada.value; scaleY = entrada.value },
+            Modifier.fillMaxWidth().systemBarsPadding().padding(24.dp).graphicsLayer { scaleX = entrada.value; scaleY = entrada.value },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -240,7 +241,8 @@ internal fun CenaDeFesta(
             }
             FilhoteAnimado(
                 animacao,
-                Modifier.size(320.dp).drawWithCache {
+                // Quem encolhe em tela baixa é ele: o botão precisa caber inteiro.
+                Modifier.weight(1f, fill = false).widthIn(max = 320.dp).aspectRatio(1f).drawWithCache {
                     // Passa das bordas da tela: os raios saem dele, não do quadro dele.
                     val raios = raios(size.center, size.maxDimension * 4)
                     onDrawBehind { rotate(giro) { drawPath(raios, Color.White, alpha = .13f) } }

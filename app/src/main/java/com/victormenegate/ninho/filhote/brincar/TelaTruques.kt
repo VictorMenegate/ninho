@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import android.animation.ValueAnimator
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -17,8 +18,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,7 +49,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -385,22 +388,41 @@ private fun Fichas(
     val poses = remember(filhote.vestindo) {
         contrato.truques.associateWith { t ->
             val (animacao, instante) = poseDo(t.id)
-            retratoDoFilhote(contexto, animacao, filhote.vestindo, 180, instante).asImageBitmap()
+            retratoDoFilhote(contexto, animacao, filhote.vestindo, 240, instante).semSobra().asImageBitmap()
         }
     }
     // `null` é o show, a sexta ficha.
-    for (linha in (contrato.truques + null).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    for (linha in (contrato.truques + null).chunked(3)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in linha) {
             val falta = when {
                 t != null && !liberado(t) -> "Nível ${t.nivel}"
                 t == null && contrato.truques.none { filhote.sabe(it.id, contrato) } -> "Aprenda 1"
                 else -> null
             }
-            Ficha(t?.nome ?: "Show", t?.let(poses::getValue), escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f), rodape = { apagada ->
+            Ficha(t?.nome ?: "Show", t?.let(poses::getValue), escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f).fillMaxHeight(), rodape = { apagada ->
                 if (t != null) Estrelas(filhote.estrelas(t, contrato), contrato.vezesParaAprender, 15.dp, apagada)
             }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "No nível ${t.nivel}" else "Aprenda um truque") }
         }
     }
+}
+
+/** Só o desenho: deitado ele ocupa um terço do quadro, e na ficha viraria um borrãozinho. */
+private fun Bitmap.semSobra(): Bitmap {
+    val linha = IntArray(width)
+    var esquerda = width
+    var direita = 0
+    var alto = height
+    var baixo = 0
+    for (y in 0 until height) {
+        getPixels(linha, 0, width, 0, y, width, 1)
+        for (x in linha.indices) if (linha[x] ushr 24 > 16) {
+            esquerda = minOf(esquerda, x)
+            direita = maxOf(direita, x)
+            alto = minOf(alto, y)
+            baixo = y
+        }
+    }
+    return Bitmap.createBitmap(this, esquerda, alto, direita - esquerda + 1, baixo - alto + 1)
 }
 
 /** Ele fazendo o truque, no melhor instante. */
@@ -421,7 +443,12 @@ private fun Ficha(
     val travada = falta != null
     Tecla(
         aoTocar,
-        modifier.height(112.dp).semantics { contentDescription = if (travada) "$nome, travado" else nome },
+        // Com a letra do aparelho grande, a ficha cresce.
+        modifier.heightIn(min = 112.dp).semantics {
+            contentDescription = if (travada) "$nome, travado" else nome
+            selected = escolhida
+            if (falta != null) stateDescription = falta
+        },
         tom,
     ) {
         Column(
@@ -429,13 +456,13 @@ private fun Ficha(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(contentAlignment = Alignment.BottomEnd) {
-                val lado = Modifier.size(54.dp)
-                // Travada, só a silhueta: dá para ver o que vem e que ainda não é dele.
-                val sombra = if (travada) ColorFilter.tint(paleta.macio) else null
-                if (pose != null) Image(pose, null, lado, colorFilter = sombra) else Image(pintura(R.drawable.obj_estrela), null, lado.padding(4.dp), colorFilter = sombra)
+                val quadro = Modifier.size(82.dp, 54.dp)
+                // Travada, ele aparece apagado: dá para ver o que vem e que ainda não é dele.
+                val forca = if (travada) .38f else 1f
+                if (pose != null) Image(pose, null, quadro, alpha = forca) else Image(pintura(R.drawable.obj_estrela), null, quadro, alpha = forca)
                 if (travada) Cadeado(paleta.tintaFraca, 24.dp)
                 // Sentado e falando são quase a mesma pose.
-                else if (late) Text("Au!", Modifier.align(Alignment.TopEnd).offset(14.dp), style = MaterialTheme.typography.labelMedium, color = tom.texto)
+                else if (late) Text("Au!", Modifier.align(Alignment.TopEnd).offset(10.dp), style = MaterialTheme.typography.labelMedium, color = tom.texto)
             }
             Text(
                 nome, style = MaterialTheme.typography.labelMedium,
