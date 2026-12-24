@@ -21,6 +21,7 @@ import com.victormenegate.ninho.loja.lerMiniaturas
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.recados.RecadoConteudo
+import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -114,6 +115,7 @@ class LojaFotos : Fotos() {
     private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
     private val bilhetes = listOf(
         Recado("3", "ana", "Deixei chocolate na gaveta de cima, não conta pra ninguém", agora, false),
+        Recado("4", "beto", "Cheguei", agora - 1_800_000, false),
         Recado("2", "beto", "Saudade", agora - 3_600_000, true),
         Recado("1", "ana", "Cheguei bem", agora - 90_000_000, true),
     )
@@ -122,7 +124,10 @@ class LojaFotos : Fotos() {
 
     @Composable
     private fun Recados(s: Sessao.Juntos, lista: List<Recado>) =
-        RecadoConteudo(s, lista, mapOf(Lugar.CABECA to "laco"), { _, texto -> mandados += texto }, { saidas++ })
+        RecadoConteudo(
+            s, lista, mapOf(Lugar.CABECA to "laco"), { _, texto -> mandados += texto }, { saidas++ },
+            fechados = lista.fechados(s, emptySet()),
+        )
 
     @Test fun recado() {
         foto("recado-cheio") { Recados(ana, bilhetes) }

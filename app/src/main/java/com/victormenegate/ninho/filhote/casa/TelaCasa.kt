@@ -1,6 +1,5 @@
 package com.victormenegate.ninho.filhote.casa
 
-import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -29,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +72,8 @@ import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
-import com.victormenegate.ninho.recados.marcarVisto
+import com.victormenegate.ninho.recados.fechados
+import com.victormenegate.ninho.recados.lembrarAbertos
 import com.victormenegate.ninho.recados.recados
 import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.pecas.Esperando
@@ -90,17 +89,14 @@ import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     val contexto = LocalContext.current
-    val escopo = rememberCoroutineScope()
     val contrato = remember { Contrato.de(contexto) }
 
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -121,8 +117,7 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     // `null` enquanto não chegou, para o convite não piscar em quem já contou.
     val humoresDeHoje by aoVivo<List<HumorDoDia>?>(s, "humores $hoje", null) { humores(s, dias = 1) }
     val bilhetes by aoVivo(s, "recados", emptyList()) { recados(s) }
-    // Quem já abriu não vê de novo, mesmo que o servidor demore a marcar.
-    var abertos by remember { mutableStateOf(emptySet<String>()) }
+    val abertos = lembrarAbertos(s, bilhetes)
 
     val ele = filhote
     if (ele == null) {
@@ -138,19 +133,8 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
         data = datas.porPerto(hoje).firstOrNull { it.proxima(hoje) != null },
         humorDoOutro = humoresDeHoje?.firstOrNull { it.autor == s.outroUid && it.dia == hoje }?.humor,
         conteiMeuHumor = humoresDeHoje?.any { it.autor == s.uid && it.dia == hoje } ?: true,
-        recado = bilhetes.lastOrNull { it.autor == s.outroUid && !it.visto && it.id !in abertos },
-        aoLerRecado = { recado ->
-            abertos = abertos + recado.id
-            escopo.launch {
-                try {
-                    marcarVisto(recado.id)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("TelaCasa", "marcando recado", e)
-                }
-            }
-        },
+        recado = bilhetes.fechados(s, abertos.ids).lastOrNull(),
+        aoLerRecado = abertos::abrir,
     )
 }
 
