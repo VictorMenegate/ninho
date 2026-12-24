@@ -40,6 +40,7 @@ import com.victormenegate.ninho.filhote.brincar.TelaBanho
 import com.victormenegate.ninho.filhote.brincar.TelaBolinha
 import com.victormenegate.ninho.filhote.brincar.TelaCabo
 import com.victormenegate.ninho.filhote.brincar.TelaComer
+import com.victormenegate.ninho.filhote.brincar.TelaEsconde
 import com.victormenegate.ninho.filhote.brincar.TelaPasseio
 import com.victormenegate.ninho.filhote.brincar.TelaTruques
 import com.victormenegate.ninho.filhote.casa.TelaCasa
@@ -122,6 +123,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
                 Rota.CABO -> TelaCabo(s, nav)
                 Rota.PASSEIO -> TelaPasseio(s, nav)
                 Rota.TRUQUES -> TelaTruques(s, nav)
+                Rota.ESCONDE -> TelaEsconde(s, nav)
             }
         }
     }
