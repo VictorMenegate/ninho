@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -58,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Premio
-import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
@@ -71,12 +67,11 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
-import com.victormenegate.ninho.tela.pecas.BotaoRedondo
-import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
@@ -101,16 +96,13 @@ private enum class Parte(val nome: String, val figura: Int) {
     VALES("Vales", R.drawable.obj_presente),
 }
 
-private enum class Assunto { PEDIR, DESISTIR, OFERECER, TIRAR, TROCAR, USAR }
+internal enum class Assunto { PEDIR, DESISTIR, OFERECER, TIRAR, TROCAR, USAR }
 
 /**
  * A folha aberta por cima da tela, uma de cada vez. [sobre] é o id de que a pergunta fala, ou o título
  * com que o formulário já abre. Só textos, para a folha continuar aberta quando a tela gira.
  */
 private data class Aberta(val assunto: Assunto, val sobre: String) : Serializable
-
-/** Com mais que isso esperando a outra pessoa, as ideias só empurrariam a lista. */
-private const val POUCOS = 2
 
 /** Ganhos confirmados depois de [vistoAte] fazem festa; [aoVerGanhos] recebe até onde já se viu. */
 @Composable
@@ -126,9 +118,7 @@ fun PedidosConteudo(
 ) {
     var parte by rememberSaveable { mutableStateOf(Parte.PEDIDOS) }
     var aberta by rememberSaveable { mutableStateOf<Aberta?>(null) }
-    var historico by rememberSaveable { mutableStateOf(false) }
-    var devidos by rememberSaveable { mutableStateOf(false) }
-    var usados by rememberSaveable { mutableStateOf(false) }
+    val dobras = rememberSaveable { mutableStateOf(emptySet<String>()) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var festaDoVale by remember { mutableStateOf<FestaDoVale?>(null) }
     var ganhei by remember { mutableIntStateOf(0) }
@@ -142,7 +132,7 @@ fun PedidosConteudo(
     val gasto = lembrarFesta()
     val meuContador = remember { arrayOf(Offset.Unspecified) }
     val cartaoDoGanho = remember { arrayOf(Offset.Unspecified) }
-    val listaDePedidos = rememberLazyListState()
+    val rolagem = rememberLazyListState()
 
     val novos = ganhosDesde(vistoAte, s.uid, pedidos)
     val chegando = novos.sumOf { it.ossinhos }
@@ -151,7 +141,7 @@ fun PedidosConteudo(
         ganhei = chegando
         delay(100)
         // Quem entra no alto de uma lista com chaves fica escondido acima dela.
-        if (parte == Parte.PEDIDOS) listaDePedidos.animateScrollToItem(0)
+        if (parte == Parte.PEDIDOS) rolagem.animateScrollToItem(0)
         meuGanho.comemorar(soOssinhos(chegando), 0, cartaoDoGanho[0], calada = true)
         // O contador só sobe quando os ossinhos chegam nele.
         delay(900)
@@ -189,8 +179,6 @@ fun PedidosConteudo(
         tentar(acao)
     }
 
-    fun botao(id: String) = if (!tarefa.ocupada) Botao.LIGADO else if (tocado == id) Botao.ESPERANDO else Botao.PARADO
-
     fun abrir(assunto: Assunto, sobre: String = "") {
         tarefa.erro = null
         aberta = Aberta(assunto, sobre)
@@ -206,116 +194,41 @@ fun PedidosConteudo(
         }
     }
 
-    fun confirmar(p: Pedido, de: Offset) = noCartao(p.id) {
-        acoes.confirmar(p.id, true)
-        tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-        ganhoDoOutro.comemorar(soOssinhos(p.ossinhos), 0, de)
-        aviso = "+${p.ossinhos} para ${s.outroNome}"
-    }
-
     val paraVoce = paraVoce(s.uid, pedidos, guardados)
-    val comOutro = pedidos.filter {
-        (it.de == s.uid && it.estado == Estado.ABERTO) || (it.para == s.uid && it.estado == Estado.FEITO)
-    }
-
-    fun LazyListScope.partePedidos() {
-        val feitos = pedidos.filter { it.estado == Estado.CONFIRMADO }
-        val sossego = paraVoce.quantos == 0
-        if (ganhei > 0) item(key = "ganhei") {
-            Ganhei(ganhei, s, Modifier.onGloballyPositioned { cartaoDoGanho[0] = it.boundsInRoot().center })
-        }
-        if (!sossego) titulo("Para você")
-        else if (pedidos.isEmpty()) item { Sossego(Animacao.SENTAR, "Peça algo.\n${s.outroNome} faz e ganha ossinhos.") }
-        else if (ganhei == 0) item { Sossego(Animacao.FELIZ, "Tudo em dia!", if (comOutro.size > POUCOS) 84.dp else 150.dp) }
-
-        items(paraVoce.cumprir, key = { it.id }) { g ->
-            Fazer("${s.outroNome} quer agora", g.titulo, s.corDoOutro, botao(g.id), {
-                noCartao(g.id) {
-                    acoes.cumprir(g.id)
-                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                    Sons.tocar(Som.CERTO)
-                    aviso = "Mimo entregue!"
-                }
-            }) { Etiqueta("Vale", cor = Color.White, corDoTexto = Papel.texto, icone = R.drawable.obj_presente) }
-        }
-        items(paraVoce.conferir, key = { it.id }) { p ->
-            Conferir(p, s, botao(p.id), { de -> confirmar(p, de) }) {
-                noCartao(p.id) {
-                    acoes.confirmar(p.id, false)
-                    aviso = "Voltou para ${s.outroNome}"
-                }
+    val mao = NosCartoes(
+        estado = { id -> if (!tarefa.ocupada) Botao.LIGADO else if (tocado == id) Botao.ESPERANDO else Botao.PARADO },
+        fazer = { p ->
+            noCartao(p.id) {
+                acoes.fazer(p.id)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.ENVIO)
+                aviso = "Agora é com ${s.outroNome}"
             }
-        }
-        items(paraVoce.fazer, key = { it.id }) { p ->
-            Fazer("${s.outroNome} pediu", p.titulo, s.corDoOutro, botao(p.id), {
-                noCartao(p.id) {
-                    acoes.fazer(p.id)
-                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                    Sons.tocar(Som.ENVIO)
-                    aviso = "Agora é com ${s.outroNome}"
-                }
-            }, nota = "Quase! Falta um tiquinho.".takeIf { p.devolvido }) { Ganho(p.ossinhos) }
-        }
-
-        if (comOutro.isNotEmpty()) titulo("Com ${s.outroNome}")
-        items(comOutro, key = { it.id }) { p ->
-            Esperando(p, s, if (p.de == s.uid) ({ abrir(Assunto.DESISTIR, p.id) }) else null)
-        }
-        if (sossego && comOutro.size <= POUCOS) {
-            titulo("Que tal pedir?")
-            val ideias = PEDIDOS_PRONTOS.filter { i -> i.figura != null && comOutro.none { it.titulo == i.titulo } }
-            items(ideias.take(if (comOutro.isEmpty()) 3 else 2), key = { it.titulo }) { IdeiaDePedido(it) { abrir(Assunto.PEDIR, it.titulo) } }
-        }
-        if (feitos.isNotEmpty()) item { Recolhido("Feitos", feitos.size, historico) { historico = !historico } }
-        if (historico) items(feitos, key = { it.id }) { p -> Feito(p.titulo, "${s.nomeDe(p.para)} ganhou ${p.ossinhos}", p.para, s) }
-    }
-
-    fun LazyListScope.parteVales() {
-        val doOutro = vales.filter { it.de == s.outroUid }
-        val meus = vales.filter { it.de == s.uid }
-        val tenho = guardados.filter { it.para == s.uid && it.uso == Uso.GUARDADO }
-        val cobrei = guardados.filter { it.para == s.uid && it.uso == Uso.COBRADO }
-        val devo = guardados.filter { it.de == s.uid && it.uso == Uso.GUARDADO }
-        val gastos = guardados.filter { it.uso == Uso.CUMPRIDO }
-        val dele = s.corDoOutro.forte
-
-        if (vales.isEmpty() && guardados.isEmpty()) item { Sossego(Animacao.SENTAR, "Ofereça um mimo.\n${s.outroNome} troca por ossinhos.") }
-        if (tenho.isNotEmpty() || cobrei.isNotEmpty()) titulo("Guardados")
-        items(cobrei, key = { it.id }) { g ->
-            Cupom("${s.outroNome} já sabe", g.titulo, dele.face, dele.quina) { Rosto(s.outroNome, s.corDoOutro, lado = 44.dp) }
-        }
-        items(tenho, key = { it.id }) { g ->
-            Cupom("De ${s.outroNome}", g.titulo, dele.face, dele.quina) { BotaoDoCupom("Usar") { abrir(Assunto.USAR, g.id) } }
-        }
-        if (doOutro.isNotEmpty()) titulo("De ${s.outroNome}")
-        items(doOutro, key = { it.id }) { v ->
-            val falta = v.preco - s.ossinhos
-            when {
-                tenho.any { it.vale == v.id } -> Cupom("Já está guardado", v.titulo, dele.face, dele.quina) {
-                    Image(pintura(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
-                }
-                falta > 0 -> Cupom(
-                    "${s.ossinhos} de ${v.preco}", v.titulo, dele.face, dele.quina, progresso = s.ossinhos / v.preco.toFloat(),
-                ) { PrecoLonge(v.preco, falta, s.corDoOutro) }
-                else -> Cupom("Para trocar", v.titulo, dele.face, dele.quina) { Preco(v.preco) { abrir(Assunto.TROCAR, v.id) } }
+        },
+        confirmar = { p, de ->
+            noCartao(p.id) {
+                acoes.confirmar(p.id, true)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                ganhoDoOutro.comemorar(soOssinhos(p.ossinhos), 0, de)
+                aviso = "+${p.ossinhos} para ${s.outroNome}"
             }
-        }
-        if (meus.isNotEmpty()) titulo("Você oferece")
-        items(meus, key = { it.id }) { v ->
-            val cor = s.minhaCor
-            Cupom(contar(v.preco, "ossinho", "ossinhos"), v.titulo, cor.macio, cor.forte.face, cor.tinta) {
-                BotaoRedondo(R.drawable.ic_lixo, "Tirar ${v.titulo}", { abrir(Assunto.TIRAR, v.id) }, lado = 48.dp)
+        },
+        devolver = { p ->
+            noCartao(p.id) {
+                acoes.confirmar(p.id, false)
+                aviso = "Voltou para ${s.outroNome}"
             }
-        }
-        if (meus.isEmpty()) {
-            titulo("Que tal oferecer?")
-            items(VALES_PRONTOS.take(3), key = { it.titulo }) { IdeiaDeVale(it) { abrir(Assunto.OFERECER, it.titulo) } }
-        }
-        if (devo.isNotEmpty()) item { Recolhido("${s.outroNome} guardou", devo.size, devidos) { devidos = !devidos } }
-        if (devidos) items(devo, key = { it.id }) { g -> Feito(g.titulo, "Ainda não usou", s.outroUid, s) }
-        if (gastos.isNotEmpty()) item { Recolhido("Usados", gastos.size, usados) { usados = !usados } }
-        if (usados) items(gastos, key = { it.id }) { g -> Feito(g.titulo, "${s.nomeDe(g.para)} usou", g.para, s) }
-    }
+        },
+        cumprir = { g ->
+            noCartao(g.id) {
+                acoes.cumprir(g.id)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.CERTO)
+                aviso = "Mimo entregue!"
+            }
+        },
+        abrir = ::abrir,
+    )
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -333,10 +246,16 @@ fun PedidosConteudo(
                 Box {
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        if (qual == Parte.PEDIDOS) listaDePedidos else rememberLazyListState(),
+                        if (qual == Parte.PEDIDOS) rolagem else rememberLazyListState(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) { if (qual == Parte.PEDIDOS) partePedidos() else parteVales() }
+                    ) {
+                        if (qual == Parte.VALES) listaDeVales(s, vales, guardados, dobras, ::abrir)
+                        else listaDePedidos(
+                            s, pedidos, paraVoce, ganhei,
+                            Modifier.onGloballyPositioned { cartaoDoGanho[0] = it.boundsInRoot().center }, dobras, mao,
+                        )
+                    }
                     // A lista some aos poucos atrás do botão, em vez de parar numa linha reta.
                     Spacer(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
@@ -372,58 +291,76 @@ fun PedidosConteudo(
         CamadaDaFesta(gasto, Modifier.matchParentSize())
     }
 
-    val folha = aberta ?: return
-    val fechar = {
-        aberta = null
-        tarefa.erro = null
-    }
-
-    @Composable
-    fun FolhaDaPergunta(titulo: String, botao: String, tom: Tom, sim: suspend () -> Unit) =
-        FolhaDeBaixo(fechar, titulo) { Pergunta(botao, tom, tarefa, fechar) { naFolha(sim) } }
-
-    when (folha.assunto) {
-        Assunto.PEDIR -> FolhaDeBaixo(fechar, "Pedir a ${s.outroNome}") {
-            NovoPedido(folha.sobre, tarefa) { id, titulo, tamanho ->
-                naFolha {
-                    acoes.pedir(id, titulo, tamanho)
-                    tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                    Sons.tocar(Som.ENVIO)
-                    aviso = "Pedido enviado"
-                }
+    FolhaAberta(
+        aberta ?: return, s, vales, guardados, tarefa,
+        fechar = { aberta = null; tarefa.erro = null },
+        pedir = { id, titulo, tamanho ->
+            naFolha {
+                acoes.pedir(id, titulo, tamanho)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.ENVIO)
+                aviso = "Pedido enviado"
             }
-        }
-        Assunto.DESISTIR -> FolhaDaPergunta("Desistir desse pedido?", "Desistir", Coral) { acoes.apagar(folha.sobre) }
-        Assunto.OFERECER -> FolhaDeBaixo(fechar, "Criar vale") {
-            NovoVale(folha.sobre, tarefa) { titulo, preco -> naFolha { acoes.oferecer(titulo, preco) } }
-        }
-        Assunto.TIRAR -> FolhaDaPergunta("Tirar esse vale?", "Tirar", Coral) { acoes.tirarVale(folha.sobre) }
-        Assunto.TROCAR -> {
-            val v = vales.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
-            FolhaDaPergunta("Trocar ${v.preco} ossinhos?", "Trocar", Mel) {
+        },
+        desistir = { naFolha { acoes.apagar(it) } },
+        oferecer = { titulo, preco -> naFolha { acoes.oferecer(titulo, preco) } },
+        tirar = { naFolha { acoes.tirarVale(it) } },
+        trocar = { v ->
+            naFolha {
                 acoes.comprar(v.id)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 festaDoVale = FestaDoVale("É seu!", v.titulo, "De ${s.outroNome}", s.corDoOutro)
                 gasto.comemorar(soOssinhos(v.preco), 0, meuContador[0])
             }
-        }
-        Assunto.USAR -> {
-            val g = guardados.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
-            FolhaDaPergunta("Usar agora?", "Usar", paleta.forte) {
+        },
+        usar = { g ->
+            naFolha {
                 acoes.usar(g.id)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 Sons.tocar(Som.PREMIO)
                 festaDoVale = FestaDoVale("Aproveite!", g.titulo, "${s.outroNome} já sabe", s.corDoOutro)
             }
+        },
+    )
+}
+
+@Composable
+private fun FolhaAberta(
+    folha: Aberta,
+    s: Sessao.Juntos,
+    vales: List<Vale>,
+    guardados: List<Guardado>,
+    tarefa: Tarefa,
+    fechar: () -> Unit,
+    pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit,
+    desistir: (pedido: String) -> Unit,
+    oferecer: (titulo: String, preco: Int) -> Unit,
+    tirar: (vale: String) -> Unit,
+    trocar: (Vale) -> Unit,
+    usar: (Guardado) -> Unit,
+) {
+    @Composable
+    fun Perguntar(titulo: String, botao: String, tom: Tom, sim: () -> Unit) =
+        FolhaDeBaixo(fechar, titulo) { Pergunta(botao, tom, tarefa, fechar, sim) }
+
+    when (folha.assunto) {
+        Assunto.PEDIR -> FolhaDeBaixo(fechar, "Pedir a ${s.outroNome}") { NovoPedido(s, folha.sobre, tarefa, pedir) }
+        Assunto.DESISTIR -> Perguntar("Desistir desse pedido?", "Desistir", Coral) { desistir(folha.sobre) }
+        Assunto.OFERECER -> FolhaDeBaixo(fechar, "Criar vale") { NovoVale(folha.sobre, tarefa, oferecer) }
+        Assunto.TIRAR -> Perguntar("Tirar esse vale?", "Tirar", Coral) { tirar(folha.sobre) }
+        // O vale pode sumir com a pergunta aberta: a outra pessoa tirou.
+        Assunto.TROCAR -> {
+            val v = vales.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
+            Perguntar("Trocar ${v.preco} ossinhos?", "Trocar", Mel) { trocar(v) }
+        }
+        Assunto.USAR -> {
+            val g = guardados.firstOrNull { it.id == folha.sobre } ?: return LaunchedEffect(folha) { fechar() }
+            Perguntar("Usar agora?", "Usar", paleta.forte) { usar(g) }
         }
     }
 }
 
 internal fun soOssinhos(quantos: Int) = Premio(xp = 0, ossinhos = quantos, subiu = false, aprendeu = false)
-
-private fun LazyListScope.titulo(texto: String) = item(key = texto) {
-    Text(texto, Modifier.padding(start = 6.dp, top = 6.dp), style = MaterialTheme.typography.titleMedium)
-}
 
 /** Os meus ossinhos abrem a loja. Os da outra pessoa são para onde o prêmio dela voa. */
 @Composable

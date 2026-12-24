@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -131,6 +132,14 @@ class PedidosFotos : Fotos() {
         )
     }
 
+    /** Um pedido só não pode deixar a tela mais pobre que a vazia: dá para devolver outro com um toque. */
+    @Test fun umSo() {
+        foto("pedidos-um-so") { Tela(ana, listOf(pedidos[0]), emptyList(), emptyList()) }
+        tela.onNodeWithText("Que tal pedir?").assertExists()
+        // O que a outra pessoa acabou de pedir não é ideia para pedir de volta.
+        tela.onAllNodesWithText("Buscar o bolo").assertCountEquals(1)
+    }
+
     @Test fun vazio() = foto("pedidos-vazio-roxo", Paleta.ROXO) { Tela(beto, emptyList(), emptyList(), emptyList()) }
 
     @Test fun vales() {
@@ -156,7 +165,7 @@ class PedidosFotos : Fotos() {
             Box(Modifier.background(Color.White)) { conteudo() }
         }
 
-    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido("", lembrarTarefa()) { _, _, _ -> } } } }
+    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido(ana, "", lembrarTarefa()) { _, _, _ -> } } } }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun novoVale() = foto("vales-novo-baixo", Paleta.ROXO) { Folha { ConteudoDaFolha("Criar vale") { NovoVale("", lembrarTarefa()) { _, _ -> } } } }
