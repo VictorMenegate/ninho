@@ -234,7 +234,9 @@ fun CaboConteudo(
                 val mao = Offset(size.width * .8f + recuo, altura + size.height * .025f)
                 when (venceu) {
                     null -> {
-                        corda(focinho, mao, if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx(), noDe = true)
+                        // Mordida: a corda some dentro da boca, com nó e tudo.
+                        drawCircle(DENTRO_DA_BOCA, 13.dp.toPx(), focinho)
+                        corda(focinho, mao, if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx())
                         mao(mao, s)
                     }
                     // Sobrou na mão, balançando.
@@ -370,6 +372,7 @@ private fun RowScope.Forca(s: Sessao.Juntos, posicao: () -> Float) {
 }
 
 private val AZUL_DA_CORDA = Tom(Color(0xFF6CC3F5), Color(0xFF3D93CB))
+private val DENTRO_DA_BOCA = Color(0xFF4A1A1C)
 private val FIOS = listOf(Coral.face, Creme, AZUL_DA_CORDA.face, Creme)
 
 /** O brinquedo: fios trançados de [de] até [ate], com [barriga] de folga e um nó nas pontas soltas. */
