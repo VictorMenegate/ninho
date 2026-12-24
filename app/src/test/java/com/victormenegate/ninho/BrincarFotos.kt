@@ -73,9 +73,18 @@ class BrincarFotos : Fotos() {
         }
         umaRodada()
         assertEquals(1, cuidados)
-        tela.onNodeWithText("Sem ossinho agora").assertExists()
         denovo("bolinha-espera-3")
-        passar(4_000)
+        tela.onNodeWithText("Ossinho em 8\u00A0min").assertExists()
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+    }
+
+    @Test fun `na espera, brincar sem internet nao da aviso`() {
+        montar {
+            BolinhaConteudo(ana, filhote.copy(ultimas = mapOf("bolinha" to agora - 120_000)), Contrato.de(LocalContext.current), agora, {}, { cuidados++; error("sem internet") })
+        }
+        passar(800)
+        umaRodada()
+        assertEquals(1, cuidados)
         tela.onNodeWithText("Ossinho em 8\u00A0min").assertExists()
         tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
     }

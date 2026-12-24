@@ -174,6 +174,8 @@ internal fun Patio(
     cuidar: suspend () -> Premio,
     modifier: Modifier = Modifier,
     @DrawableRes fundo: Int = R.drawable.cenario_quintal,
+    /** A altura da tela de onde o prêmio sai. A de sempre é acima da cabeça dele: do meio, ele nasceria na cara. */
+    premioEm: Float = .36f,
     placar: @Composable RowScope.(Patio) -> Unit,
     jogo: @Composable BoxWithConstraintsScope.(Patio) -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
@@ -189,8 +191,7 @@ internal fun Patio(
             tarefa.erro = null
         }
     }
-    // Acima da cabeça dele: do meio da tela o prêmio nasceria na cara.
-    val deOnde = Offset(constraints.maxWidth / 2f, constraints.maxHeight * .36f)
+    val deOnde = Offset(constraints.maxWidth / 2f, constraints.maxHeight * premioEm)
     // Quem sabe se já dá é o servidor: com o relógio daqui errado, a conta da espera também está.
     patio.premiar = {
         patio.devendo = acao != null && falta == 0L
@@ -232,7 +233,8 @@ internal fun Patio(
                 Text("${s.ossinhos}", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
             }
         }
-        val aviso = patio.erro ?: if (falta > 0) "Ossinho em ${minutos(falta)}" else null
+        // Na espera ninguém conta com o prêmio: dizer que faltou internet só assustaria.
+        val aviso = if (falta > 0) "Ossinho em ${minutos(falta)}" else patio.erro
         if (aviso != null) Etiqueta(aviso, cor = Color.White, icone = R.drawable.obj_ossinho)
         if (patio.devendo && !patio.ocupado) BotaoGordo("Pegar prêmio", patio.premiar, icone = R.drawable.obj_ossinho)
     }

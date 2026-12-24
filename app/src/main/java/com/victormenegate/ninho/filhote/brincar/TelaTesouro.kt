@@ -212,6 +212,8 @@ fun TesouroConteudo(
             }
         },
         modifier = modifier,
+        // Sai de dentro do baú, e não de cima do nome do que se ganhou.
+        premioEm = .62f,
         placar = { patio ->
             Box(Modifier.weight(1f), Alignment.Center) {
                 val meta = Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)
@@ -481,6 +483,8 @@ private fun Cavar(
     if (ensinar && intacta) DedoDaDica(1_000, de = { quintal.cova - Offset(u * .24f, 0f) }, ate = { quintal.cova + Offset(u * .24f, 0f) })
     fun cavou(quanto: Float, onde: Offset) {
         val antes = caca()
+        // O dedo ainda esfrega um instante depois de o baú aparecer.
+        if (antes.etapa != EtapaDoTesouro.CAVANDO) return
         val novo = cavar(antes, quanto)
         mudar(novo)
         if (novo.camadas != antes.camadas) {
