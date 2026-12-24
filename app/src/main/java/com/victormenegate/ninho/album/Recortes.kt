@@ -27,6 +27,7 @@ import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.pecas.figuraDe
+import java.lang.ref.SoftReference
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -56,6 +57,14 @@ class Recortes(private val contexto: Context, private val lado: Int = 256) {
 
     private suspend fun recorte(f: Figurinha, colada: Boolean, lado: Int) =
         withContext(Dispatchers.Default) { recortar(contexto, f.arte, colada, lado).asImageBitmap() }
+
+    companion object {
+        /** Os de antes, para a parede reabrir pronta. Se faltar memória, o sistema os leva. */
+        private var guardados = SoftReference<Recortes>(null)
+
+        fun de(contexto: Context): Recortes =
+            guardados.get() ?: Recortes(contexto.applicationContext).also { guardados = SoftReference(it) }
+    }
 }
 
 /** Quanto da figurinha é o desenho; em volta vão a borda e a sombra. */
@@ -116,9 +125,9 @@ private fun Canvas.imprimir(contexto: Context, arte: Arte, lado: Float) = when (
 /** Corta a sobra em volta dele: deitado, ele ficaria pequeno e no pé da figurinha. */
 private fun Bitmap.noMeio(): Bitmap {
     val pontos = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
-    val cheios = pontos.indices.filter { pontos[it] ushr 24 > 40 }
-    if (cheios.isEmpty()) return this
-    val area = Rect(cheios.minOf { it % width }, cheios.first() / width, cheios.maxOf { it % width } + 1, cheios.last() / width + 1)
+    val area = Rect()
+    for (y in 0 until height) for (x in 0 until width) if (pontos[y * width + x] ushr 24 > 40) area.union(x, y, x + 1, y + 1)
+    if (area.isEmpty) return this
     val maior = maxOf(area.width(), area.height())
     val saida = createBitmap(maior, maior)
     Canvas(saida).drawBitmap(this, (maior - area.width()) / 2f - area.left, (maior - area.height()) / 2f - area.top, null)

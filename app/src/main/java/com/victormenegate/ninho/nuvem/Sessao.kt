@@ -25,8 +25,11 @@ sealed interface Sessao {
     }
 }
 
-/** Dias seguidos em que os dois fizeram algo um pelo outro. [ultimoDia] vem como `2026-12-23`. */
-data class Sequencia(val dias: Int = 0, val ultimoDia: String? = null)
+/**
+ * Dias seguidos em que os dois fizeram algo um pelo outro. [ultimoDia] vem como `2026-12-23`.
+ * [recorde] é a maior já feita; casal de antes de ele existir não tem.
+ */
+data class Sequencia(val dias: Int = 0, val ultimoDia: String? = null, val recorde: Int = 0)
 
 /** O servidor disse não, com um motivo que a tela sabe explicar. */
 class FalhaDeRegra(val motivo: String) : Exception(motivo)

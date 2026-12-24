@@ -78,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -122,8 +123,8 @@ import kotlinx.coroutines.launch
 fun TelaAlbum(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
     val contexto = LocalContext.current
     val agora = remember { System.currentTimeMillis() }
-    val recortes = remember { Recortes(contexto) }
-    val album = lembrarAlbum(s, ele, contrato, agora)
+    val recortes = remember { Recortes.de(contexto) }
+    val album = lembrarAlbum(s, ele, contrato, agora, conferir = true)
     val caderno = album.caderno
     LaunchedEffect(caderno.ganhas) { recortes.preparar(album.todas, caderno.ganhas, caderno.vistas) }
     AlbumConteudo(album.todas, album.fatos, caderno.ganhas, caderno.vistas, recortes, caderno::ver, nav::abrir, nav::voltar)
@@ -200,7 +201,8 @@ fun AlbumConteudo(
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // Com uma figurinha na mão, o leitor de tela só acha a figurinha.
+    Column(Modifier.fillMaxSize().statusBarsPadding().then(if (aberta != null) Modifier.clearAndSetSemantics {} else Modifier)) {
         Cabecalho("Álbum", Modifier.padding(horizontal = 16.dp), aoVoltar) {
             Etiqueta("${vistas.count { it in ganhas }} de ${todas.size}", cor = Color.White, icone = R.drawable.obj_estrela)
         }
@@ -360,12 +362,14 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
 
 private val ALTURA_DA_VAGA = 126.dp
 
+private fun Float.passando() = this > 0f && this < 1f
+
 /** Uma faixa de luz que atravessa a figurinha, só por cima do que é desenho. [quanto] vai de 0 a 1. */
 private fun Modifier.reluzir(quanto: () -> Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    graphicsLayer { compositingStrategy = if (quanto().passando()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
         drawContent()
         val t = quanto()
-        if (t <= 0f || t >= 1f) return@drawWithContent
+        if (!t.passando()) return@drawWithContent
         val x = lerp(-size.width * .5f, size.width * 1.5f, t)
         val meia = size.width * .17f
         drawRect(
