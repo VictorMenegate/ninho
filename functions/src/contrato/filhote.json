@@ -22,6 +22,7 @@
   "vezesParaAprender": 5,
   "xpPorNivel": 40,
   "barrigaCheia": 95,
+  "pedidos": { "pequeno": 5, "medio": 10, "grande": 20 },
   "itens": [
     { "id": "racao", "tipo": "comida", "nome": "Ração", "preco": 0, "efeito": { "barriga": 45 } },
     { "id": "cenoura", "tipo": "comida", "nome": "Cenoura", "preco": 2, "efeito": { "barriga": 20, "carinho": 5 } },
