@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +26,7 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.brincar.BanhoConteudo
 import com.victormenegate.ninho.filhote.brincar.BolinhaConteudo
 import com.victormenegate.ninho.filhote.brincar.CaboConteudo
+import com.victormenegate.ninho.filhote.brincar.Camadas
 import com.victormenegate.ninho.filhote.brincar.ComerConteudo
 import com.victormenegate.ninho.filhote.brincar.PasseioConteudo
 import com.victormenegate.ninho.filhote.brincar.TruquesConteudo
@@ -262,7 +264,7 @@ class SonsNasTelasTest : Fotos() {
     }
 
     @Test fun `passeio inteiro`() {
-        montar { PasseioConteudo(filhote, Contrato.de(LocalContext.current), 3, { Premio(15, 5, false, false) }, {}, {}) }
+        montar { PasseioConteudo(filhote, Contrato.de(LocalContext.current), 3, LocalContext.current.let { remember { Camadas(it) } }, { Premio(15, 5, false, false) }, {}, {}) }
         passar(300)
         tela.onNodeWithText("Vamos!").performClick()
         repeat(43) {

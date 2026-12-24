@@ -1,48 +1,34 @@
 package com.victormenegate.ninho.filhote.brincar
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.CornerRadius
+import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.tela.pecas.abrirImagem
-import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** As camadas pintadas do passeio; a que não existir é desenhada aqui mesmo. */
-internal class Camadas(val ceu: ImageBitmap?, val longe: ImageBitmap?, val perto: ImageBitmap?, val chao: ImageBitmap?)
-
-@Composable
-internal fun lembrarCamadas(): Camadas {
-    val contexto = LocalContext.current
-    return remember {
-        fun ler(nome: String) = figuraDe(contexto, "passeio_$nome").takeIf { it != R.drawable.obj_estrela }
-            ?.let { abrirImagem(contexto, it) }
-        Camadas(ler("ceu"), ler("longe"), ler("perto"), ler("chao"))
-    }
+/** As camadas pintadas do passeio. São grandes: abra fora da linha da tela. */
+internal class Camadas(contexto: Context) {
+    val ceu = abrirImagem(contexto, R.drawable.passeio_ceu)
+    val longe = abrirImagem(contexto, R.drawable.passeio_longe)
+    val perto = abrirImagem(contexto, R.drawable.passeio_perto)
+    val chao = abrirImagem(contexto, R.drawable.passeio_chao)
 }
 
 /** Fração da altura da tela que é chão. */
 private const val CHAO_DA_TELA = .3f
 
-/** Onde as patas pisam: no meio da calçada. */
-internal fun DrawScope.pista() = size.height * (1 - CHAO_DA_TELA * .6f)
+/** Onde as patas pisam, na altura da tela: no meio da calçada. */
+internal const val PISTA = 1 - CHAO_DA_TELA * .6f
 
 /** O mundo atrás das coisas. [andou] é quanto o filhote já correu, em px. */
 internal fun DrawScope.paisagem(camadas: Camadas, andou: Float) {
@@ -51,21 +37,12 @@ internal fun DrawScope.paisagem(camadas: Camadas, andou: Float) {
     // Px de tela por px das imagens, que têm 640 de altura no chão.
     val escala = alturaDoChao / 640f
 
+    fun faixa(imagem: ImageBitmap, topo: Float, passo: Float) = ladrilhar(imagem, imagem.width * escala, imagem.height * escala, topo, andou * passo)
     val ceu = camadas.ceu
-    if (ceu != null) ladrilhar(ceu, size.height * ceu.width / ceu.height, size.height, 0f, andou * .03f)
-    else ceuDesenhado(andou * .03f)
-
-    val longe = camadas.longe
-    if (longe != null) ladrilhar(longe, longe.width * escala, longe.height * escala, topoDoChao + (90 - longe.height) * escala, andou * .15f)
-    else morros(topoDoChao, andou * .15f)
-
-    val perto = camadas.perto
-    if (perto != null) ladrilhar(perto, perto.width * escala, perto.height * escala, topoDoChao + (50 - perto.height) * escala, andou * .5f)
-    else arbustos(topoDoChao, andou * .5f)
-
-    val chao = camadas.chao
-    if (chao != null) ladrilhar(chao, chao.width * escala, alturaDoChao, topoDoChao, andou)
-    else calcada(topoDoChao, alturaDoChao, andou)
+    ladrilhar(ceu, size.height * ceu.width / ceu.height, size.height, 0f, andou * .03f)
+    faixa(camadas.longe, topoDoChao + (90 - camadas.longe.height) * escala, .15f)
+    faixa(camadas.perto, topoDoChao + (50 - camadas.perto.height) * escala, .5f)
+    faixa(camadas.chao, topoDoChao, 1f)
 }
 
 private fun DrawScope.ladrilhar(imagem: ImageBitmap, largura: Float, altura: Float, topo: Float, rolou: Float) {
@@ -81,100 +58,31 @@ private fun DrawScope.ladrilhar(imagem: ImageBitmap, largura: Float, altura: Flo
     }
 }
 
-/** Chama [desenho] em cada x visível de algo que se repete a cada [volta] px. */
-private fun DrawScope.repetindo(volta: Float, rolou: Float, desenho: (x: Float) -> Unit) {
-    var x = -(rolou % volta) - volta
-    while (x < size.width + volta) {
-        desenho(x)
-        x += volta
-    }
-}
+internal val LAMA = Color(0xFF7A4B2B)
+private val LAMA_CLARA = Color(0xFFA9744A)
 
-private fun DrawScope.ceuDesenhado(rolou: Float) {
-    drawRect(Brush.verticalGradient(0f to Color(0xFF4FB2F7), .5f to Color(0xFFA5DEFF), .75f to Color(0xFFE9F8FF)))
-    val u = 1.dp.toPx()
-    repetindo(size.width * 1.1f, rolou) { x ->
-        for ((dx, y, r) in listOf(Triple(.12f, .2f, 26f), Triple(.68f, .3f, 34f), Triple(.4f, .44f, 20f))) {
-            val c = Offset(x + size.width * dx, size.height * y)
-            drawCircle(Color.White, r * u, c)
-            drawCircle(Color.White, r * .7f * u, c + Offset(-r * u, r * .28f * u))
-            drawCircle(Color.White, r * .75f * u, c + Offset(r * u, r * .24f * u))
-        }
-    }
-}
-
-private fun DrawScope.morros(chao: Float, rolou: Float) {
-    val u = 1.dp.toPx()
-    repetindo(360 * u, rolou) { x ->
-        drawOval(Color(0xFFA2D9D6), Offset(x - 60 * u, chao - 170 * u), Size(300 * u, 340 * u))
-        drawOval(Color(0xFF9BE0B5), Offset(x + 130 * u, chao - 110 * u), Size(280 * u, 220 * u))
-    }
-}
-
-private fun DrawScope.arbustos(chao: Float, rolou: Float) {
-    val u = 1.dp.toPx()
-    repetindo(250 * u, rolou) { x ->
-        drawRoundRect(Color(0xFF9C6B46), Offset(x + 34 * u, chao - 70 * u), Size(14 * u, 70 * u), CornerRadius(7 * u))
-        drawCircle(Color(0xFF43B96C), 38 * u, Offset(x + 41 * u, chao - 92 * u))
-        for ((dx, r) in listOf(120f to 24f, 148f to 32f, 180f to 22f)) drawCircle(Color(0xFF4CC36B), r * u, Offset(x + dx * u, chao))
-    }
-}
-
-private fun DrawScope.calcada(topo: Float, altura: Float, rolou: Float) {
-    val u = 1.dp.toPx()
-    drawRect(Color(0xFF63CB70), Offset(0f, topo), Size(size.width, altura))
-    val de = topo + altura * .17f
-    val fundo = altura * .45f
-    drawRect(Color(0xFFE9E1FF), Offset(0f, de - 6 * u), Size(size.width, fundo + 12 * u))
-    repetindo(72 * u, rolou) { x -> drawRoundRect(Color(0xFFC3B6EA), Offset(x + 2 * u, de), Size(68 * u, fundo), CornerRadius(8 * u)) }
-    repetindo(190 * u, rolou) { x ->
-        for ((dx, dy) in listOf(30f to .76f, 128f to .9f)) {
-            val c = Offset(x + dx * u, topo + altura * dy)
-            drawCircle(Color.White, 6 * u, c)
-            drawCircle(Color(0xFFFFC145), 2.5f * u, c)
-        }
-    }
-}
-
-/** A casinha do fim, com a base em [pe]: paredes, telhado e janelas arredondados e com luz vindo da esquerda, como as da rua. */
-internal fun DrawScope.casinha(meio: Float, pe: Float, largura: Float) {
-    val l = largura
-    fun p(x: Float, y: Float) = Offset(meio + x * l, pe - y * l)
-    fun bloco(x: Float, y: Float, w: Float, h: Float, raio: Float, claro: Long, escuro: Long) = drawRoundRect(
-        Brush.horizontalGradient(listOf(Color(claro), Color(escuro)), meio + x * l, meio + (x + w) * l),
-        p(x, y + h), Size(w * l, h * l), CornerRadius(raio * l),
-    )
-    drawOval(Color.Black.copy(alpha = .2f), p(-.54f, .055f), Size(1.08f * l, .11f * l))
-    bloco(.2f, .7f, .14f, .32f, .04f, 0xFFFF7A66, 0xFFC93A30)
-    bloco(-.42f, 0f, .84f, .66f, .07f, 0xFFFFF8E8, 0xFFF1D9AE)
-    // Sombra que o beiral faz na parede.
-    drawRoundRect(Color(0x26703A10), p(-.42f, .64f), Size(.84f * l, .1f * l), CornerRadius(.03f * l))
-    val telhado = Path().apply {
-        p(-.5f, .6f).let { moveTo(it.x, it.y) }
-        p(0f, 1.02f).let { lineTo(it.x, it.y) }
-        p(.5f, .6f).let { lineTo(it.x, it.y) }
-        close()
-    }
-    val vermelho = Brush.linearGradient(listOf(Color(0xFFFF7A66), Color(0xFFF0574A), Color(0xFFC93A30)), p(-.4f, .95f), p(.45f, .6f))
-    drawPath(telhado, vermelho, style = Stroke(l * .13f, join = StrokeJoin.Round))
-    drawPath(telhado, vermelho)
-    drawLine(Color.White.copy(alpha = .35f), p(-.42f, .69f), p(-.06f, .99f), l * .035f, StrokeCap.Round)
-    for (x in floatArrayOf(-.33f, .13f)) {
-        bloco(x, .25f, .2f, .22f, .05f, 0xFFFFFFFF, 0xFFE6E2F2)
-        bloco(x + .035f, .285f, .13f, .15f, .03f, 0xFFBFE6FF, 0xFF7FC0F5)
-    }
-    bloco(-.115f, 0f, .23f, .42f, .115f, 0xFFFFFFFF, 0xFFE6E2F2)
-    bloco(-.08f, 0f, .16f, .375f, .08f, 0xFF4E8BFF, 0xFF2456D6)
-    drawCircle(Color(0xFFFFC145), l * .02f, p(.045f, .17f))
-}
-
-/** Poça de lama, achatada no chão. */
+/** Poça de lama, achatada no chão, com a borda mais alta e o céu brilhando nela. */
 internal fun DrawScope.poca(meio: Float, pe: Float, largura: Float) {
-    val alto = 20.dp.toPx()
-    val l = largura + 16.dp.toPx()
-    drawOval(Color(0xFF7A4B2B), Offset(meio - l / 2, pe - alto / 2), Size(l, alto))
-    drawOval(Color(0xFF9C6840), Offset(meio - l * .4f, pe - alto * .32f), Size(l * .8f, alto * .64f))
-    drawOval(Color.White.copy(alpha = .45f), Offset(meio - l * .24f, pe - alto * .2f), Size(l * .22f, alto * .18f))
+    val alto = 24.dp.toPx()
+    val l = largura + 22.dp.toPx()
+    fun oval(cor: Color, x: Float, y: Float, w: Float, h: Float) = drawOval(cor, Offset(meio + (x - w / 2) * l, pe + (y - h / 2) * alto), Size(w * l, h * alto))
+    // Bordas de várias bolotas: oval perfeito é buraco, não é poça.
+    for ((x, y, w) in listOf(Triple(0f, 0f, 1f), Triple(-.36f, .16f, .42f), Triple(.34f, .2f, .46f), Triple(.3f, -.24f, .38f))) {
+        oval(Color.Black.copy(alpha = .12f), x, y + .14f, w, w.coerceAtLeast(.6f))
+        oval(LAMA, x, y, w, w.coerceAtLeast(.6f))
+    }
+    oval(LAMA_CLARA, 0f, .02f, .8f, .66f)
+    oval(LAMA, .02f, .1f, .74f, .56f)
+    oval(Color.White.copy(alpha = .55f), -.18f, -.12f, .26f, .14f)
+    oval(Color.White.copy(alpha = .4f), .1f, -.16f, .1f, .09f)
+}
+
+/** Um respingo de lama: uma bolota grande e outras em volta, com um ponto de luz. */
+internal fun DrawScope.respingo(onde: Offset, raio: Float, forca: Float) {
+    for ((x, y, r) in listOf(Triple(0f, 0f, 1f), Triple(.8f, .3f, .55f), Triple(-.7f, .5f, .5f), Triple(-.2f, 1.1f, .42f), Triple(1.5f, -.5f, .24f), Triple(-1.4f, -.3f, .2f))) {
+        drawCircle(LAMA, raio * r, onde + Offset(x, y) * raio, alpha = forca)
+    }
+    drawCircle(LAMA_CLARA, raio * .34f, onde - Offset(raio * .3f, raio * .34f), alpha = forca)
 }
 
 /** [lado] é a altura dele; olha para a esquerda, de onde vem o filhote. */
