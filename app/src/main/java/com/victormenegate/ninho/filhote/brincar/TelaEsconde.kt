@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -39,11 +40,14 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -72,8 +76,6 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
-import com.victormenegate.ninho.filhote.casa.Confete
-import com.victormenegate.ninho.filhote.casa.Noite
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
@@ -81,12 +83,14 @@ import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Baloo
 import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -110,7 +114,7 @@ private class Tapume(
     val pe: Float,
     val parede: Float,
     val meio: Float = .5f,
-    /** A cara dele sai por cima. Sem isso, sai pelo lado, rente ao chão. */
+    /** A cara dele sai por cima. Sem isso, ele espia deitado, pelo lado. */
     val porCima: Boolean = true,
     /** Quanto o rabo desce, para sair embaixo do telhado ou da copa. */
     val desce: Float = 0f,
@@ -141,6 +145,9 @@ private const val SUSTO_S = .7f
 
 /** Até aqui o salto dele é por trás do esconderijo; daqui em diante, por cima de tudo. */
 private const val PASSA_NA_FRENTE_S = SALTO_S * .42f
+
+/** Do deitar, o pedaço em que ele já está no chão e de olhos abertos. */
+private val ESPIANDO = 0.26f..0.29f
 
 private enum class Parte { RABO, CARA, INTEIRO }
 
@@ -241,18 +248,22 @@ fun EscondeConteudo(
                 Sons.tocar(Som.LATIDO, volume = .8f)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 patio.soltas.poeira(jardim.meio, 1.3f)
-                patio.soltas.alegria(jardim.meio - Offset(0f, jardim.base), coracao, estrela)
+                patio.atras.explosao(jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * (CHAO - .33f)), jardim.base * CAO_NO_MEIO * .2f, coracao, estrela)
             }
             if (novo.vez == Vez.FIM && antes.vez != Vez.FIM) patio.premiar()
         }
 
-        // ---- sombras ----
+        // ---- sombras, a dele também: por cima das peças ela viraria mancha ----
+        if (vez == Vez.FIM) ConfeteNoFundo()
+        val noMeio by remember { derivedStateOf { jogo.vez == Vez.COMECO || jogo.vez == Vez.FIM || (jogo.vez == Vez.ACHOU && jogo.tempo > PASSA_NA_FRENTE_S) } }
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 for (p in postos) {
                     val largura = jardim.base * jardim.escala(p) * if (p.qual == Esconderijo.ARVORE) .7f else .98f
                     sombra(jardim.chao(p) - Offset(0f, largura * .05f), largura, .2f)
                 }
+                val pousou = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
+                if (noMeio) sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .8f * pousou, .2f * pousou)
             },
         )
 
@@ -299,16 +310,8 @@ fun EscondeConteudo(
         }
 
         // ---- ele, no meio ----
-        val noMeio by remember { derivedStateOf { jogo.vez == Vez.COMECO || jogo.vez == Vez.FIM || (jogo.vez == Vez.ACHOU && jogo.tempo > PASSA_NA_FRENTE_S) } }
-        if (noMeio) {
-            Spacer(
-                Modifier.fillMaxSize().drawBehind {
-                    val pulando = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
-                    sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .8f * pulando, .2f * pulando)
-                },
-            )
-            NoMeio(jardim, postoDele, { jogo }, if (vez == Vez.COMECO) Animacao.PARADO else Animacao.FELIZ, filhote.vestindo)
-        }
+        CamadaDe(patio.atras, Modifier.fillMaxSize())
+        if (noMeio) NoMeio(jardim, postoDele, { jogo }, if (vez == Vez.COMECO) Animacao.PARADO else Animacao.FELIZ, filhote.vestindo)
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
         // ---- falas ----
@@ -337,14 +340,15 @@ fun EscondeConteudo(
         )
 
         // ---- olhos de quem procura ----
-        val pata = pintura(R.drawable.obj_pata)
-        Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra); if (jogo.vez == Vez.CONTANDO) patinhas(pata, jogo.tempo / CONTAGEM_S) })
+        val fechando by remember { derivedStateOf { jogo.palpebra > .5f } }
+        RelogioClaro(fechando)
+        val cor = paleta
+        Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra, cor) })
+        if (vez == Vez.CONTANDO) Espiada({ jogo.tempo / CONTAGEM_S }, filhote.vestindo)
         val numero by remember { derivedStateOf { jogo.numero } }
         numero?.let { n -> key(n) { Numero(if (n == 3) "3!" else "$n", Modifier.align(Alignment.Center).padding(bottom = 60.dp)) } }
 
         // ---- fim ----
-        val festejando by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo < 2.6f } }
-        AnimatedVisibility(festejando, enter = fadeIn(), exit = fadeOut()) { Confete(Modifier.fillMaxSize()) }
         val acabou by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo > 1.1f } }
         AnimatedVisibility(
             acabou, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
@@ -419,8 +423,8 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
                 Offset(beira - sentido * sai - lado / 2, chao - lado * (CHAO - t.desce))
             }
             porCima -> Offset(quadro.left + quadro.width * t.meio - lado * .47f, topo - lado * (.1f + (.2f + .15f * dica.clareza) * f) + lado * .02f)
-            // O focinho dele aponta para a direita do quadro: para a esquerda, sai espelhado.
-            else -> Offset(beira - lado / 2 - sentido * lado * (.23f - (.22f + .1f * dica.clareza) * f), chao - lado * .55f)
+            // Deitado ele vai até 87% do quadro. O focinho aponta para a direita: para a esquerda, sai espelhado.
+            else -> Offset(beira - lado / 2 - sentido * lado * (.39f - (.36f + .1f * dica.clareza) * f), chao - lado * (CHAO + .02f))
         }
     }
 
@@ -439,14 +443,18 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
             clipRect(
                 left = if (porCima || sentido < 0) 0f else beira - dentro,
                 right = if (porCima || sentido > 0) size.width else beira + dentro,
-                bottom = if (porCima) topo + lado * .2f else chao,
-            ) { this@drawWithContent.drawContent() }
+                // Por baixo, só o esconderijo o corta: de lado ele tem patas, e elas têm chão.
+                bottom = if (porCima) topo + lado * .2f else size.height,
+            ) {
+                if (!porCima) sombra(canto() + Offset(lado * (.5f + sentido * .2f), lado * CHAO), lado * .4f, .2f)
+                this@drawWithContent.drawContent()
+            }
         },
     ) {
         FilhoteAnimado(
             when (mostra) {
                 Parte.RABO -> Animacao.EM_PE
-                Parte.CARA -> Animacao.PARADO
+                Parte.CARA -> if (porCima) Animacao.PARADO else Animacao.DEITAR
                 Parte.INTEIRO -> Animacao.FELIZ
             },
             Modifier.noCanto(lado, LocalDensity.current.density).graphicsLayer {
@@ -455,9 +463,9 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
                 translationY = c.y
                 val inverte = if (mostra == Parte.RABO) p.paraDireita else mostra == Parte.CARA && !porCima && !p.paraDireita
                 scaleX = if (inverte) -1f else 1f
-                if (mostra == Parte.CARA && !porCima) rotationZ = sentido * 10f
             },
             if (mostra == Parte.RABO) emptyMap() else vestindo,
+            trecho = if (mostra == Parte.CARA && !porCima) ESPIANDO else null,
             rabo = { if (mostra == Parte.RABO) sin(relogio() * 17) * 20 else 0f },
         )
     }
@@ -522,29 +530,70 @@ internal fun DrawScope.sombra(centro: Offset, largura: Float, forca: Float) =
     drawOval(Color.Black.copy(alpha = forca), centro - Offset(largura / 2, largura * .11f), Size(largura, largura * .22f))
 
 /** Fecham como um olho: a fresta some para o meio. */
-private fun DrawScope.palpebras(quanto: Float) {
+private fun DrawScope.palpebras(quanto: Float, cor: Paleta) {
     if (quanto <= 0f) return
+    val pele = Brush.verticalGradient(listOf(cor.tinta, cor.forte.quina))
     val abre = 1 - suave(quanto)
-    if (abre < .01f) return drawRect(Noite)
+    if (abre < .01f) return drawRect(pele)
     val fresta = Size(size.width * (1.3f + 1.6f * abre), size.height * 1.7f * abre)
     val caminho = Path().apply {
         fillType = PathFillType.EvenOdd
         addRect(Rect(Offset.Zero, size))
         addOval(Rect(center - Offset(fresta.width / 2, fresta.height / 2), fresta))
     }
-    drawPath(caminho, Noite)
+    drawPath(caminho, pele)
 }
 
-/** As pegadas de quem vai saindo de fininho enquanto se conta. */
-private fun DrawScope.patinhas(pata: Painter, t: Float) {
-    val passos = 7
-    for (i in 0 until passos) {
-        val idade = t * (passos + 1) - i
-        if (idade < 0) continue
-        val x = size.width * (.14f + .72f * i / (passos - 1))
-        val y = size.height * .62f + (if (i % 2 == 0) -1 else 1) * 12.dp.toPx()
-        desenharFigura(pata, Offset(x, y), 30.dp.toPx() * (.8f + .2f * idade.coerceAtMost(1f)), 90f + if (i % 2 == 0) -8f else 8f, (idade * 3).coerceAtMost(1f) * .9f)
+/** Quem conta espia por baixo da pálpebra, e só vê patas correndo de um lado para o outro. [t] vai de 0 a 1 na contagem. */
+@Composable
+private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>) = Box(
+    Modifier.fillMaxSize().drawWithContent {
+        val abre = suave(t() / .16f) * suave((1 - t()) / .1f)
+        if (abre <= 0f) return@drawWithContent
+        val borda = size.height * .8f
+        fun beira(desce: Float) = borda + size.height * desce * abre
+        val meio = size.width / 2
+        val fresta = Path().apply {
+            moveTo(-size.width * .1f, borda)
+            quadraticTo(meio, beira(.06f), size.width * 1.1f, borda)
+            quadraticTo(meio, beira(.32f), -size.width * .1f, borda)
+        }
+        clipPath(fresta) {
+            drawRect(GRAMA)
+            sombra(Offset(correndo(t()).first * size.width, size.height * PISA_NA_ESPIADA), size.width * .55f, .2f)
+            this@drawWithContent.drawContent()
+        }
+        // Cílios saindo da beira de cima, abertos em leque.
+        for (i in -3..3) {
+            val x = i / 3.6f
+            val raiz = Offset(meio + x * size.width * .5f, borda + size.height * .03f * abre * (1 - x * x))
+            drawLine(Color(0xFF0B1230), raiz, raiz + Offset(x * 16, 26f - 8 * abs(x)) * (density * abre), 6.dp.toPx(), StrokeCap.Round)
+        }
+    },
+) {
+    val indo by remember { derivedStateOf { correndo(t()).second } }
+    BoxWithConstraints {
+        val lado = maxWidth * .95f
+        FilhoteAnimado(
+            Animacao.CORRENDO,
+            Modifier.requiredSize(lado).graphicsLayer {
+                translationX = correndo(t()).first * constraints.maxWidth - size.width / 2
+                translationY = constraints.maxHeight * PISA_NA_ESPIADA - size.height * CHAO
+                scaleX = if (indo) 1f else -1f
+            },
+            vestindo,
+        )
     }
+}
+
+private const val PISA_NA_ESPIADA = .905f
+private val GRAMA = Color(0xFF73D27E)
+
+/** Onde ele está, em larguras de tela, e se vai para a direita: passa, e volta. */
+private fun correndo(t: Float): Pair<Float, Boolean> {
+    val indo = t < .52f
+    val anda = ((if (indo) t - .1f else t - .52f) / .42f).coerceIn(0f, 1f) * 2.4f
+    return (if (indo) anda - .7f else 1.7f - anda) to indo
 }
 
 private val FOLHAS = listOf(Color(0xFF2FA35C), Color(0xFF59C774), Color(0xFF1F8A4C))
@@ -559,18 +608,6 @@ private fun Particulas.folhas(onde: Offset, largura: Float) = repeat(9) { i ->
             val folha = Size(13.dp.toPx(), 7.dp.toPx())
             drawOval(FOLHAS[i % FOLHAS.size].copy(alpha = ((1 - t) * 2.5f).coerceAtMost(1f)), p - Offset(folha.width / 2, folha.height / 2), folha)
         }
-    }
-}
-
-private fun Particulas.alegria(onde: Offset, coracao: Painter, estrela: Painter) = repeat(12) { i ->
-    val rumo = (i / 11f - .5f) * 2.6f
-    soltar(1_000, i * 25L) { t ->
-        val longe = 170.dp.toPx() * (1 - (1 - t) * (1 - t))
-        desenharFigura(
-            if (i % 3 == 0) estrela else coracao,
-            onde + Offset(sin(rumo) * longe, -cos(rumo) * longe + 100.dp.toPx() * t * t),
-            32.dp.toPx(), rumo * 50 * t, (1 - t) * 2,
-        )
     }
 }
 
