@@ -133,18 +133,8 @@ fun BolinhaConteudo(
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                     val rodada = novo.buscas % BUSCAS_DA_RODADA == 0
                     Sons.tocar(if (rodada) Som.CERTO else Som.AU, volume = .7f)
-                    val cabeca = tela.projetar(novo.caoX, novo.caoZ, CAO * .6f)
-                    repeat(if (rodada) 14 else 6) { i ->
-                        val rumo = (i / (if (rodada) 13f else 5f) - .5f) * 2.4f
-                        patio.soltas.soltar(900, i * 25L) { t ->
-                            val longe = 150.dp.toPx() * (1 - (1 - t) * (1 - t))
-                            desenharFigura(
-                                if (i % 2 == 0) estrela else coracao,
-                                cabeca + Offset(sin(rumo) * longe, -kotlin.math.cos(rumo) * longe + 90.dp.toPx() * t * t),
-                                30.dp.toPx(), rumo * 60 * t, (1 - t) * 2,
-                            )
-                        }
-                    }
+                    val cabeca = tela.projetar(novo.caoX, novo.caoZ, CAO * (CHAO - .33f))
+                    patio.atras.explosao(cabeca, tela.width * CAO * escalaEm(novo.caoZ) * .2f, *if (rodada) arrayOf(estrela, coracao) else arrayOf(coracao))
                     if (rodada) patio.premiar()
                 }
             }
@@ -165,6 +155,7 @@ fun BolinhaConteudo(
         )
 
         // ---- ele ----
+        CamadaDe(patio.atras, Modifier.fillMaxSize())
         val animacao by remember {
             derivedStateOf {
                 when (jogo.fase) {

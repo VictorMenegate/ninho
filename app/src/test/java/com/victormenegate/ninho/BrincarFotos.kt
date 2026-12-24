@@ -8,12 +8,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.brincar.BolinhaConteudo
 import com.victormenegate.ninho.filhote.brincar.CaboConteudo
+import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.tela.Paleta
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
@@ -65,15 +67,49 @@ class BrincarFotos : Fotos() {
         foto("bolinha-espera-roxo", Paleta.ROXO) {
             BolinhaConteudo(
                 beto, filhote.copy(ultimas = mapOf("bolinha" to agora - 120_000), tem = setOf("sala")),
-                Contrato.de(LocalContext.current), agora, {}, { cuidados++; premio },
+                Contrato.de(LocalContext.current), agora, {}, { cuidados++; throw FalhaDeRegra("muito-cedo") },
             )
         }
-        repeat(3) {
-            lancar(0f)
-            passar(5_000)
-        }
-        assertEquals(0, cuidados)
+        umaRodada()
+        assertEquals(1, cuidados)
+        tela.onNodeWithText("Sem ossinho agora").assertExists()
         denovo("bolinha-espera-3")
+        passar(4_000)
+        tela.onNodeWithText("Ossinho em 8\u00A0min").assertExists()
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+    }
+
+    private fun umaRodada() = repeat(3) {
+        lancar(0f)
+        passar(if (it < 2) 5_000 else 3_900)
+    }
+
+    /** Quinze minutos atrasado, o celular acha que falta muito; o servidor já dá. */
+    @Test fun `o relogio errado do celular nao esconde o premio`() {
+        foto("bolinha-relogio-atrasado") {
+            BolinhaConteudo(ana, filhote.copy(ultimas = mapOf("bolinha" to agora + 4 * 60_000)), Contrato.de(LocalContext.current), agora, {}, { cuidados++; premio })
+        }
+        umaRodada()
+        assertEquals(1, cuidados)
+        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
+    }
+
+    @Test fun `sem internet no fim o premio espera, mesmo jogando de novo`() {
+        foto("bolinha-sem-internet") {
+            BolinhaConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { if (++cuidados < 3) error("sem internet") else premio })
+        }
+        umaRodada()
+        passar(4_000)
+        denovo("bolinha-pegar-premio")
+        lancar(0f)
+        passar(5_000)
+        tela.onNodeWithText("Pegar prêmio").performClick()
+        passar(500)
+        assertEquals(2, cuidados)
+        tela.onNodeWithText("Pegar prêmio").performClick()
+        passar(500)
+        assertEquals(3, cuidados)
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
     }
 
     @Test fun cabo() {
