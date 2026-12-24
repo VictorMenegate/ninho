@@ -15,6 +15,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.brincar.BolinhaConteudo
 import com.victormenegate.ninho.filhote.brincar.CaboConteudo
+import com.victormenegate.ninho.filhote.brincar.naFrente
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.tela.Paleta
 import kotlinx.coroutines.delay
@@ -110,6 +111,10 @@ class BrincarFotos : Fotos() {
         passar(500)
         assertEquals(3, cuidados)
         tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+    }
+
+    @Test fun `o leitor de tela sabe quem esta ganhando`() {
+        assertEquals(listOf("Ele na frente", "Empatados", "Você na frente"), listOf(-.4f, .1f, .4f).map(::naFrente))
     }
 
     @Test fun cabo() {
