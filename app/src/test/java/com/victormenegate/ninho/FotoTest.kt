@@ -69,6 +69,17 @@ class FotoTest {
         }
     }
 
+    /** De perto a cabeça desce até caber o que ele usa: a coroa comprada aparece na foto. */
+    @Test fun `de chapeu, o chapeu sai inteiro`() {
+        for (pose in PoseDaFoto.entries) {
+            assertEquals(pose.nome, Enquadre(), Enquadre().dentro(pose, chapeu = true))
+            var e = Enquadre()
+            repeat(6) { e = mexer(e, Offset(.5f, .5f), Offset(0f, -.4f), 9f, pose, chapeu = true) }
+            val alto = e.y - (CHAO - pose.cabeca + .3f) * LADO * FORMATO * e.zoom
+            assertTrue("$pose $e", alto >= -1e-4f && e.zoom == 2.6f)
+        }
+    }
+
     @Test fun `trocar volta ao comeco`() {
         assertEquals(Moldura.BRANCA, Moldura.entries.fold(Moldura.BRANCA) { m, _ -> m.outra() })
         assertEquals(PoseDaFoto.PATA, PoseDaFoto.entries.fold(PoseDaFoto.PATA) { p, _ -> p.outra() })

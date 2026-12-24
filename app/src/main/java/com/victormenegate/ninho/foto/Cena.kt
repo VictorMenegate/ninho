@@ -5,6 +5,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.tela.Paleta
+import java.io.Serializable
 import java.time.LocalDate
 
 /**
@@ -44,7 +45,7 @@ enum class Moldura(val nome: String) {
 internal const val FORMATO = 972f / 1080
 
 /** O lado do quadro dele, em larguras da janela, sem aproximar. */
-internal const val LADO = .86f
+internal const val LADO = .78f
 
 private const val MENOR = .5f
 private const val MAIOR = 2.6f
@@ -52,25 +53,29 @@ private const val MAIOR = 2.6f
 /** Mais alto que isto na janela é parede, e ele flutuaria. */
 private const val FUNDO_DO_CHAO = .73f
 
+/** Do meio da cabeça ao alto do chapéu, em fração do quadro dele. */
+private const val CHAPEU = .3f
+
 /** Onde ele pisa, em fração da janela da foto, e quanto foi aproximado. */
-data class Enquadre(val x: Float = .5f, val y: Float = .87f, val zoom: Float = 1f)
+data class Enquadre(val x: Float = .5f, val y: Float = .87f, val zoom: Float = 1f) : Serializable
 
 /** Um gesto: [arrasto] e [centro] dos dedos em fração da janela. O que está debaixo dos dedos fica debaixo deles. */
-fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: PoseDaFoto): Enquadre {
+fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: PoseDaFoto, chapeu: Boolean = false): Enquadre {
     val zoom = (e.zoom * aumento).coerceIn(MENOR, MAIOR)
     val k = zoom / e.zoom
     return Enquadre(
         centro.x + (e.x - centro.x) * k + arrasto.x,
         centro.y + (e.y - centro.y) * k + arrasto.y,
         zoom,
-    ).dentro(pose)
+    ).dentro(pose, chapeu)
 }
 
-/** Puxa de volta o que deixaria a cabeça dele fora da foto ou as patas na parede. */
-fun Enquadre.dentro(pose: PoseDaFoto): Enquadre {
-    // Das patas até a cabeça, em alturas da janela.
-    val alto = (CHAO - pose.cabeca) * LADO * FORMATO * zoom
-    val teto = maxOf(FUNDO_DO_CHAO, .22f + alto)
+/** Puxa de volta o que deixaria a cabeça dele fora da foto, com o [chapeu] se houver, ou as patas na parede. */
+fun Enquadre.dentro(pose: PoseDaFoto, chapeu: Boolean = false): Enquadre {
+    // Tudo em alturas da janela: um quadro dele e, das patas, até onde vai a cabeça.
+    val quadro = LADO * FORMATO * zoom
+    val alto = (CHAO - pose.cabeca) * quadro
+    val teto = maxOf(FUNDO_DO_CHAO, alto + maxOf(.22f, if (chapeu) CHAPEU * quadro else 0f))
     return copy(x = x.coerceIn(.1f, .9f), y = y.coerceIn(teto, maxOf(teto, .78f + alto)))
 }
 

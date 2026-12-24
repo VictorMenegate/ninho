@@ -43,6 +43,14 @@ class FotoFotos : Fotos() {
     private var mandadas = 0
     private var guardadas = 0
 
+    /** Os retratos das poses saem de outra linha. */
+    private fun abrir(nome: String, cor: Paleta = Paleta.AZUL, conteudo: @Composable () -> Unit) {
+        foto(nome, cor, conteudo = conteudo)
+        Thread.sleep(1_500)
+        tela.waitForIdle()
+        denovo(nome)
+    }
+
     @Composable
     private fun Tela(s: Sessao.Juntos, f: Filhote = filhote, ensinar: Boolean = false) = FotoConteudo(
         s, f, dia, {}, { tiradas += it; revelar(contexto, it) }, { mandadas++ }, { guardadas++ }, ensinar = ensinar,
@@ -51,7 +59,7 @@ class FotoFotos : Fotos() {
     private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
 
     @Test fun tirar() {
-        foto("foto-visor") { Tela(ana, ensinar = true) }
+        abrir("foto-visor") { Tela(ana, ensinar = true) }
         tocar("Dá a pata")
         denovo("foto-pata", 600)
         tocar("Tirar foto")
@@ -74,7 +82,7 @@ class FotoFotos : Fotos() {
     /** Pinça e arrasto mudam o que sai na foto. */
     @Test fun perto() {
         val rei = filhote.copy(cenario = "praia", vestindo = mapOf(Lugar.CABECA to "coroa", Lugar.PESCOCO to "bandana-roxa"))
-        foto("foto-perto-roxo", Paleta.ROXO) { Tela(beto, rei) }
+        abrir("foto-perto-roxo", Paleta.ROXO) { Tela(beto, rei) }
         tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput {
             down(0, center - Offset(60f, 0f)); down(1, center + Offset(60f, 0f))
             repeat(10) { moveBy(0, Offset(-9f, 0f)); moveBy(1, Offset(9f, 0f)) }
@@ -88,6 +96,34 @@ class FotoFotos : Fotos() {
         assertEquals(Moldura.CORACOES, tiradas.single().moldura)
     }
 
+    /** O sistema fecha o app enquanto a foto vai para outro: na volta ela está lá, igual, até a pessoa pedir outra. */
+    @Test fun `a foto pronta volta com o app`() {
+        val estado = SairEVoltar(tela)
+        montar { estado.Guardando { Tela(ana) } }
+        tela.mainClock.advanceTimeBy(100)
+        tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput {
+            down(0, center - Offset(60f, 0f)); down(1, center + Offset(60f, 0f))
+            repeat(10) { moveBy(0, Offset(-9f, 0f)); moveBy(1, Offset(9f, 0f)) }
+            up(0); up(1)
+        }
+        tocar("Tirar foto")
+        tela.mainClock.advanceTimeBy(300)
+        estado.agora()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithText("Compartilhar").assertExists()
+        assertEquals(2, tiradas.size)
+        assertEquals(tiradas[0], tiradas[1])
+        assertTrue(tiradas[1].enquadre.zoom > 1.5f)
+        // O que ficou por baixo não existe para o leitor de tela.
+        tela.onNodeWithContentDescription("Tirar foto").assertDoesNotExist()
+        tela.onNodeWithText("Outra").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        estado.agora()
+        tela.mainClock.advanceTimeBy(600)
+        assertEquals(2, tiradas.size)
+        tela.onNodeWithContentDescription("Tirar foto").assertExists()
+    }
+
     @Test fun `tocar nele troca a pose`() {
         foto("foto-tocou") { Tela(ana) }
         tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput { click() }
@@ -97,7 +133,7 @@ class FotoFotos : Fotos() {
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun baixa() {
-        foto("foto-baixa") { Tela(ana, filhote.copy(cenario = "neve", vestindo = mapOf(Lugar.CABECA to "gorro", Lugar.PESCOCO to "cachecol"))) }
+        abrir("foto-baixa") { Tela(ana, filhote.copy(cenario = "neve", vestindo = mapOf(Lugar.CABECA to "gorro", Lugar.PESCOCO to "cachecol"))) }
         tocar("Tirar foto")
         denovo("foto-baixa-pronta", 3_000)
     }
