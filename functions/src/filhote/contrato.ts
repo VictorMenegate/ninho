@@ -25,6 +25,15 @@ export const XP_POR_NIVEL = contrato.xpPorNivel;
 export const BARRIGA_CHEIA = contrato.barrigaCheia;
 export const VEZES_PARA_APRENDER = contrato.vezesParaAprender;
 
+/** O do dia: ossinhos para quem achou, ou uma comida ou roupa para o filhote. */
+export interface Tesouro {
+  /** No fuso do casal, como `2026-12-23`. */
+  dia: string;
+  quem: string;
+  ossinhos: number;
+  item: string | null;
+}
+
 /** Documento `casais/{casal}/filhote/atual`. As necessidades caem sozinhas: o valor vale em `em`. */
 export interface Filhote {
   nome: string;
@@ -42,6 +51,8 @@ export interface Filhote {
   truques: Record<string, number>;
   /** Quem cuidou por último, para o outro ver. */
   ultimo: { uid: string; acao: Acao; em: number } | null;
+  /** O último achado. O de hoje espera enquanto o dia dele não for hoje. */
+  tesouro?: Tesouro;
   /** Os últimos pedidos atendidos: o celular que ficou sem resposta repete o id e recebe a mesma. */
   feitos?: { id: string; resposta: unknown }[];
 }

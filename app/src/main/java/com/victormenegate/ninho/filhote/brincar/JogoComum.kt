@@ -3,6 +3,7 @@ package com.victormenegate.ninho.filhote.brincar
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -138,10 +139,12 @@ internal fun Patio(
     filhote: Filhote,
     contrato: Contrato,
     agora: Long,
-    acao: Acao,
+    /** De quem é a espera do ossinho; o tesouro não tem. */
+    acao: Acao?,
     voltar: () -> Unit,
     cuidar: suspend () -> Premio,
     modifier: Modifier = Modifier,
+    @DrawableRes fundo: Int = R.drawable.cenario_quintal,
     placar: @Composable RowScope.(Patio) -> Unit,
     jogo: @Composable BoxWithConstraintsScope.(Patio) -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
@@ -149,7 +152,7 @@ internal fun Patio(
     val tarefa = lembrarTarefa()
     val soltas = remember { Particulas() }
     val patio = remember(festa, tarefa) { Patio(festa, soltas, tarefa) }
-    val falta = filhote.esperaMs(acao, contrato, agora)
+    val falta = if (acao == null) 0 else filhote.esperaMs(acao, contrato, agora)
     val nivel by rememberUpdatedState(filhote.nivel(contrato))
     val pedir by rememberUpdatedState(cuidar)
     patio.falta = falta
@@ -168,7 +171,7 @@ internal fun Patio(
     }
 
     // Correr é no quintal, more ele onde morar: a sala não tem chão para isso.
-    val cenario = ImageBitmap.imageResource(R.drawable.cenario_quintal)
+    val cenario = ImageBitmap.imageResource(fundo)
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, maxHeight * HORIZONTE_DO_JOGO + 44.dp, Modifier.fillMaxSize(), zoom = 1.25f)
 

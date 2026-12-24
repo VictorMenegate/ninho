@@ -9,10 +9,12 @@ import palco  # noqa: E402
 import comidas  # noqa: E402
 import cuidados  # noqa: E402
 import icones  # noqa: E402
+import jardim  # noqa: E402
 import roupas  # noqa: E402
 
-TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS
+TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS
 DE_FRENTE = set(roupas.OBJETOS) | {"moldura"}
+NO_CHAO = {"buraco", "xis"}
 
 a = argparse.ArgumentParser()
 a.add_argument("pasta")
@@ -24,6 +26,6 @@ a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
 for nome in a.nomes or TODOS:
     inicio = time.time()
     palco.limpar()
-    palco.fotografar(TODOS[nome](), palco.FRENTE if nome in DE_FRENTE else palco.TRES_QUARTOS,
+    palco.fotografar(TODOS[nome](), palco.FRENTE if nome in DE_FRENTE else palco.DO_ALTO if nome in NO_CHAO else palco.TRES_QUARTOS,
                      os.path.join(a.pasta, f"{nome}.png"), a.lado, a.amostras)
     print(f"{nome} {time.time() - inicio:.1f}s")

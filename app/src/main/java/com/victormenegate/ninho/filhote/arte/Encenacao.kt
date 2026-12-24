@@ -305,6 +305,25 @@ private val puxar = Encenacao(.7f, true, { Corpo.PERFIL }) { t ->
     this["rabo"].graus = 18 * onda(t, 4)
 }
 
+/** Anda devagar com o focinho no chão, cheirando depressa. */
+private val farejando = Encenacao(.9f, true, { Corpo.PERFIL }) { t ->
+    this["tudo"].y = -3 * abs(onda(t))
+    this["tronco"].graus = 10 + 1.5f * onda(t, 2)
+    this["tronco"].y = 4f
+    for ((perna, atraso) in listOf("frente" to 0f, "tras_longe" to .1f, "tras" to .5f, "frente_longe" to .6f)) {
+        this[perna].graus = -10 + 20 * onda(t, 1, atraso)
+        this["${perna}_canela"].graus = 14 * max(0f, onda(t, 1, atraso + .25f))
+    }
+    this["cabeca"].x = 44 + 5 * onda(t)
+    this["cabeca"].y = 190 + 4 * onda(t, 3)
+    this["cabeca"].graus = 14 + 2.5f * onda(t, 3, .2f)
+    this["rosto"].y = 5 + 2.5f * onda(t, 6)
+    fecharBoca(1f)
+    for (l in listOf("e", "d")) this["pupila_$l"].y = 9f
+    piscarEm(t, .4f, dura = .05f)
+    orelhas(-6 + 4 * onda(t, 2, .2f))
+}
+
 fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.PARADO -> parado
     Animacao.FELIZ -> feliz
@@ -323,4 +342,5 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.PUXAR -> puxar
     Animacao.EM_PE -> emPe
     Animacao.SENTAR_DE_PE -> sentarDePe
+    Animacao.FAREJANDO -> farejando
 }

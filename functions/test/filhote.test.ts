@@ -248,6 +248,8 @@ it('recusa entrada malformada antes de tocar no banco', async () => {
     ['cuidar', { acao: 'voar' }],
     ['cuidar', { acao: 'toString' }],
     ['cuidar', { acao: 'comer' }],
+    ['cuidar', { acao: 'tesouro', id: 'a' }],
+    ['acharTesouro', {}],
     ['cuidar', { acao: 'comer', item: 'flor' }],
     ['cuidar', { acao: 'truque', item: 'voar' }],
     ['comprar', { item: 7 }],

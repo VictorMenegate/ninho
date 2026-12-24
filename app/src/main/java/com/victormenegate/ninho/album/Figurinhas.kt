@@ -62,12 +62,17 @@ private const val DIA_MS = 86_400_000L
 fun figurinhas(contrato: Contrato): List<Figurinha> = buildList {
     fun primeira(acao: Acao, nome: String, feito: String, dica: String, arte: Arte, rota: Rota) =
         add(Figurinha(acao.id, Grupo.PRIMEIRAS, nome, feito, dica, arte, rota) { if (acao.id in filhote.ultimas) 1 else 0 })
+    primeira(Acao.CARINHO, "Bom menino", "O primeiro carinho", "Faça carinho", Arte.Pose(Animacao.CARINHO), Rota.CASA)
     primeira(Acao.COMER, "Nham!", "A primeira comida", "Dê comida", Arte.Pose(Animacao.PARADO, segurando = "biscoito"), Rota.COMER)
     primeira(Acao.BANHO, "Cheiroso", "O primeiro banho", "Dê um banho", Arte.Objeto("obj_esponja"), Rota.BANHO)
     primeira(Acao.DORMIR, "Soneca", "O primeiro soninho", "Ponha na cama", Arte.Pose(Animacao.DORMINDO), Rota.CASA)
     primeira(Acao.BOLINHA, "Vai buscar!", "A primeira bolinha", "Jogue a bolinha", Arte.Objeto("obj_bolinha"), Rota.BOLINHA)
     primeira(Acao.CABO, "Puxa!", "O primeiro cabo de guerra", "Puxe o cabo", Arte.Pose(Animacao.PUXAR, segurando = "corda"), Rota.CABO)
     primeira(Acao.PASSEIO, "Na rua", "O primeiro passeio", "Leve para passear", Arte.Objeto("obj_coleira"), Rota.PASSEIO)
+    primeira(Acao.ESCONDE, "Te achei!", "O primeiro esconde-esconde", "Brinque de esconder", Arte.Objeto("obj_esconde"), Rota.ESCONDE)
+    add(Figurinha("tesouro", Grupo.PRIMEIRAS, "Tesouro!", "O primeiro baú", "Ache o tesouro", Arte.Objeto("obj_bau_aberto"), Rota.TESOURO) {
+        if (filhote.tesouro != null) 1 else 0
+    })
 
     for (t in contrato.truques) {
         add(Figurinha("truque-${t.id}", Grupo.TRUQUES, t.nome, "Ele aprendeu!", "Ensine “${t.nome}”", poseDo(t), Rota.TRUQUES, contrato.vezesParaAprender) {

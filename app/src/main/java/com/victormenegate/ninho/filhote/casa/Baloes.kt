@@ -74,6 +74,8 @@ fun oQueFez(acao: String): Pair<String, Int>? = when (Acao.entries.firstOrNull {
     Acao.CABO -> "brincou de cabo" to R.drawable.obj_corda
     Acao.PASSEIO -> "foi passear" to R.drawable.obj_coleira
     Acao.TRUQUE -> "treinou truques" to R.drawable.obj_estrela
+    Acao.ESCONDE -> "brincou de esconde" to R.drawable.obj_esconde
+    Acao.TESOURO -> "achou o tesouro" to R.drawable.obj_bau
     null -> null
 }
 

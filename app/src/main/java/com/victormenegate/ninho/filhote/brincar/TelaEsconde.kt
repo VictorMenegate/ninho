@@ -1,0 +1,586 @@
+package com.victormenegate.ninho.filhote.brincar
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.victormenegate.ninho.Navegador
+import com.victormenegate.ninho.R
+import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
+import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Confete
+import com.victormenegate.ninho.filhote.casa.Noite
+import com.victormenegate.ninho.filhote.casa.Particulas
+import com.victormenegate.ninho.filhote.casa.alvoDaFesta
+import com.victormenegate.ninho.filhote.casa.desenharFigura
+import com.victormenegate.ninho.filhote.casa.luva
+import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Baloo
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+
+@Composable
+fun TelaEsconde(s: Sessao.Juntos, nav: Navegador) =
+    TelaDeBrincar(s, "esconde", Acao.ESCONDE) { filhote, contrato, agora, cuidar, ensinar, aoAprender ->
+        EscondeConteudo(s, filhote, contrato, agora, nav::voltar, cuidar, ensinar = ensinar, aoAprender = aoAprender)
+    }
+
+/**
+ * Como a figura tapa o filhote. [lado] é o tamanho dela contado no de todas; o resto, frações dela.
+ * [parede] é a meia largura do que tapa na altura do rabo, em volta de [meio].
+ */
+private class Tapume(
+    val nome: String,
+    @param:DrawableRes val figura: Int,
+    val lado: Float,
+    val topo: Float,
+    val pe: Float,
+    val parede: Float,
+    val meio: Float = .5f,
+    /** A cara dele sai por cima. Sem isso, sai pelo lado, rente ao chão. */
+    val porCima: Boolean = true,
+    /** Quanto o rabo desce, para sair embaixo do telhado ou da copa. */
+    val desce: Float = 0f,
+)
+
+private val Esconderijo.tapume: Tapume
+    get() = when (this) {
+        Esconderijo.MOITA -> MOITA
+        Esconderijo.CASINHA -> CASINHA
+        Esconderijo.ARVORE -> ARVORE
+        Esconderijo.PRESENTE -> PRESENTE
+        Esconderijo.BALDE -> BALDE
+        Esconderijo.ALMOFADA -> ALMOFADA
+    }
+
+private val MOITA = Tapume("Moita", R.drawable.obj_moita, 1.24f, .27f, .742f, .38f)
+private val CASINHA = Tapume("Casinha", R.drawable.obj_casinha, 1.24f, .1f, .9f, .37f, .49f, porCima = false, desce = .17f)
+private val ARVORE = Tapume("Árvore", R.drawable.obj_arvore, 1.66f, .06f, .94f, .13f, .505f, porCima = false, desce = .2f)
+private val PRESENTE = Tapume("Presente", R.drawable.obj_presente, .98f, .24f, .941f, .38f, porCima = false)
+private val BALDE = Tapume("Balde", R.drawable.obj_balde, 1f, .25f, .94f, .32f)
+private val ALMOFADA = Tapume("Almofada", R.drawable.obj_almofada, .96f, .11f, .941f, .37f)
+
+/** O tamanho dele escondido, contado no dos esconderijos. */
+private const val CAO = 1.25f
+private const val CAO_NO_MEIO = 1.62f
+private const val SALTO_S = .62f
+private const val SUSTO_S = .7f
+
+/** Até aqui o salto dele é por trás do esconderijo; daqui em diante, por cima de tudo. */
+private const val PASSA_NA_FRENTE_S = SALTO_S * .42f
+
+private enum class Parte { RABO, CARA, INTEIRO }
+
+/** As medidas do jardim em pixels, para uma tela deste tamanho. */
+private class Jardim(val tela: Size) {
+    /** Em tela baixa tudo encolhe, para uma fileira não tapar a outra. */
+    val base = minOf(tela.width * .38f, tela.height * .185f)
+
+    fun escala(p: Posto) = .76f + .24f * p.perto
+    fun chao(p: Posto) = Offset(tela.width * p.x, tela.height * (.57f + .3f * p.perto))
+
+    /** Onde a figura inteira é desenhada. */
+    fun quadro(p: Posto): Rect {
+        val t = p.qual.tapume
+        val lado = base * escala(p) * t.lado
+        val chao = chao(p)
+        return Rect(Offset(chao.x - lado * t.meio, chao.y - lado * t.pe), Size(lado, lado))
+    }
+
+    fun topo(p: Posto) = quadro(p).let { Offset(it.left + it.width * p.qual.tapume.meio, it.top + it.height * p.qual.tapume.topo) }
+
+    val meio = Offset(tela.width / 2, tela.height * .85f)
+}
+
+private fun suave(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+@Composable
+fun EscondeConteudo(
+    s: Sessao.Juntos,
+    filhote: Filhote,
+    contrato: Contrato,
+    agora: Long,
+    voltar: () -> Unit,
+    cuidar: suspend () -> Premio,
+    modifier: Modifier = Modifier,
+    semente: Int = remember { Random.nextInt(100_000) },
+    ensinar: Boolean = false,
+    aoAprender: () -> Unit = {},
+) {
+    var jogo by remember { mutableStateOf(Esconde(semente)) }
+
+    Patio(
+        s, filhote, contrato, agora, Acao.ESCONDE, voltar, cuidar, modifier, R.drawable.cenario_jardim,
+        placar = { patio ->
+            val achados by remember { derivedStateOf { jogo.rodada + if (jogo.vez == Vez.ACHOU || jogo.vez == Vez.FIM) 1 else 0 } }
+            Box(Modifier.weight(1f), Alignment.Center) {
+                Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)) { Estrelas(achados, RODADAS_DO_ESCONDE, 32.dp) }
+            }
+        },
+    ) { patio ->
+        val tremor = LocalHapticFeedback.current
+        val densidade = LocalDensity.current
+        val jardim = remember(constraints) { Jardim(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())) }
+        val coracao = painterResource(R.drawable.obj_coracao)
+        val estrela = painterResource(R.drawable.obj_estrela)
+        val borboleta = painterResource(R.drawable.obj_borboleta)
+        val passarinho = painterResource(R.drawable.obj_passarinho)
+        var relogio by remember { mutableFloatStateOf(0f) }
+        /** Quando cada um levou o toque errado. */
+        val sustos = remember { mutableStateMapOf<Esconderijo, Float>() }
+        var engano by remember { mutableStateOf<Posto?>(null) }
+
+        val postos by remember { derivedStateOf { jogo.postos } }
+        val dele by remember { derivedStateOf { jogo.dele } }
+        val vez by remember { derivedStateOf { jogo.vez } }
+        val postoDele = postos.first { it.qual == dele }
+
+        LaunchedEffect(engano) {
+            if (engano != null) {
+                delay(1_100)
+                engano = null
+            }
+        }
+
+        Laco { dt ->
+            relogio += dt
+            val antes = jogo
+            val novo = avancar(antes, dt)
+            jogo = novo
+            if (novo.numero != null && novo.numero != antes.numero) {
+                Sons.tocar(Som.TOQUE, .8f + .2f * (novo.numero ?: 0))
+                tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            if (novo.rodada != antes.rodada) sustos.clear()
+            val p = pista(novo)
+            if (p != null && p.vez != pista(antes)?.vez) {
+                val posto = novo.postos.first { it.qual == novo.dele }
+                when (p.tipo) {
+                    TipoDePista.FOLHAS -> {
+                        patio.soltas.folhas(jardim.topo(posto), jardim.base * jardim.escala(posto))
+                        Sons.tocar(Som.SACODE, 1.3f, .35f)
+                    }
+                    TipoDePista.AU -> Sons.tocar(Som.AU)
+                    else -> if (p.clareza > .6f) Sons.tocar(Som.AU, volume = .7f)
+                }
+            }
+            if (novo.vez == Vez.ACHOU && antes.tempo < SALTO_S && novo.tempo >= SALTO_S) {
+                Sons.tocar(Som.LATIDO, volume = .8f)
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                patio.soltas.poeira(jardim.meio, 1.3f)
+                patio.soltas.alegria(jardim.meio - Offset(0f, jardim.base), coracao, estrela)
+            }
+            if (novo.vez == Vez.FIM && antes.vez != Vez.FIM) patio.premiar()
+        }
+
+        // ---- sombras ----
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                for (p in postos) {
+                    val largura = jardim.base * jardim.escala(p) * if (p.qual == Esconderijo.ARVORE) .7f else .98f
+                    sombra(jardim.chao(p) - Offset(0f, largura * .05f), largura, .2f)
+                }
+            },
+        )
+
+        // ---- esconderijos, do fundo para a frente, com ele atrás do dele ----
+        val aprendeu by rememberUpdatedState(aoAprender)
+        val fala = @Composable { p: Posto, texto: String -> Box(Modifier.apontando(jardim.topo(p) - Offset(0f, 8f * densidade.density))) { Balao(texto) } }
+        fun procurarEm(p: Posto) {
+            val antes = jogo
+            val novo = procurar(antes, p.qual)
+            if (novo == antes) return
+            jogo = novo
+            if (novo.vez == Vez.ACHOU) {
+                Sons.tocar(Som.CERTO)
+                Sons.tocar(Som.PULO, volume = .6f)
+                tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+                engano = null
+                patio.soltas.folhas(jardim.topo(p), jardim.base * jardim.escala(p))
+                aprendeu()
+            } else {
+                Sons.tocar(Som.NAO, volume = .6f)
+                tremor.performHapticFeedback(HapticFeedbackType.Reject)
+                sustos[p.qual] = relogio
+                engano = p
+                patio.soltas.voa(jardim.topo(p), if (p.x > .45f) passarinho else borboleta, paraDireita = p.x <= .45f)
+            }
+        }
+        for (p in postos.sortedBy { it.perto }) key(p.qual) {
+            if (p == postoDele && vez != Vez.COMECO && vez != Vez.FIM) Escondido(jardim, p, { jogo }, { relogio }, filhote.vestindo)
+            Peca(
+                jardim, p, procurando = vez == Vez.PROCURANDO,
+                balanco = {
+                    val passou = relogio - (sustos[p.qual] ?: -9f)
+                    val errado = if (passou < SUSTO_S) sin(passou * 26) * 9 * (1 - passou / SUSTO_S) else 0f
+                    val dica = if (p.qual == jogo.dele) pista(jogo) else null
+                    val treme = when (dica?.tipo) {
+                        null -> 0f
+                        TipoDePista.FOLHAS -> 5f
+                        TipoDePista.AU -> 3f
+                        else -> 1.2f * dica.clareza
+                    }
+                    errado + sin(relogio * 38) * treme * (dica?.forca ?: 0f)
+                },
+            ) { procurarEm(p) }
+        }
+
+        // ---- ele, no meio ----
+        val noMeio by remember { derivedStateOf { jogo.vez == Vez.COMECO || jogo.vez == Vez.FIM || (jogo.vez == Vez.ACHOU && jogo.tempo > PASSA_NA_FRENTE_S) } }
+        if (noMeio) {
+            Spacer(
+                Modifier.fillMaxSize().drawBehind {
+                    val pulando = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
+                    sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .8f * pulando, .2f * pulando)
+                },
+            )
+            NoMeio(jardim, postoDele, { jogo }, if (vez == Vez.COMECO) Animacao.PARADO else Animacao.FELIZ, filhote.vestindo)
+        }
+        CamadaDe(patio.soltas, Modifier.fillMaxSize())
+
+        // ---- falas ----
+        val auau by remember { derivedStateOf { pista(jogo)?.let { it.tipo == TipoDePista.AU || it.clareza > .6f } == true } }
+        val pousou by remember { derivedStateOf { jogo.vez == Vez.ACHOU && jogo.tempo > SALTO_S } }
+        val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .96f else .84f)
+        val errou = engano
+        when {
+            vez == Vez.COMECO -> Box(Modifier.apontando(cabeca)) { Balao("Feche os olhos!") }
+            pousou -> Box(Modifier.apontando(cabeca)) { Balao("Achou!") }
+            vez == Vez.FIM -> Box(Modifier.apontando(cabeca)) { Balao("Você me achou!") }
+            errou != null && vez == Vez.PROCURANDO -> fala(errou, "Aqui não!")
+            auau -> fala(postoDele, "Au!")
+        }
+
+        // ---- dica: a mão toca onde a pista apareceu ----
+        val mostrou by remember { derivedStateOf { jogo.vez == Vez.PROCURANDO && jogo.tempo > 1.2f } }
+        if (ensinar && mostrou) Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val batida = abs(sin(relogio * 3.4f))
+                val alvo = jardim.quadro(postoDele)
+                val ponta = Offset(alvo.center.x, alvo.top + alvo.height * .62f)
+                drawCircle(Color.White.copy(alpha = .5f * (1 - batida)), (14 + 26 * (1 - batida)).dp.toPx(), ponta)
+                luva(ponta + Offset(0f, 16.dp.toPx() * batida), apertando = batida < .3f)
+            },
+        )
+
+        // ---- olhos de quem procura ----
+        val pata = painterResource(R.drawable.obj_pata)
+        Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra); if (jogo.vez == Vez.CONTANDO) patinhas(pata, jogo.tempo / CONTAGEM_S) })
+        val numero by remember { derivedStateOf { jogo.numero } }
+        numero?.let { n -> key(n) { Numero(if (n == 3) "3!" else "$n", Modifier.align(Alignment.Center).padding(bottom = 60.dp)) } }
+
+        // ---- fim ----
+        val festejando by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo < 2.6f } }
+        AnimatedVisibility(festejando, enter = fadeIn(), exit = fadeOut()) { Confete(Modifier.fillMaxSize()) }
+        val acabou by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo > 1.1f } }
+        AnimatedVisibility(
+            acabou, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
+            enter = fadeIn() + scaleIn(spring(dampingRatio = .4f, stiffness = 400f), .97f), exit = fadeOut(),
+        ) {
+            BotaoGordo("De novo", { jogo = Esconde(Random.nextInt(100_000)) }, Modifier.widthIn(min = 220.dp), Mel, R.drawable.obj_esconde)
+        }
+    }
+}
+
+/** Um esconderijo: treme pelo pé e só responde ao toque na parte pintada. */
+@Composable
+private fun Peca(jardim: Jardim, p: Posto, procurando: Boolean, balanco: () -> Float, aoTocar: () -> Unit) {
+    val t = p.qual.tapume
+    val quadro = jardim.quadro(p)
+    val densidade = LocalDensity.current
+    val afunda = remember { Animatable(1f) }
+    Box(Modifier.offset { IntOffset(quadro.left.roundToInt(), quadro.top.roundToInt()) }.size(with(densidade) { quadro.width.toDp() })) {
+        Image(
+            painterResource(t.figura), null,
+            Modifier.fillMaxSize().graphicsLayer {
+                transformOrigin = TransformOrigin(t.meio, t.pe)
+                rotationZ = balanco()
+                scaleY = afunda.value
+            },
+        )
+        val folga = with(densidade) { (quadro.width * .08f).toDp() }
+        Box(
+            Modifier.matchParentSize()
+                .padding(start = folga, end = folga, top = with(densidade) { (quadro.height * t.topo).toDp() }, bottom = with(densidade) { (quadro.height * (1 - t.pe)).toDp() })
+                .semantics { contentDescription = t.nome }
+                .clickable(null, null, enabled = procurando, onClickLabel = "Procurar", onClick = aoTocar),
+        )
+    }
+}
+
+/** O pedaço dele que aparece por trás do esconderijo [p]: o rabo, a cara, ou ele inteiro quando salta. */
+@Composable
+private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: () -> Float, vestindo: Map<Lugar, String>) {
+    val parte by remember {
+        derivedStateOf {
+            val j = jogo()
+            when {
+                j.vez == Vez.ACHOU -> Parte.INTEIRO.takeIf { j.tempo <= PASSA_NA_FRENTE_S }
+                else -> when (pista(j)?.tipo) {
+                    TipoDePista.RABO -> Parte.RABO
+                    TipoDePista.CARA -> Parte.CARA
+                    else -> null
+                }
+            }
+        }
+    }
+    val mostra = parte ?: return
+    val t = p.qual.tapume
+    val quadro = jardim.quadro(p)
+    val lado = jardim.base * jardim.escala(p) * CAO
+    val chao = jardim.chao(p).y
+    val sentido = if (p.paraDireita) 1f else -1f
+    val beira = quadro.left + quadro.width * (t.meio + sentido * t.parede)
+    val topo = quadro.top + quadro.height * t.topo
+    val porCima = mostra == Parte.CARA && t.porCima
+
+    /** Canto de cima à esquerda do quadro dele. */
+    fun canto(): Offset {
+        val j = jogo()
+        if (j.vez == Vez.ACHOU) return salto(jardim, p, j.tempo).let { (pe, l) -> pe - Offset(l / 2, l * CHAO) }
+        val dica = pista(j) ?: return Offset(-9_999f, 0f)
+        val f = suave(dica.forca)
+        return when {
+            mostra == Parte.RABO -> {
+                val sai = (.37f - (.14f + .02f * dica.clareza) * f) * lado
+                Offset(beira - sentido * sai - lado / 2, chao - lado * (CHAO - t.desce))
+            }
+            porCima -> Offset(quadro.left + quadro.width * t.meio - lado * .47f, topo - lado * (.1f + (.2f + .15f * dica.clareza) * f) + lado * .02f)
+            // O focinho dele aponta para a direita do quadro: para a esquerda, sai espelhado.
+            else -> Offset(beira - lado / 2 - sentido * lado * (.23f - (.22f + .1f * dica.clareza) * f), chao - lado * .55f)
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().drawWithContent {
+            if (jogo().vez == Vez.ACHOU) return@drawWithContent drawContent()
+            if (mostra == Parte.RABO) {
+                // De perfil, o rabo vai de 13% a 30% do quadro e fica acima de 66%; dali em diante já é ele.
+                val c = canto()
+                val raiz = c.x + lado * (.5f + sentido * .2f)
+                return@drawWithContent clipRect(
+                    left = if (sentido > 0) raiz else 0f, right = if (sentido > 0) size.width else raiz, bottom = c.y + lado * .66f,
+                ) { this@drawWithContent.drawContent() }
+            }
+            val dentro = lado * .06f
+            clipRect(
+                left = if (porCima || sentido < 0) 0f else beira - dentro,
+                right = if (porCima || sentido > 0) size.width else beira + dentro,
+                bottom = if (porCima) topo + lado * .2f else chao,
+            ) { this@drawWithContent.drawContent() }
+        },
+    ) {
+        FilhoteAnimado(
+            when (mostra) {
+                Parte.RABO -> Animacao.EM_PE
+                Parte.CARA -> Animacao.PARADO
+                Parte.INTEIRO -> Animacao.FELIZ
+            },
+            Modifier.noCanto(lado, LocalDensity.current.density).graphicsLayer {
+                val c = canto()
+                translationX = c.x
+                translationY = c.y
+                val inverte = if (mostra == Parte.RABO) p.paraDireita else mostra == Parte.CARA && !porCima && !p.paraDireita
+                scaleX = if (inverte) -1f else 1f
+                if (mostra == Parte.CARA && !porCima) rotationZ = sentido * 10f
+            },
+            if (mostra == Parte.RABO) emptyMap() else vestindo,
+            rabo = { if (mostra == Parte.RABO) sin(relogio() * 17) * 20 else 0f },
+        )
+    }
+}
+
+/** O arco de trás do esconderijo até o meio da tela: onde ele pisa e o tamanho do quadro. */
+private fun salto(jardim: Jardim, p: Posto, tempo: Float): Pair<Offset, Float> {
+    val t = (tempo / SALTO_S).coerceIn(0f, 1f)
+    val de = jardim.chao(p)
+    val lado = jardim.base * (jardim.escala(p) * CAO * (1 - t) + CAO_NO_MEIO * t)
+    val alto = sin(t * Math.PI.toFloat()) * jardim.base * 1.1f
+    return de + (jardim.meio - de) * t - Offset(0f, alto) to lado
+}
+
+@Composable
+private fun NoMeio(jardim: Jardim, p: Posto, jogo: () -> Esconde, animacao: Animacao, vestindo: Map<Lugar, String>) {
+    val cheio = jardim.base * CAO_NO_MEIO
+    FilhoteAnimado(
+        animacao,
+        Modifier.noCanto(cheio, LocalDensity.current.density).graphicsLayer {
+            val j = jogo()
+            val (pe, lado) = if (j.vez == Vez.ACHOU) salto(jardim, p, j.tempo) else jardim.meio to cheio
+            transformOrigin = TransformOrigin(.5f, CHAO)
+            translationX = pe.x - cheio / 2
+            translationY = pe.y - cheio * CHAO
+            // Pousa achatado e volta.
+            val tombo = if (j.vez == Vez.ACHOU) (1 - abs(j.tempo - SALTO_S - .07f) / .14f).coerceIn(0f, 1f) else 0f
+            scaleX = lado / cheio * (1 + .1f * tombo)
+            scaleY = lado / cheio * (1 - .14f * tombo)
+        },
+        vestindo,
+    )
+}
+
+private fun Modifier.noCanto(lado: Float, densidade: Float) =
+    wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(Dp(lado / densidade))
+
+/** Centraliza o balão acima de [ponta], em pixels, sem deixar sair da tela. */
+internal fun Modifier.apontando(ponta: Offset): Modifier = layout { medivel, limites ->
+    val balao = medivel.measure(limites.copy(minWidth = 0, minHeight = 0))
+    layout(limites.maxWidth, limites.maxHeight) {
+        val borda = 12.dp.roundToPx()
+        balao.place(
+            (ponta.x - balao.width / 2f).roundToInt().coerceIn(borda, (limites.maxWidth - balao.width - borda).coerceAtLeast(borda)),
+            (ponta.y - balao.height).roundToInt().coerceAtLeast(borda),
+        )
+    }
+}
+
+@Composable
+private fun Numero(texto: String, modifier: Modifier) {
+    val pula = remember { Animatable(1.4f) }
+    LaunchedEffect(Unit) { pula.animateTo(1f, spring(dampingRatio = .45f, stiffness = 600f)) }
+    Text(
+        texto, modifier.graphicsLayer { scaleX = pula.value; scaleY = pula.value },
+        style = TextStyle(fontFamily = Baloo, fontWeight = MaterialTheme.typography.displayLarge.fontWeight, fontSize = 150.sp, lineHeight = 150.sp),
+        color = Color.White,
+    )
+}
+
+internal fun DrawScope.sombra(centro: Offset, largura: Float, forca: Float) =
+    drawOval(Color.Black.copy(alpha = forca), centro - Offset(largura / 2, largura * .11f), Size(largura, largura * .22f))
+
+/** Fecham como um olho: a fresta some para o meio. */
+private fun DrawScope.palpebras(quanto: Float) {
+    if (quanto <= 0f) return
+    val abre = 1 - suave(quanto)
+    if (abre < .01f) return drawRect(Noite)
+    val fresta = Size(size.width * (1.3f + 1.6f * abre), size.height * 1.7f * abre)
+    val caminho = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(Offset.Zero, size))
+        addOval(Rect(center - Offset(fresta.width / 2, fresta.height / 2), fresta))
+    }
+    drawPath(caminho, Noite)
+}
+
+/** As pegadas de quem vai saindo de fininho enquanto se conta. */
+private fun DrawScope.patinhas(pata: Painter, t: Float) {
+    val passos = 7
+    for (i in 0 until passos) {
+        val idade = t * (passos + 1) - i
+        if (idade < 0) continue
+        val x = size.width * (.14f + .72f * i / (passos - 1))
+        val y = size.height * .62f + (if (i % 2 == 0) -1 else 1) * 12.dp.toPx()
+        desenharFigura(pata, Offset(x, y), 30.dp.toPx() * (.8f + .2f * idade.coerceAtMost(1f)), 90f + if (i % 2 == 0) -8f else 8f, (idade * 3).coerceAtMost(1f) * .9f)
+    }
+}
+
+private val FOLHAS = listOf(Color(0xFF2FA35C), Color(0xFF59C774), Color(0xFF1F8A4C))
+
+private fun Particulas.folhas(onde: Offset, largura: Float) = repeat(9) { i ->
+    val x = (Random.nextFloat() - .5f) * largura * .8f
+    val rumo = Random.nextFloat() * 2 - 1
+    val giro = Random.nextInt(-300, 300)
+    soltar(900, i * 45L) { t ->
+        val p = onde + Offset(x + rumo * 50.dp.toPx() * t + sin(t * 9 + i) * 6.dp.toPx(), largura * .18f - 40.dp.toPx() * t + 150.dp.toPx() * t * t)
+        rotate(giro * t + i * 40, p) {
+            val folha = Size(13.dp.toPx(), 7.dp.toPx())
+            drawOval(FOLHAS[i % FOLHAS.size].copy(alpha = ((1 - t) * 2.5f).coerceAtMost(1f)), p - Offset(folha.width / 2, folha.height / 2), folha)
+        }
+    }
+}
+
+private fun Particulas.alegria(onde: Offset, coracao: Painter, estrela: Painter) = repeat(12) { i ->
+    val rumo = (i / 11f - .5f) * 2.6f
+    soltar(1_000, i * 25L) { t ->
+        val longe = 170.dp.toPx() * (1 - (1 - t) * (1 - t))
+        desenharFigura(
+            if (i % 3 == 0) estrela else coracao,
+            onde + Offset(sin(rumo) * longe, -cos(rumo) * longe + 100.dp.toPx() * t * t),
+            32.dp.toPx(), rumo * 50 * t, (1 - t) * 2,
+        )
+    }
+}
+
+/** Quem morava ali sai voando, assustado. */
+private fun Particulas.voa(de: Offset, quem: Painter, paraDireita: Boolean) = soltar(1_900) { t ->
+    val sentido = if (paraDireita) 1 else -1
+    val sobe = 1 - (1 - t) * (1 - t)
+    val onde = de + Offset(sentido * (150 * t).dp.toPx() + sin(t * 14) * 9.dp.toPx(), -(270 * sobe).dp.toPx() + sin(t * 22) * 6.dp.toPx())
+    val bate = .72f + .28f * abs(sin(t * 40))
+    scale(1f, bate, onde) {
+        desenharFigura(quem, onde, (46 + 14 * (t * 5).coerceAtMost(1f)).dp.toPx(), sentido * 10f, ((1 - t) * 4).coerceAtMost(1f))
+    }
+}

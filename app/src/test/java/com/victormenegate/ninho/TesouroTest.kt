@@ -1,0 +1,111 @@
+package com.victormenegate.ninho
+
+import androidx.compose.ui.geometry.Offset
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Tesouro
+import com.victormenegate.ninho.filhote.brincar.CAMADAS_DE_TERRA
+import com.victormenegate.ninho.filhote.brincar.Caca
+import com.victormenegate.ninho.filhote.brincar.EtapaDoTesouro
+import com.victormenegate.ninho.filhote.brincar.LATIDO_S
+import com.victormenegate.ninho.filhote.brincar.Temperatura
+import com.victormenegate.ninho.filhote.brincar.ateOProximo
+import com.victormenegate.ninho.filhote.brincar.avancar
+import com.victormenegate.ninho.filhote.brincar.cavar
+import com.victormenegate.ninho.filhote.brincar.enterrar
+import com.victormenegate.ninho.filhote.brincar.guiar
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TesouroTest {
+    private fun passar(c: Caca, segundos: Float): Caca {
+        var agora = c
+        repeat((segundos * 60).toInt()) { agora = avancar(agora, 1 / 60f) }
+        return agora
+    }
+
+    @Test fun `o lugar e o mesmo para os dois, cabe na tela e comeca frio ou morno`() {
+        for (semente in 0..500) {
+            val alvo = enterrar(semente)
+            assertEquals(alvo, enterrar(semente))
+            assertTrue(alvo.x in .14f..(.86f) && alvo.y in 0f..1f)
+            assertTrue(Caca(alvo).temperatura != Temperatura.QUENTE)
+        }
+    }
+
+    @Test fun `esquenta chegando perto`() {
+        val c = Caca(Offset(.2f, .2f))
+        val calores = listOf(Offset(.9f, 1f), Offset(.6f, .6f), Offset(.35f, .4f), Offset(.2f, .2f)).map { c.copy(ele = it).calor }
+        assertEquals(calores.sorted(), calores)
+        assertEquals(1f, calores.last())
+        assertEquals(Temperatura.FRIO, c.copy(ele = Offset(.9f, 1f)).temperatura)
+        assertEquals(Temperatura.QUENTE, c.copy(ele = Offset(.3f, .25f)).temperatura)
+    }
+
+    @Test fun `ele anda ate onde o dedo pediu, sem correr`() {
+        val c = guiar(Caca(Offset(.2f, .1f)), Offset(.85f, .9f))
+        val um = passar(c, .3f)
+        assertTrue(um.andando && um.paraDireita)
+        assertTrue(um.ele.x < .75f)
+        val la = passar(c, 3f)
+        assertEquals(Offset(.85f, .9f), la.ele)
+        assertFalse(la.andando)
+        assertEquals(EtapaDoTesouro.FAREJANDO, la.etapa)
+    }
+
+    @Test fun `perto do tesouro ele vai sozinho, late e deixa cavar`() {
+        val alvo = Offset(.2f, .1f)
+        val c = passar(guiar(Caca(alvo), Offset(.27f, .16f)), 2.5f)
+        assertEquals(EtapaDoTesouro.LATINDO, c.etapa)
+        assertEquals(alvo, c.ele)
+        assertEquals(EtapaDoTesouro.CAVANDO, passar(c, LATIDO_S).etapa)
+    }
+
+    @Test fun `quem nao acha ganha um brilho no lugar`() {
+        val c = Caca(Offset(.2f, .1f))
+        assertEquals(0f, passar(c, 10f).ajuda)
+        assertTrue(passar(c, 17f).ajuda > .3f)
+        assertEquals(1f, passar(c, 25f).ajuda)
+    }
+
+    @Test fun `cavar abre em camadas e para no bau`() {
+        var c = Caca(Offset(.2f, .1f), etapa = EtapaDoTesouro.CAVANDO)
+        val camadas = mutableListOf<Int>()
+        var vezes = 0
+        while (c.etapa == EtapaDoTesouro.CAVANDO) {
+            c = cavar(c, .3f)
+            camadas += c.camadas
+            vezes++
+        }
+        assertEquals((0..CAMADAS_DE_TERRA).toList(), camadas.distinct())
+        assertTrue(vezes in 15..30)
+        assertEquals(EtapaDoTesouro.FECHADO, c.etapa)
+        assertEquals(c, cavar(c, 1f))
+    }
+
+    @Test fun `antes de achar nao se cava, e um puxao so nao abre tudo`() {
+        val c = Caca(Offset(.2f, .1f))
+        assertEquals(c, cavar(c, 1f))
+        assertTrue(cavar(c.copy(etapa = EtapaDoTesouro.CAVANDO), 50f).cavado < .1f)
+    }
+
+    @Test fun `o proximo vem na meia-noite do casal`() {
+        fun as_(hora: Int, minuto: Int) = ZonedDateTime.of(2026, 12, 23, hora, minuto, 0, 0, ZoneId.of("America/Sao_Paulo")).toInstant().toEpochMilli()
+        assertEquals("9\u00A0h", ateOProximo(as_(15, 0), "America/Sao_Paulo"))
+        assertEquals("20\u00A0min", ateOProximo(as_(23, 40), "America/Sao_Paulo"))
+    }
+
+    @Test fun `ha tesouro ate um dos dois achar o do dia`() {
+        val hoje = LocalDate.of(2026, 12, 23)
+        val f = Filhote("Golden", 0, 0, emptyMap())
+        assertTrue(f.temTesouro(hoje))
+        assertTrue(f.copy(tesouro = Tesouro("2026-12-22", "ana", 5, null)).temTesouro(hoje))
+        assertFalse(f.copy(tesouro = Tesouro("2026-12-23", "ana", 5, null)).temTesouro(hoje))
+        val lido = Filhote.de(mapOf("nome" to "Golden", "tesouro" to mapOf("dia" to "2026-12-23", "quem" to "beto", "ossinhos" to 0L, "item" to "bolo")))
+        assertEquals(Tesouro("2026-12-23", "beto", 0, "bolo"), lido.tesouro)
+    }
+}

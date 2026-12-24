@@ -13,6 +13,7 @@ import com.victormenegate.ninho.album.marcosQueFaltam
 import com.victormenegate.ninho.album.novas
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,7 +46,9 @@ class AlbumTest {
     }
 
     @Test fun `primeira vez vem das ultimas acoes`() {
-        assertEquals(setOf("comer", "banho"), coladas(fatos(recem.copy(ultimas = mapOf("comer" to 1L, "banho" to 2L, "carinho" to 3L)))))
+        // Treinar um truque não é ter aprendido, e não tem figurinha própria.
+        assertEquals(setOf("carinho", "esconde"), coladas(fatos(recem.copy(ultimas = mapOf("carinho" to 1L, "esconde" to 2L, "truque" to 3L)))))
+        assertEquals(setOf("tesouro"), coladas(fatos(recem.copy(tesouro = Tesouro("2026-12-23", "ana", 8, null)))))
     }
 
     @Test fun `truque cola quando ele aprende e sabe-tudo quando aprende todos`() {

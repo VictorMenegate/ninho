@@ -32,6 +32,7 @@ enum class Animacao(val id: String) {
     PARADO("parado"), FELIZ("feliz"), TRISTE("triste"), DORMINDO("dormindo"), COMENDO("comendo"),
     CARINHO("carinho"), CORRENDO("correndo"), PULO("pulo"), SACUDIR("sacudir"), SENTAR("sentar"),
     PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"), EM_PE("em-pe"), SENTAR_DE_PE("sentar-de-pe"),
+    FAREJANDO("farejando"),
 }
 
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
@@ -49,8 +50,9 @@ class PontoDaBoca {
 /**
  * O golden, em qualquer tamanho, desenhado na hora. [aoAcabar] só vale para as animações que não se
  * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
- * eixo, e é lido a cada quadro. [segurando] é o objeto que ele carrega na boca ("bolinha", "corda").
- * Com [trecho] ele fica indo e vindo só naquele pedaço da animação, sem acabar: é como segura uma pose.
+ * eixo, e [rabo] quantos graus somar ao rabo: os dois são lidos a cada quadro. [segurando] é o objeto que ele
+ * carrega na boca ("bolinha", "corda"). Com [trecho] ele fica indo e vindo só naquele pedaço da animação, sem
+ * acabar: é como segura uma pose.
  */
 @Composable
 fun FilhoteAnimado(
@@ -61,6 +63,7 @@ fun FilhoteAnimado(
     olhar: () -> Offset = { Offset.Zero },
     segurando: String? = null,
     boca: PontoDaBoca? = null,
+    rabo: () -> Float = { 0f },
     trecho: ClosedFloatingPointRange<Float>? = null,
     aoAcabar: () -> Unit = {},
 ) {
@@ -100,6 +103,7 @@ fun FilhoteAnimado(
             val corpo = cena.corpo(t)
             val pose = poses.getValue(corpo)
             pose.montar(cena, t, olhar())
+            pose["rabo"].graus += rabo()
             drawIntoCanvas { Boneco.de(contexto, corpo).desenhar(it.nativeCanvas, size.width, pose, roupas.getValue(corpo)) }
         },
     )

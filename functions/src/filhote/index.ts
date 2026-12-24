@@ -3,6 +3,7 @@ import { avisar } from '../comum/avisos.js';
 import { chamavel, idDe, invalido } from '../comum/chamada.js';
 import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.js';
 import * as filhote from './filhote.js';
+import * as tesouro from './tesouro.js';
 
 function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
   const item = ITENS.find((i) => i.id === id);
@@ -11,20 +12,26 @@ function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
 }
 
 function cuidado(acao: unknown, item: unknown): filhote.Cuidado {
-  if (typeof acao !== 'string' || !Object.hasOwn(ACOES, acao)) throw invalido('ação desconhecida');
+  // O tesouro tem a função dele: por aqui daria experiência sem fim.
+  if (typeof acao !== 'string' || acao === 'tesouro' || !Object.hasOwn(ACOES, acao)) throw invalido('ação desconhecida');
   if (acao === 'comer') return { acao, comida: itemDo(item, 'comida') };
   if (acao === 'truque') {
     const truque = TRUQUES.find((t) => t.id === item);
     if (!truque) throw invalido('truque desconhecido');
     return { acao, truque };
   }
-  return { acao: acao as Exclude<Acao, 'comer' | 'truque'> };
+  return { acao: acao as Exclude<Acao, 'comer' | 'truque' | 'tesouro'> };
 }
 
 export const cuidar = chamavel((eu, dados) => {
   const id = idDe(dados, 'id');
   const pedido = cuidado(dados.acao, dados.item);
   return filhote.cuidar(getFirestore(), eu, pedido, avisar, Date.now(), id);
+});
+
+export const acharTesouro = chamavel((eu, dados) => {
+  const id = idDe(dados, 'id');
+  return tesouro.acharTesouro(getFirestore(), eu, avisar, id);
 });
 
 export const comprar = chamavel((eu, dados) => {

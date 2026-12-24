@@ -9,8 +9,9 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 ## O que faz
 
 - **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre.
-- **Brincar**: bolinha, cabo de guerra, passeio com pulos e poças, e truques ensinados por gestos.
-- **Álbum**: 33 figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
+- **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, e truques ensinados por gestos.
+- **Tesouro do dia**: ele fareja, você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
+- **Álbum**: 36 figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
 - **Foto**: escolha a pose, o lugar e a moldura, e mande a polaroide dele para quem quiser.
 - **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
 - **Recado**: um bilhete que o filhote entrega na boca.

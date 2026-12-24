@@ -39,14 +39,16 @@ qualquer tamanho e taxa de atualização, e a roupa acompanha o osso em que est�
 | puxar | sim | de perfil para a direita, corpo para trás, puxando com a boca |
 | em-pe | sim | de pé, esperando a ordem no treino |
 | sentar-de-pe | não | de pé, senta e fica sentado |
+| farejando | sim | de perfil para a direita, anda com o focinho no chão |
 
 ## O resto
 
 - `res/drawable-nodpi/obj_<nome>.webp`: objeto ou ícone, 320 x 320, fundo transparente, o objeto
-  ocupando uns 88% do quadro.
+  ocupando uns 88% do quadro. Os esconderijos, o baú e o buraco aparecem grandes no jogo: 480 x 480.
 - `res/drawable-nodpi/humor_<id>.webp`: a cara do filhote em cada humor, 320 x 320.
 - `res/drawable-nodpi/cenario_<id>.webp`: fundo de 1080 x 2160, com o meio livre para o filhote. O chão
   encontra o fundo a 64% da altura e o filhote pisa por volta de 75% (é onde estão o tapete e a toalha).
+  `cenario_jardim` é o quintal sem a casinha e a árvore, que no esconde-esconde são peças soltas.
 
 ### O passeio
 

@@ -11,8 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
@@ -70,19 +73,27 @@ fun Medidores(quanto: Map<Necessidade, Int>, pior: Necessidade?, aoTocar: (Neces
     }
 }
 
+/** Uma sacudida de vez em quando, em graus, em quem está [chamando]. */
+@Composable
+internal fun lembrarBalanco(chamando: Boolean): () -> Float {
+    if (!chamando) return { 0f }
+    val graus = rememberInfiniteTransition(label = "chamando").animateFloat(
+        0f, 0f,
+        infiniteRepeatable(keyframes { durationMillis = 2_600; 0f at 0; -7f at 90; 7f at 210; -5f at 330; 3f at 440; 0f at 560 }),
+        label = "balanco",
+    )
+    return { graus.value }
+}
+
 @Composable
 private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -> Unit) {
     val cheio by animateFloatAsState(valor / 100f, spring(dampingRatio = .8f, stiffness = 90f), label = "medidor")
     val cor by animateColorAsState(if (valor >= 60) Folha.face else if (valor >= POUCO) Mel.face else Coral.face, label = "cor do medidor")
-    val balanco = if (chamando) rememberInfiniteTransition(label = "chamando").animateFloat(
-        0f, 0f,
-        infiniteRepeatable(keyframes { durationMillis = 2_600; 0f at 0; -7f at 90; 7f at 210; -5f at 330; 3f at 440; 0f at 560 }),
-        label = "balanco",
-    ) else null
+    val balanco = lembrarBalanco(chamando)
     val trilho = paleta.fundo
 
     Box(
-        Modifier.width(80.dp).graphicsLayer { rotationZ = balanco?.value ?: 0f },
+        Modifier.width(80.dp).graphicsLayer { rotationZ = balanco() },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Tecla(
@@ -131,37 +142,53 @@ fun LinhaDeAcoes(aoBrincar: () -> Unit, abrir: (Rota) -> Unit, modifier: Modifie
 private class Brincadeira(val rota: Rota, val nome: String, val figura: Int, val acao: Acao)
 
 private val BRINCADEIRAS = listOf(
+    Brincadeira(Rota.TESOURO, "Tesouro do dia", R.drawable.obj_bau, Acao.TESOURO),
+    Brincadeira(Rota.ESCONDE, "Esconde-esconde", R.drawable.obj_esconde, Acao.ESCONDE),
     Brincadeira(Rota.BOLINHA, "Bolinha", R.drawable.obj_bolinha, Acao.BOLINHA),
     Brincadeira(Rota.CABO, "Cabo de guerra", R.drawable.obj_corda, Acao.CABO),
     Brincadeira(Rota.PASSEIO, "Passeio", R.drawable.obj_coleira, Acao.PASSEIO),
     Brincadeira(Rota.TRUQUES, "Truques", R.drawable.obj_estrela, Acao.TRUQUE),
 )
 
-/** O que vai na folha do Brincar. */
+/** O que vai na folha do Brincar. [temTesouro] é se o de hoje ainda está enterrado. */
 @Composable
-fun ColumnScope.Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, abrir: (Rota) -> Unit) {
-    for (linha in BRINCADEIRAS.chunked(2)) Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        for (b in linha) Tecla({ abrir(b.rota) }, Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = b.nome }, Papel) {
-            Column(
-                Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                // A corda é fina e deitada: inclinada e maior, enche o cartão como as outras.
-                val ajuste = if (b.acao == Acao.CABO) Modifier.graphicsLayer { rotationZ = -34f; scaleX = 1.3f; scaleY = 1.3f } else Modifier
-                Image(painterResource(b.figura), null, Modifier.size(84.dp).then(ajuste))
-                Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                val falta = filhote.esperaMs(b.acao, contrato, agora)
-                val premio = contrato.acoes.getValue(b.acao).ossinhos
-                when {
-                    b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size}")
-                    // Dá para brincar já; quem espera é o prêmio, por isso o ossinho fica, apagado.
-                    falta > 0 -> Rodape(minutos(falta), R.drawable.obj_ossinho, .4f)
-                    else -> Rodape("+$premio", R.drawable.obj_ossinho)
-                }
+fun Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, temTesouro: Boolean = true, abrir: (Rota) -> Unit) = BoxWithConstraints {
+    // Em tela baixa as três linhas cabem sem rolar.
+    val figura = if (maxHeight < 560.dp) 60.dp else 84.dp
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        for (linha in BRINCADEIRAS.chunked(2)) Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            for (b in linha) CartaoDeBrincar(b, filhote, contrato, agora, temTesouro, figura, Modifier.weight(1f).fillMaxHeight()) { abrir(b.rota) }
+        }
+    }
+}
+
+@Composable
+private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, agora: Long, temTesouro: Boolean, figura: Dp, modifier: Modifier, aoTocar: () -> Unit) {
+    val chama = b.acao == Acao.TESOURO && temTesouro
+    val balanco = lembrarBalanco(chama)
+    Tecla(aoTocar, modifier.semantics { contentDescription = b.nome }, if (chama) Mel else Papel) {
+        Column(
+            Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            // A corda é fina e deitada: inclinada e maior, enche o cartão como as outras.
+            val ajuste = if (b.acao == Acao.CABO) Modifier.graphicsLayer { rotationZ = -34f; scaleX = 1.3f; scaleY = 1.3f }
+            else Modifier.graphicsLayer { rotationZ = balanco() }
+            val desenho = if (b.acao == Acao.TESOURO && !temTesouro) R.drawable.obj_bau_aberto else b.figura
+            Image(painterResource(desenho), null, Modifier.size(figura).then(ajuste))
+            Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            val falta = filhote.esperaMs(b.acao, contrato, agora)
+            val premio = contrato.acoes.getValue(b.acao).ossinhos
+            when {
+                b.acao == Acao.TESOURO -> Rodape(if (temTesouro) "Hoje!" else "Amanhã")
+                b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size}")
+                // Dá para brincar já; quem espera é o prêmio, por isso o ossinho fica, apagado.
+                falta > 0 -> Rodape(minutos(falta), R.drawable.obj_ossinho, .4f)
+                else -> Rodape("+$premio", R.drawable.obj_ossinho)
             }
         }
     }

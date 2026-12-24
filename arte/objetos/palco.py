@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 # Quanto do quadro o objeto ocupa.
 OCUPA = .88
 # (graus para a direita, graus para cima)
-TRES_QUARTOS, FRENTE = (22, 17), (0, 0)
+TRES_QUARTOS, FRENTE, DO_ALTO = (22, 17), (0, 0), (0, 32)
 
 
 def limpar():
