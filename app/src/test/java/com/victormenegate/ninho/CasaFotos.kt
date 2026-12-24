@@ -3,14 +3,20 @@ package com.victormenegate.ninho
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.Traco
@@ -21,6 +27,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.casa.Brincadeiras
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
 import com.victormenegate.ninho.humor.Humor
@@ -149,6 +156,29 @@ class CasaFotos : Fotos() {
         ConteudoDaFolha("Brincar") {
             Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
         }
+    }
+
+    /** Num celular baixo as seis cabem sem rolar, e o tesouro já achado para de chamar. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun brincarBaixo() {
+        foto("casa-brincar-baixa", Paleta.ROXO) {
+            // O que a folha perde para a barra de status e a alça.
+            Box(Modifier.padding(top = 72.dp)) {
+                ConteudoDaFolha("Brincar") { Brincadeiras(filhote(), Contrato.de(LocalContext.current), agora, temTesouro = false) { abertas += it } }
+            }
+        }
+        tela.onNodeWithContentDescription("Truques").assertIsDisplayed().performTouchInput { click() }
+        assertEquals(listOf(Rota.TRUQUES), abertas)
+    }
+
+    @Test fun `a pa no chao leva ao tesouro, e some quando um dos dois acha`() {
+        var ele by mutableStateOf(filhote())
+        foto("casa-tesouro") { Casa(ana, ele) }
+        tela.onNodeWithContentDescription("Tesouro do dia").performTouchInput { click() }
+        assertEquals(listOf(Rota.TESOURO), abertas)
+        ele = ele.copy(tesouro = Tesouro("2026-12-23", "beto", 5, null))
+        tela.mainClock.advanceTimeBy(200)
+        tela.onNodeWithContentDescription("Tesouro do dia").assertDoesNotExist()
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

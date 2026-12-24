@@ -175,6 +175,7 @@ fun CasaConteudo(
     val hoje = diaDe(agora, s)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
+    val temTesouro = filhote.temTesouro(hoje)
     val pior = filhote.maisPrecisa(contrato, agora).takeIf { it.second < POUCO }?.first
 
     val festa = lembrarFesta()
@@ -296,6 +297,10 @@ fun CasaConteudo(
         s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
         Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
     )
+    if (temTesouro) SinalDoTesouro(
+        { abrir(Rota.TESOURO) },
+        Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = alturaDeBaixo + 2.dp).then(deDia),
+    )
     // No alto da cabeça, do lado de fora do chapéu.
     val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .175f).toPx()) }
     val fala = when {
@@ -372,7 +377,7 @@ fun CasaConteudo(
     }
 
     if (brincando) FolhaDeBaixo({ brincando = false }, "Brincar") {
-        Brincadeiras(filhote, contrato, agora) { brincando = false; abrir(it) }
+        Brincadeiras(filhote, contrato, agora, temTesouro) { brincando = false; abrir(it) }
     }
 }
 
