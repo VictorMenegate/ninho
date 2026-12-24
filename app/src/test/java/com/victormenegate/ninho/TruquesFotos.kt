@@ -33,7 +33,8 @@ class TruquesFotos : Fotos() {
             cuidar = {
                 treinos += it
                 filhote = filhote.copy(truques = filhote.truques + (it to (filhote.truques[it] ?: 0) + 1))
-                Premio(4, 0, subiu = false, aprendeu = aprende)
+                if (aprende) filhote = filhote.copy(xp = filhote.xp + 4)
+                Premio(4, 0, subiu = aprende, aprendeu = aprende)
             },
             voltar = {},
         )
@@ -79,7 +80,7 @@ class TruquesFotos : Fotos() {
     }
 
     @Test fun sabido() {
-        filhote = filhote.copy(xp = 170, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
+        filhote = filhote.copy(xp = 158, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
         abrir("truques-deita-roxo", Paleta.ROXO, aprende = true)
         denovo("truques-deita-anel", 1_500)
         val dele = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
@@ -88,7 +89,16 @@ class TruquesFotos : Fotos() {
         tela.mainClock.advanceTimeBy(900)
         assertEquals(listOf("deitar"), treinos)
         dele.performTouchInput { up() }
-        denovo("truques-aprendeu", 3_000)
+        denovo("truques-aprendeu", 4_600)
+        tela.onNodeWithText("Ele aprendeu!").assertExists()
+        // O prêmio espera a cena sair da frente, e a tela já passa para o próximo.
+        tela.onNodeWithText("Nível 5!").assertDoesNotExist()
+        tela.onNodeWithText("Oba!").performClick()
+        tela.mainClock.advanceTimeBy(1_600)
+        tela.onNodeWithText("Nível 5!").assertExists()
+        tela.onNodeWithText("Oba!").performClick()
+        denovo("truques-proximo", 600)
+        tela.onNodeWithText("Faça um círculo").assertExists()
         tela.onNodeWithContentDescription("Senta").performClick()
         tela.mainClock.advanceTimeBy(1_500)
         denovo("truques-mostrar", 600)
@@ -119,6 +129,13 @@ class TruquesFotos : Fotos() {
         abrir("truques-baixa")
         tela.onNodeWithContentDescription("Rola, travado").performClick()
         denovo("truques-travado", 500)
+        // Sem saber nada, no show ele só teria recusas para dar.
+        tela.mainClock.advanceTimeBy(2_500)
+        tela.onNodeWithContentDescription("Show, travado").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Aprenda um truque").assertExists()
+        tela.mainClock.advanceTimeBy(2_500)
+        tela.onNodeWithText("Arraste para baixo").assertExists()
     }
 
     private fun hasText(padrao: Regex) = SemanticsMatcher("texto $padrao") { no ->

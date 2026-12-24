@@ -97,8 +97,10 @@ internal class Palco(val canto: Offset, val lado: Float) {
 internal fun PalcoDoCuidado(
     filhote: Filhote,
     contrato: Contrato,
-    topo: @Composable () -> Unit,
+    topo: @Composable (Palco) -> Unit,
     embaixo: @Composable (Palco) -> Unit,
+    /** Quanto ele toma do que sobra entre os dois. Passando de 1, as orelhas vão por trás do topo. */
+    cresce: Float = .92f,
     meio: @Composable BoxScope.(Palco) -> Unit,
     frente: @Composable BoxScope.(Palco) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -106,7 +108,7 @@ internal fun PalcoDoCuidado(
     var alturaDoTopo by remember { mutableStateOf(80.dp) }
     var alturaDeBaixo by remember { mutableStateOf(230.dp) }
     val pe = maxHeight - alturaDeBaixo - 16.dp
-    val lado = minOf(maxWidth * .98f, (pe - alturaDoTopo) * .92f) * tamanhoNoNivel(filhote.nivel(contrato))
+    val lado = minOf(maxWidth * .98f, (pe - alturaDoTopo) * cresce) * tamanhoNoNivel(filhote.nivel(contrato))
     val palco = with(densidade) { Palco(Offset(((maxWidth - lado) / 2).toPx(), (pe - lado * CHAO).toPx()), lado.toPx()) }
 
     val cenario = imagem(figura("cenario_" + filhote.cenario))
@@ -116,7 +118,7 @@ internal fun PalcoDoCuidado(
     Box(
         Modifier.align(Alignment.TopCenter).onSizeChanged { alturaDoTopo = with(densidade) { it.height.toDp() } }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
-    ) { topo() }
+    ) { topo(palco) }
     Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { alturaDeBaixo = with(densidade) { it.height.toDp() } }) { embaixo(palco) }
     frente(palco)
 }
@@ -130,6 +132,7 @@ internal fun FilhoteNoPalco(
     vestindo: Map<Lugar, String>,
     modifier: Modifier = Modifier,
     vez: Int = 0,
+    aoAcabar: () -> Unit = {},
 ) {
     val lado = with(LocalDensity.current) { palco.lado.toDp() }
     Spacer(
@@ -144,6 +147,7 @@ internal fun FilhoteNoPalco(
             .then(modifier).clearAndSetSemantics { contentDescription = nome },
         vestindo,
         vez,
+        aoAcabar = aoAcabar,
     )
 }
 

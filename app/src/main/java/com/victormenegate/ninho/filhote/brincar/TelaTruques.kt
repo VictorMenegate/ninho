@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.filhote.brincar
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -15,7 +16,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,14 +46,17 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -71,21 +73,20 @@ import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.Truque
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
-import com.victormenegate.ninho.filhote.casa.Cenario
-import com.victormenegate.ninho.filhote.casa.Confete
+import com.victormenegate.ninho.filhote.casa.CenaDeFesta
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
-import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.nuvem.Sessao
@@ -95,12 +96,9 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
-import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
-import com.victormenegate.ninho.tela.pecas.figura
-import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
@@ -138,6 +136,9 @@ private fun duracaoMs(truque: String) = when (truque) {
     else -> 1_200L
 }
 
+/** O truque aprendido e a comemoração que espera a cena dele fechar. */
+private class Aprendido(val truque: Truque, val comemorar: () -> Unit)
+
 @Composable
 fun TruquesConteudo(
     filhote: Filhote,
@@ -145,26 +146,23 @@ fun TruquesConteudo(
     cuidar: suspend (String) -> Premio,
     voltar: () -> Unit,
     relogio: () -> Long = System::currentTimeMillis,
-) = BoxWithConstraints(Modifier.fillMaxSize()) {
+) {
     val nivel = filhote.nivel(contrato)
     fun liberado(t: Truque) = nivel >= t.nivel
-    fun vezes(id: String) = (filhote.truques[id] ?: 0).coerceAtMost(contrato.vezesParaAprender)
+    // O que falta aprender; sabendo tudo, o show.
+    fun proximo() = contrato.truques.firstOrNull { liberado(it) && !filhote.sabe(it.id, contrato) }?.id
 
-    // Abre já no que falta aprender; sabendo tudo, no modo livre.
-    var escolhido by remember {
-        mutableStateOf(contrato.truques.firstOrNull { liberado(it) && !filhote.sabe(it.id, contrato) }?.id)
-    }
+    var escolhido by remember { mutableStateOf(proximo()) }
     var fazendo by remember { mutableStateOf<String?>(null) }
     var emPe by remember { mutableStateOf(pedeEmPe(escolhido)) }
     var estavaEmPe by remember { mutableStateOf(false) }
     var petiscoNoAr by remember { mutableStateOf(false) }
     var vez by remember { mutableIntStateOf(0) }
     var fala by remember { mutableStateOf<String?>(null) }
-    var aprendido by remember { mutableStateOf<String?>(null) }
+    var aprendido by remember { mutableStateOf<Aprendido?>(null) }
     var tocando by remember { mutableStateOf(false) }
     var treinadoEm by remember { mutableStateOf<Long?>(null) }
     var agora by remember { mutableLongStateOf(relogio()) }
-    val rastro = remember { mutableStateOf(emptyList<Ponto>()) }
 
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
@@ -172,7 +170,6 @@ fun TruquesConteudo(
     val biscoito = pintura(R.drawable.obj_biscoito)
     val coracao = pintura(R.drawable.obj_coracao)
     val tremor = LocalHapticFeedback.current
-    val densidade = LocalDensity.current
 
     val truque = contrato.truques.firstOrNull { it.id == escolhido }
     val treinando = truque != null && !filhote.sabe(truque.id, contrato)
@@ -181,7 +178,6 @@ fun TruquesConteudo(
         filhote.esperaMs(Acao.TRUQUE, contrato, quando),
         treinadoEm?.let { it + contrato.acoes.getValue(Acao.TRUQUE).esperaMin * 60_000L - quando } ?: 0,
     )
-    val descanso = esperaEm(agora)
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -200,12 +196,6 @@ fun TruquesConteudo(
         delay(3_500)
         fazendo = null
     }
-    LaunchedEffect(aprendido) {
-        if (aprendido != null) {
-            delay(3_200)
-            aprendido = null
-        }
-    }
     LaunchedEffect(tarefa.erro) { tarefa.erro?.let { fala = it } }
     val ocupado = fazendo != null || tarefa.ocupada || petiscoNoAr
     LaunchedEffect(escolhido, ocupado) {
@@ -215,17 +205,7 @@ fun TruquesConteudo(
         emPe = true
     }
 
-    // ---- medidas ----
-    var alturaDoTopo by remember { mutableStateOf(150.dp) }
-    var alturaDeBaixo by remember { mutableStateOf(230.dp) }
-    val pe = maxHeight - alturaDeBaixo - 10.dp
-    val lado = min(maxWidth, (pe - alturaDoTopo) * 1.08f)
-    val esquerda = (maxWidth - lado) / 2
-    val alto = pe - lado * CHAO
-    val ladoPx = with(densidade) { lado.toPx() }
-    val cantoPx = with(densidade) { Offset(esquerda.toPx(), alto.toPx()) }
-
-    fun fazer(id: String) {
+    fun fazer(id: String, palco: Palco) {
         fala = if (id == "latir") "Au au!" else null
         fazendo = id
         estavaEmPe = emPe
@@ -236,27 +216,29 @@ fun TruquesConteudo(
         agora = relogio()
         if (esperaEm(agora) > 0 || tarefa.ocupada) return
         val ganhaEstrela = treinando
-        val estrelas = vezes(id)
+        val estrelas = filhote.truques[id] ?: 0
         tarefa.fazer({ if (it == "muito-cedo") "Ele está descansando" else null }) {
             val premio = cuidar(id)
             treinadoEm = relogio()
             agora = relogio()
             if (ganhaEstrela) Sons.tocar(Som.ESTRELA, tomSubindo(estrelas, contrato.vezesParaAprender), .7f)
             // O petisco voa até a boca quando ele acaba de se mostrar.
-            val boca = cantoPx + Offset(BOCA.x * ladoPx, BOCA.y * ladoPx)
-            petiscoNoAr = true
-            soltas.soltar(600, duracaoMs(id), aoAcabar = {
-                petiscoNoAr = false
-                Sons.tocar(if (premio.aprendeu) Som.PREMIO else Som.MORDIDA)
+            val boca = palco.naTela(BOCA.x, BOCA.y)
+            fun comemorar() {
                 repeat(3) { i ->
                     soltas.soltar(900, i * 90L) { t ->
                         desenharFigura(coracao, boca + Offset((i - 1) * 44.dp.toPx() * t, -110.dp.toPx() * t), 34.dp.toPx(), alfa = (1 - t) * 2)
                     }
                 }
                 festa.comemorar(premio, nivel, boca)
-                if (premio.aprendeu) aprendido = id
+            }
+            petiscoNoAr = true
+            soltas.soltar(600, duracaoMs(id), aoAcabar = {
+                petiscoNoAr = false
+                Sons.tocar(if (premio.aprendeu) Som.PREMIO else Som.MORDIDA)
+                if (premio.aprendeu) aprendido = Aprendido(contrato.truques.first { it.id == id }, ::comemorar) else comemorar()
             }) { t ->
-                val de = Offset(size.width / 2, pe.toPx() + 70.dp.toPx())
+                val de = palco.naTela(.5f, CHAO) + Offset(0f, 80.dp.toPx())
                 val arco = Offset(0f, -90.dp.toPx() * 4 * t * (1 - t))
                 desenharFigura(biscoito, de + (boca - de) * t + arco, (64 - 20 * t).dp.toPx(), t * 300)
             }
@@ -268,61 +250,229 @@ fun TruquesConteudo(
         Sons.tocar(Som.NAO, volume = .7f)
     }
 
-    fun entendeu(id: String?) {
+    fun entendeu(id: String?, palco: Palco) {
         if (fazendo != null) return
         val feito = contrato.truques.firstOrNull { it.id == id }
         when {
-            treinando -> if (id == escolhido) fazer(id!!) else recusar("Quase!")
+            treinando -> if (id == escolhido) fazer(id!!, palco) else recusar("Quase!")
             feito == null -> recusar("Hein?")
             !liberado(feito) -> recusar("No nível ${feito.nivel}")
             !filhote.sabe(feito.id, contrato) -> recusar("Treine ${feito.nome}")
-            else -> fazer(feito.id)
+            else -> fazer(feito.id, palco)
         }
     }
 
-    // O gesto chega por estado: assim quem o julga enxerga o filhote como está agora, e não como no primeiro toque.
-    var pedido by remember { mutableStateOf<Pedido?>(null) }
-    LaunchedEffect(pedido) { pedido?.let { entendeu(it.truque) } }
-
-    val cenario = imagem(figura("cenario_" + filhote.cenario))
-    RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
-    Cenario(cenario, pe, Modifier.fillMaxSize())
-
-    // ---- ele ----
-    Box(Modifier.offset(esquerda, alto).size(lado)) {
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                val sombra = Size(size.width * .72f, size.width * .1f)
-                drawOval(Color.Black.copy(alpha = .22f), Offset((size.width - sombra.width) / 2, size.height * CHAO - sombra.height / 2), sombra)
-            },
-        )
-        FilhoteAnimado(
-            fazendo?.let { animacaoDo(it, estavaEmPe) } ?: if (emPe) Animacao.EM_PE else Animacao.PARADO,
-            Modifier.fillMaxSize(), filhote.vestindo, vez,
-        ) { fazendo = null }
+    fun escolher(id: String?) {
+        escolhido = id
+        emPe = !ocupado && pedeEmPe(id)
+        fala = null
     }
 
-    // ---- dedo ----
-    val canto by rememberUpdatedState(cantoPx)
-    val tamanho by rememberUpdatedState(ladoPx)
+    PalcoDoCuidado(
+        filhote, contrato, cresce = 1.2f,
+        topo = { palco ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BotaoRedondo(R.drawable.ic_voltar, "Voltar", voltar)
+                    Box(Modifier.weight(1f)) { Etiqueta("Truques", cor = Color.White) }
+                    Etiqueta(
+                        "Nível $nivel", Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL),
+                        cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.obj_estrela,
+                    )
+                }
+                Placa(filhote, contrato, truque, treinando, fala, descanso = esperaEm(agora)) { entendeu(escolhido, palco) }
+            }
+        },
+        embaixo = {
+            Fichas(filhote, contrato, escolhido, ::liberado, ::recusar, ::escolher)
+        },
+        meio = { palco ->
+            FilhoteNoPalco(
+                palco, fazendo?.let { animacaoDo(it, estavaEmPe) } ?: if (emPe) Animacao.EM_PE else Animacao.PARADO,
+                filhote.nome, filhote.vestindo, vez = vez,
+            ) { fazendo = null }
+            CamadaDoGesto(palco, filhote.nome, truque.takeIf { treinando }, { tocando = it }) { entendeu(it, palco) }
+            CamadaDe(soltas, Modifier.fillMaxSize())
+        },
+        frente = { palco ->
+            // Por cima das fichas: na patinha, a luva passa da borda delas.
+            if (treinando && fazendo == null && !tocando && emPe == pedeEmPe(escolhido)) Licao(truque.id, palco)
+            CamadaDaFesta(festa, Modifier.fillMaxSize(), filhote.vestindo)
+            aprendido?.let {
+                Aprendeu(it.truque, contrato.vezesParaAprender, filhote.vestindo) {
+                    aprendido = null
+                    it.comemorar()
+                    escolher(proximo())
+                }
+            }
+        },
+    )
+}
+
+/** A maior conquista dele toma a tela: o truque novo em laço e as estrelas acendendo. */
+@Composable
+private fun Aprendeu(truque: Truque, estrelas: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) =
+    CenaDeFesta(animacaoDo(truque.id, dePe = false), vestindo, aoFechar, pausaMs = 500) {
+        var acesas by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            delay(400)
+            repeat(estrelas) {
+                acesas++
+                Sons.tocar(Som.ESTRELA, tomSubindo(it, estrelas), .4f)
+                delay(170)
+            }
+        }
+        Text("Ele aprendeu!", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        Text(truque.nome, style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
+        Estrelas(acesas, estrelas, 44.dp, Color.White.copy(alpha = .3f))
+    }
+
+/** O gesto da vez, ou o que ele tem a dizer, e as estrelas do truque. */
+@Composable
+private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, fala: String?, descanso: Long, aoMostrar: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White).heightIn(min = 92.dp)
+        .padding(horizontal = 18.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    val mostrar = truque != null && !treinando
+    Column(
+        Modifier.weight(1f),
+        horizontalAlignment = if (mostrar) Alignment.Start else Alignment.CenterHorizontally,
+    ) {
+        // A fala entra no lugar da dica: num balão solto, em tela baixa, ela tapava o rosto dele.
+        AnimatedContent(
+            fala,
+            transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
+            label = "fala",
+        ) { dita ->
+            Text(
+                dita ?: when {
+                    truque == null -> "Peça um truque"
+                    treinando -> DICAS.getValue(truque.id)
+                    else -> truque.nome
+                },
+                style = MaterialTheme.typography.titleMedium, color = if (dita != null) paleta.forte.quina else paleta.tinta,
+                textAlign = if (mostrar) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when {
+            descanso > 0 -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(pintura(R.drawable.obj_biscoito), null, Modifier.size(26.dp))
+                Text("em ${(descanso + 999) / 1000} s", style = MaterialTheme.typography.labelLarge, color = paleta.tintaFraca)
+            }
+            truque != null -> Estrelas(filhote.estrelas(truque, contrato), contrato.vezesParaAprender, 34.dp)
+            else -> Text(
+                "${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size} aprendidos",
+                style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca,
+            )
+        }
+    }
+    if (mostrar) BotaoGordo("Mostrar", aoMostrar)
+}
+
+private fun Filhote.estrelas(t: Truque, contrato: Contrato) = (truques[t.id] ?: 0).coerceAtMost(contrato.vezesParaAprender)
+
+/** Os truques, cada um com ele na pose, e o show, que só abre quando ele tem o que mostrar. */
+@Composable
+private fun Fichas(
+    filhote: Filhote, contrato: Contrato, escolhido: String?, liberado: (Truque) -> Boolean, recusar: (String) -> Unit, escolher: (String?) -> Unit,
+) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(paleta.fundo).navigationBarsPadding().padding(10.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    val contexto = LocalContext.current
+    val poses = remember(filhote.vestindo) {
+        contrato.truques.associateWith { t ->
+            val (animacao, instante) = poseDo(t.id)
+            retratoDoFilhote(contexto, animacao, filhote.vestindo, 180, instante).asImageBitmap()
+        }
+    }
+    // `null` é o show, a sexta ficha.
+    for (linha in (contrato.truques + null).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in linha) {
+            val falta = when {
+                t != null && !liberado(t) -> "Nível ${t.nivel}"
+                t == null && contrato.truques.none { filhote.sabe(it.id, contrato) } -> "Aprenda 1"
+                else -> null
+            }
+            Ficha(t?.nome ?: "Show", t?.let(poses::getValue), escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f), rodape = { apagada ->
+                if (t != null) Estrelas(filhote.estrelas(t, contrato), contrato.vezesParaAprender, 15.dp, apagada)
+            }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "No nível ${t.nivel}" else "Aprenda um truque") }
+        }
+    }
+}
+
+/** Ele fazendo o truque, no melhor instante. */
+private fun poseDo(truque: String) = when (truque) {
+    "pata" -> Animacao.PATA to .41f
+    "latir" -> Animacao.LATIR to .23f
+    "deitar" -> Animacao.DEITAR to .5f
+    "rolar" -> Animacao.ROLAR to .49f
+    else -> Animacao.PARADO to 0f
+}
+
+/** [pose] nula é o show. [falta] diz o que abre a ficha travada, e [late], que é a de falar. */
+@Composable
+private fun Ficha(
+    nome: String, pose: ImageBitmap?, escolhida: Boolean, falta: String?, late: Boolean, modifier: Modifier, rodape: @Composable (apagada: Color) -> Unit, aoTocar: () -> Unit,
+) {
+    val tom = if (escolhida) paleta.forte else Papel
+    val travada = falta != null
+    Tecla(
+        aoTocar,
+        modifier.height(112.dp).semantics { contentDescription = if (travada) "$nome, travado" else nome },
+        tom,
+    ) {
+        Column(
+            Modifier.padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(contentAlignment = Alignment.BottomEnd) {
+                val lado = Modifier.size(54.dp)
+                // Travada, só a silhueta: dá para ver o que vem e que ainda não é dele.
+                val sombra = if (travada) ColorFilter.tint(paleta.macio) else null
+                if (pose != null) Image(pose, null, lado, colorFilter = sombra) else Image(pintura(R.drawable.obj_estrela), null, lado.padding(4.dp), colorFilter = sombra)
+                if (travada) Cadeado(paleta.tintaFraca, 24.dp)
+                // Sentado e falando são quase a mesma pose.
+                else if (late) Text("Au!", Modifier.align(Alignment.TopEnd).offset(14.dp), style = MaterialTheme.typography.labelMedium, color = tom.texto)
+            }
+            Text(
+                nome, style = MaterialTheme.typography.labelMedium,
+                color = if (travada) paleta.tintaFraca else tom.texto, maxLines = 1,
+            )
+            if (falta != null) Text(falta, style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca, maxLines = 1)
+            else rodape(if (escolhida) Color.White.copy(alpha = .35f) else paleta.macio)
+        }
+    }
+}
+
+/** A tela inteira lê o gesto, e risca por onde o dedo passa. [treinando] é o truque da vez, se ele ainda não sabe. */
+@Composable
+private fun CamadaDoGesto(palco: Palco, nome: String, treinando: Truque?, aoEncostar: (Boolean) -> Unit, aoFazer: (String?) -> Unit) {
+    val rastro = remember { mutableStateOf(emptyList<Ponto>()) }
+    val quadro by rememberUpdatedState(palco)
+    // Quem julga o gesto tem de ver o filhote como está agora, e não como no primeiro toque.
+    val fazer by rememberUpdatedState(aoFazer)
+    val encostar by rememberUpdatedState(aoEncostar)
     Spacer(
         Modifier.fillMaxSize()
             .semantics {
-                contentDescription = "Fazer um gesto em ${filhote.nome}"
+                contentDescription = "Fazer um gesto em $nome"
                 // Quem não enxerga a luva treina com um toque.
-                if (treinando) {
-                    stateDescription = DICAS.getValue(truque.id)
-                    onClick("Treinar ${truque.nome}") { pedido = Pedido(truque.id); true }
+                if (treinando != null) {
+                    stateDescription = DICAS.getValue(treinando.id)
+                    onClick("Treinar ${treinando.nome}") { fazer(treinando.id); true }
                 }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val dedo = awaitFirstDown()
-                    fun ponto(onde: Offset, ms: Long) = Ponto((onde.x - canto.x) / tamanho, (onde.y - canto.y) / tamanho, ms)
+                    fun ponto(onde: Offset, ms: Long) = quadro.noQuadro(onde).let { Ponto(it.x, it.y, ms) }
                     val pontos = mutableListOf(ponto(dedo.position, dedo.uptimeMillis))
                     var onde = dedo.position
                     var feito = false
-                    tocando = true
+                    encostar(true)
                     try {
                         while (true) {
                             val evento = withTimeoutOrNull(100) { awaitPointerEvent() }
@@ -336,149 +486,45 @@ fun TruquesConteudo(
                             pontos += ponto(onde, agoraNele?.uptimeMillis ?: (pontos.last().ms + 100))
                             rastro.value = pontos.toList()
                             if (agoraNele != null && !agoraNele.pressed) {
-                                if (!feito) pedido = Pedido(reconhecer(pontos))
+                                if (!feito) fazer(reconhecer(pontos))
                                 break
                             }
                             // "Deita" acontece com o dedo ainda lá: quem segura espera ver.
                             if (!feito && evento == null && reconhecer(pontos) == "deitar") {
                                 feito = true
-                                pedido = Pedido("deitar")
+                                fazer("deitar")
                             }
                         }
                     } finally {
-                        tocando = false
+                        encostar(false)
                         rastro.value = emptyList()
                     }
                 }
             }
             .drawBehind {
                 val pontos = rastro.value
-                if (pontos.size > 1) {
-                    val caminho = Path()
-                    pontos.forEachIndexed { i, p ->
-                        val x = cantoPx.x + p.x * ladoPx
-                        val y = cantoPx.y + p.y * ladoPx
-                        if (i == 0) caminho.moveTo(x, y) else caminho.lineTo(x, y)
-                    }
-                    drawPath(caminho, Color.White.copy(alpha = .8f), style = Stroke(14.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                }
+                if (pontos.size > 1) risco(pontos.map { palco.naTela(it.x, it.y) }, 14.dp.toPx(), .8f)
             },
     )
-
-    CamadaDe(soltas, Modifier.fillMaxSize())
-
-    // ---- topo ----
-    Column(
-        Modifier.fillMaxWidth().onSizeChanged { alturaDoTopo = with(densidade) { it.height.toDp() } }
-            .statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BotaoRedondo(R.drawable.ic_voltar, "Voltar", voltar)
-            Box(Modifier.weight(1f)) {
-                Etiqueta("Truques", cor = Color.White)
-            }
-            Etiqueta(
-                "Nível $nivel", Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL),
-                cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.obj_estrela,
-            )
-        }
-        Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White).heightIn(min = 92.dp)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val mostrar = truque != null && !treinando
-            Column(
-                Modifier.weight(1f),
-                horizontalAlignment = if (mostrar) Alignment.Start else Alignment.CenterHorizontally,
-            ) {
-                // A fala entra no lugar da dica: num balão solto, em tela baixa, ela tapava o rosto dele.
-                AnimatedContent(
-                    fala,
-                    transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
-                    label = "fala",
-                ) { dita ->
-                    Text(
-                        dita ?: when {
-                            truque == null -> "Faça um gesto"
-                            treinando -> DICAS.getValue(truque.id)
-                            else -> truque.nome
-                        },
-                        style = MaterialTheme.typography.titleMedium, color = if (dita != null) paleta.forte.quina else paleta.tinta,
-                        textAlign = if (mostrar) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                when {
-                    descanso > 0 -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Image(biscoito, null, Modifier.size(26.dp))
-                        Text("em ${(descanso + 999) / 1000} s", style = MaterialTheme.typography.labelLarge, color = paleta.tintaFraca)
-                    }
-                    truque != null -> Estrelas(vezes(truque.id), contrato.vezesParaAprender, 34.dp)
-                    else -> Text(
-                        "${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size} aprendidos",
-                        style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca,
-                    )
-                }
-            }
-            if (mostrar) BotaoGordo("Mostrar", { pedido = Pedido(escolhido) })
-        }
-    }
-
-    // ---- fichas ----
-    Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .onSizeChanged { alturaDeBaixo = with(densidade) { it.height.toDp() } }
-            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(paleta.fundo)
-            .navigationBarsPadding().padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // `null` é o modo livre, a sexta ficha.
-        for (linha in (contrato.truques + null).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in linha) Ficha(
-                t,
-                escolhida = t?.id == escolhido,
-                travada = t != null && !liberado(t),
-                estrelas = t?.let { vezes(it.id) } ?: 0,
-                total = contrato.vezesParaAprender,
-                Modifier.weight(1f),
-            ) {
-                if (t != null && !liberado(t)) recusar("No nível ${t.nivel}")
-                else {
-                    escolhido = t?.id
-                    emPe = !ocupado && pedeEmPe(escolhido)
-                    fala = null
-                }
-            }
-        }
-    }
-
-    // Por cima das fichas: na patinha, a luva passa da borda delas.
-    if (treinando && fazendo == null && !tocando && aprendido == null && emPe == pedeEmPe(escolhido)) Licao(truque.id, cantoPx, ladoPx)
-
-    CamadaDaFesta(festa, Modifier.fillMaxSize(), filhote.vestindo)
-
-    aprendido?.let { id ->
-        Confete(Modifier.fillMaxSize())
-        Etiqueta(
-            "Aprendeu ${contrato.truques.first { it.id == id }.nome}!",
-            Modifier.align(Alignment.TopCenter).offset(y = alturaDoTopo + 56.dp),
-            cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.obj_estrela,
-        )
-    }
 }
 
-/** Um gesto feito. Sem `data`: o mesmo truque duas vezes são dois pedidos. */
-private class Pedido(val truque: String?)
+private fun DrawScope.risco(por: List<Offset>, grosso: Float, forca: Float) {
+    val caminho = Path().apply {
+        moveTo(por[0].x, por[0].y)
+        por.forEach { lineTo(it.x, it.y) }
+    }
+    drawPath(caminho, Color.White.copy(alpha = forca), style = Stroke(grosso, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
 
 /** A mão que mostra o gesto, com o risco por onde passar. */
 @Composable
-private fun Licao(truque: String, canto: Offset, lado: Float) {
+internal fun Licao(truque: String, palco: Palco) {
     val caminho = remember(truque) { demonstracao(truque) }
     val volta = maxOf(caminho.last().ms + 700, 1_500L).toInt()
     val tempo = remember(truque) { Animatable(0f) }
     LaunchedEffect(truque) {
+        // Com as animações do aparelho desligadas a mão pararia no fim, a cada quadro: fica no meio do gesto.
+        if (!ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect tempo.snapTo(caminho.last().ms / 2f)
         while (true) {
             tempo.snapTo(0f)
             tempo.animateTo(volta.toFloat(), tween(volta, easing = LinearEasing))
@@ -486,18 +532,11 @@ private fun Licao(truque: String, canto: Offset, lado: Float) {
     }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            fun tela(p: Offset) = canto + p * lado
             val ms = tempo.value.toLong()
-            val ponta = tela(maoEm(caminho, ms))
+            val ponta = maoEm(caminho, ms).let { palco.naTela(it.x, it.y) }
             val arrasta = caminho.any { it.x != caminho[0].x || it.y != caminho[0].y }
-            if (arrasta) {
-                val risco = Path()
-                caminho.forEachIndexed { i, p ->
-                    val q = tela(Offset(p.x, p.y))
-                    if (i == 0) risco.moveTo(q.x, q.y) else risco.lineTo(q.x, q.y)
-                }
-                drawPath(risco, Color.White.copy(alpha = .7f), style = Stroke(16.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            } else {
+            if (arrasta) risco(caminho.map { palco.naTela(it.x, it.y) }, 16.dp.toPx(), .7f)
+            else {
                 // Toque: onda saindo de onde encostar.
                 val onda = (ms % 750) / 750f
                 drawCircle(Color.White.copy(alpha = .5f), 22.dp.toPx(), ponta)
@@ -513,43 +552,4 @@ private fun Licao(truque: String, canto: Offset, lado: Float) {
             luva(ponta, apertando = arrasta || (ms % 750) < 300)
         },
     )
-}
-
-@Composable
-private fun Ficha(
-    truque: Truque?,
-    escolhida: Boolean,
-    travada: Boolean,
-    estrelas: Int,
-    total: Int,
-    modifier: Modifier,
-    aoTocar: () -> Unit,
-) {
-    val tom = if (escolhida) paleta.forte else Papel
-    val nome = truque?.nome ?: "Livre"
-    Tecla(
-        aoTocar,
-        modifier.height(108.dp).semantics { contentDescription = if (travada) "$nome, travado" else nome },
-        tom,
-    ) {
-        Column(
-            Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            when {
-                travada -> Cadeado(paleta.tintaFraca, 40.dp)
-                truque == null -> Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(40.dp))
-                else -> IconeDoTruque(truque.id, if (escolhida) Color.White else paleta.forte.face, 40.dp)
-            }
-            Text(
-                nome, style = MaterialTheme.typography.labelMedium,
-                color = if (travada) paleta.tintaFraca else tom.texto, maxLines = 1,
-            )
-            when {
-                travada -> Text("Nível ${truque!!.nivel}", style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca, maxLines = 1)
-                truque != null -> Estrelas(estrelas, total, 15.dp, if (escolhida) Color.White.copy(alpha = .35f) else paleta.macio)
-            }
-        }
-    }
 }
