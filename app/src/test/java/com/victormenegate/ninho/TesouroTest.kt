@@ -57,6 +57,16 @@ class TesouroTest {
         assertEquals(EtapaDoTesouro.FAREJANDO, la.etapa)
     }
 
+    @Test fun `atras de um dedo lento ele segue farejando e olha para onde vai`() {
+        var c = passar(guiar(Caca(Offset(.2f, .1f)), Offset(.8f, .8f)), 1f)
+        repeat(60) {
+            c = avancar(guiar(c, c.ele - Offset(.003f, 0f)), 1 / 60f)
+            assertTrue(c.andando)
+        }
+        assertFalse(c.paraDireita)
+        assertFalse(passar(c, .5f).andando)
+    }
+
     @Test fun `perto do tesouro ele vai sozinho, late e deixa cavar`() {
         val alvo = Offset(.2f, .1f)
         val c = passar(guiar(Caca(alvo), Offset(.27f, .16f)), 2.5f)
