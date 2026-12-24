@@ -39,10 +39,13 @@ data class Filhote(
     /** De 0 a 1, até o próximo nível. */
     fun progresso(contrato: Contrato): Float = (xp % contrato.xpPorNivel) / contrato.xpPorNivel.toFloat()
 
-    /** Quanto falta para poder repetir a ação; 0 quando já pode. */
+    /**
+     * Quanto falta para poder repetir a ação; 0 quando já pode. Nunca mais do que a regra: a hora da última é a
+     * do servidor, e o relógio daqui pode estar atrás dela.
+     */
     fun esperaMs(acao: Acao, contrato: Contrato, agora: Long): Long {
-        val pode = (ultimas[acao.id] ?: return 0) + contrato.acoes.getValue(acao).esperaMin * 60_000L
-        return (pode - agora).coerceAtLeast(0)
+        val espera = contrato.acoes.getValue(acao).esperaMin * 60_000L
+        return ((ultimas[acao.id] ?: return 0) + espera - agora).coerceIn(0, espera)
     }
 
     fun temTesouro(hoje: LocalDate): Boolean = tesouro?.dia != hoje.toString()
