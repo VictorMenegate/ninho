@@ -1,8 +1,10 @@
 import { getFirestore } from 'firebase-admin/firestore';
+import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { avisar } from '../comum/avisos.js';
 import { chamavel, idDe, invalido } from '../comum/chamada.js';
-import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.js';
+import { ACOES, ITENS, TRUQUES, type Acao, type Filhote, type Lugar } from './contrato.js';
 import * as filhote from './filhote.js';
+import { acertarWidget } from './retrato.js';
 import * as tesouro from './tesouro.js';
 
 function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
@@ -55,4 +57,9 @@ export const morarEm = chamavel((eu, dados) => {
 export const batizar = chamavel((eu, dados) => {
   if (typeof dados.nome !== 'string') throw invalido('nome em texto');
   return filhote.batizar(getFirestore(), eu, dados.nome);
+});
+
+export const aoMudarFilhote = onDocumentUpdated('casais/{casalId}/filhote/{id}', async (evento) => {
+  const { before, after } = evento.data!;
+  await acertarWidget(after.ref, before.data() as Filhote, after.data() as Filhote, avisar);
 });

@@ -1,9 +1,10 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Aviso } from '../src/comum/avisos.js';
-import { ITENS, TRUQUES, novoFilhote } from '../src/filhote/contrato.js';
+import { ITENS, TRUQUES, novoFilhote, type Filhote } from '../src/filhote/contrato.js';
 import { batizar, comprar, cuidar, morarEm, vestir, type Cuidado } from '../src/filhote/filhote.js';
 import * as chamaveis from '../src/filhote/index.js';
+import { acertarWidget } from '../src/filhote/retrato.js';
 import { ana, banco, beto, caio } from './banco.js';
 
 const { db, limpar, fechar, casal } = banco('filhote');
@@ -249,8 +250,49 @@ describe('loja e casa', () => {
   });
 });
 
+describe('o widget do outro', () => {
+  const ref = db.doc('casais/c/filhote/atual');
+  const estado = async () => (await ler()) as Filhote;
+  /** Uma mudança como o gatilho a vê: a foto de antes, a de depois, e o que o banco tem quando sossega. */
+  async function mudar(fazer: () => Promise<unknown>) {
+    const antes = await estado();
+    await fazer();
+    return [antes, await estado()] as const;
+  }
+
+  it('se acerta calado quando a comida mata a fome, no nome de quem deu', async () => {
+    await preparar();
+    // Oito horas depois ele tem 33 de barriga: o que está gravado ainda diz 60.
+    const agora = T0 + 8 * HORA;
+    const [antes, depois] = await mudar(() => cuidar(db, beto, { acao: 'comer', comida: item('racao') }, avisar, agora));
+    await acertarWidget(ref, antes, depois, avisar, 0, agora);
+    expect(avisos).toEqual([{ autor: 'beto', aviso: { tipo: 'retrato' } }]);
+  });
+
+  it('não gasta aviso com o que ele não mostra', async () => {
+    await preparar({ necessidades: { ...novoFilhote(T0).necessidades, carinho: { valor: 70, em: T0 } } }, { ossinhos: { ana: 9, beto: 0 } });
+    for (const fazer of [() => cuidar(db, ana, carinho, avisar, T0), () => comprar(db, ana, item('cenoura'))]) {
+      const [antes, depois] = await mudar(fazer);
+      await acertarWidget(ref, antes, depois, avisar, 0, T0);
+    }
+    expect(avisos).toEqual([]);
+  });
+
+  it('três roupas seguidas dão um aviso só, mesmo com uma compra no meio', async () => {
+    await preparar({ tem: ['sala', 'flor', 'laco', 'oculos'] }, { ossinhos: { ana: 9, beto: 0 } });
+    const mudancas = [
+      await mudar(() => vestir(db, ana, 'cabeca', item('flor'))),
+      await mudar(() => vestir(db, ana, 'cabeca', item('laco'))),
+      await mudar(() => vestir(db, ana, 'rosto', item('oculos'))),
+      await mudar(() => comprar(db, ana, item('cenoura'))),
+    ];
+    for (const [antes, depois] of mudancas) await acertarWidget(ref, antes, depois, avisar, 0);
+    expect(avisos).toEqual([{ autor: 'ana', aviso: { tipo: 'retrato' } }]);
+  });
+});
+
 it('recusa entrada malformada antes de tocar no banco', async () => {
-  const casos: [keyof typeof chamaveis, unknown][] = [
+  const casos: [Exclude<keyof typeof chamaveis, 'aoMudarFilhote'>, unknown][] = [
     ['cuidar', null],
     ['cuidar', { acao: 'voar' }],
     ['cuidar', { acao: 'toString' }],

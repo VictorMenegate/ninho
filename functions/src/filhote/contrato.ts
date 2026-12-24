@@ -51,6 +51,8 @@ export interface Filhote {
   truques: Record<string, number>;
   /** Quem cuidou por último, para o outro ver. */
   ultimo: { uid: string; acao: Acao; em: number } | null;
+  /** Quem fez a última mudança, de roupa e casa também: o widget que precisa se acertar é o do outro. */
+  mexeu?: string;
   /** O último achado. O de hoje espera enquanto o dia dele não for hoje. */
   tesouro?: Tesouro;
   /** Os últimos pedidos atendidos: o celular que ficou sem resposta repete o id e recebe a mesma. */

@@ -22,3 +22,10 @@ export function diaAnterior(dia: string): string {
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 }
+
+/** Quanto falta, em ms, para o dia virar no fuso do casal. */
+export function ateMeiaNoite(fuso: string, agora: number): number {
+  const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: fuso, timeStyle: 'medium' }).format(agora);
+  const [h, m, s] = relogio.split(':').map(Number) as [number, number, number];
+  return (24 * 3600 - (h * 3600 + m * 60 + s)) * 1000;
+}

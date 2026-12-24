@@ -42,7 +42,7 @@ type Casal = Awaited<ReturnType<typeof meuCasal>>;
 const nivel = (xp: number) => 1 + Math.floor(xp / XP_POR_NIVEL);
 
 /** A mesma conta de `Filhote.quanto` no app, sem arredondar o que é guardado. */
-function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number) {
+export function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number) {
   const horas = Math.max(0, agora - m.em) / 3_600_000;
   return Math.min(100, Math.max(0, m.valor - (horas * 100) / HORAS_ATE_ZERO[n]));
 }
@@ -66,6 +66,7 @@ export function comFilhote<T>(
     const feito = id && f.feitos?.find((p) => p.id === id);
     if (feito) return feito.resposta as T;
     const r = mudar(f, casal, tx);
+    f.mexeu = uid;
     if (id) f.feitos = [...(f.feitos ?? []), { id, resposta: r ?? null }].slice(-FEITOS_GUARDADOS);
     tx.set(ref, f);
     return r;
