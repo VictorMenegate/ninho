@@ -269,6 +269,15 @@ describe('o widget do outro', () => {
     expect(avisos).toEqual([{ autor: 'beto', aviso: { tipo: 'retrato' } }]);
   });
 
+  it('se acerta quando o pedido do balão vira outro, mesmo sem ninguém melhorar de faixa', async () => {
+    const baixas = { barriga: { valor: 5, em: T0 }, banho: { valor: 15, em: T0 } };
+    await preparar({ necessidades: { ...novoFilhote(T0).necessidades, ...baixas }, mochila: { cenoura: 1 } });
+    // A cenoura leva a barriga de 5 a 25: ele ainda está triste, só que agora quer banho.
+    const [antes, depois] = await mudar(() => cuidar(db, ana, { acao: 'comer', comida: item('cenoura') }, avisar, T0));
+    await acertarWidget(ref, antes, depois, avisar, 0, T0);
+    expect(avisos).toEqual([{ autor: 'ana', aviso: { tipo: 'retrato' } }]);
+  });
+
   it('não gasta aviso com o que ele não mostra', async () => {
     await preparar({ necessidades: { ...novoFilhote(T0).necessidades, carinho: { valor: 70, em: T0 } } }, { ossinhos: { ana: 9, beto: 0 } });
     for (const fazer of [() => cuidar(db, ana, carinho, avisar, T0), () => comprar(db, ana, item('cenoura'))]) {

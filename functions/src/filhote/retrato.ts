@@ -3,14 +3,14 @@ import type { DocumentReference } from 'firebase-admin/firestore';
 import { HORAS_ATE_ZERO, type Filhote, type Necessidade } from './contrato.js';
 import { caiuAte, type Avisar } from './filhote.js';
 
-/** O que o widget mostra dele. Cada necessidade conta só pela faixa: a cara e o balão mudam em 30 e em 60. */
+/** O que o widget mostra dele. A cara muda em 30 e em 60, e abaixo de 30 o balão pede a necessidade mais baixa. */
 function aparencia(f: Filhote, agora: number) {
-  const faixas = (Object.keys(HORAS_ATE_ZERO) as Necessidade[]).map((n) => {
-    const quanto = caiuAte(n, f.necessidades[n], agora);
-    return quanto < 30 ? 0 : quanto < 60 ? 1 : 2;
-  });
+  const quanto = (Object.keys(HORAS_ATE_ZERO) as Necessidade[]).map((n) => Math.floor(caiuAte(n, f.necessidades[n], agora)));
+  const faixas = quanto.map((v) => (v < 30 ? 0 : v < 60 ? 1 : 2));
+  const pior = Math.min(...quanto);
+  const pede = pior < 30 ? quanto.indexOf(pior) : null;
   const { cabeca, rosto, pescoco } = f.vestindo;
-  return JSON.stringify([f.nome, f.cenario, cabeca, rosto, pescoco, faixas]);
+  return JSON.stringify([f.nome, f.cenario, cabeca, rosto, pescoco, faixas, pede]);
 }
 
 /**

@@ -6,9 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.recados.Abertos
@@ -101,7 +103,7 @@ class RecadoTest : Fotos() {
 
     @Test fun `recado que chegou fica no envelope ate abrir, e abrir conta para o servidor`() {
         val marcados = mutableListOf<String>()
-        bilhetes = listOf(doBeto("novo"), doBeto("velho", visto = true))
+        bilhetes = listOf(doBeto("novo"), doBeto("velho", visto = true)) + (1..10).map { doBeto("antigo $it", visto = true) }
         montar {
             val abertos = lembrarAbertos(Fotos.ana, bilhetes) { marcados += it }
             RecadoConteudo(
@@ -114,6 +116,9 @@ class RecadoTest : Fotos() {
         tela.onNodeWithText("Texto do velho").assertExists()
         assertEquals(emptyList<String>(), marcados)
 
+        // Com a lista rolada, responder ainda tem que achar o papel lá em cima.
+        tela.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        esperar()
         tela.onNodeWithText("Recado novo").performClick()
         denovo("recado-aberto", 900)
         assertEquals(listOf("novo"), marcados)

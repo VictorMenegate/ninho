@@ -1,10 +1,14 @@
 package com.victormenegate.ninho.recados
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -194,7 +198,7 @@ fun RecadoConteudo(
                     vestindo,
                 )
                 if (naoLeu) Etiqueta(
-                    "${s.outroNome} ainda não leu",
+                    "Ainda não leu",
                     Modifier.padding(top = 50.dp), cor = Color.White, icone = R.drawable.obj_envelope,
                 )
             }
@@ -230,9 +234,13 @@ fun RecadoConteudo(
         items((bilhetes - fechados.toSet()).take(12), key = { it.id }) { Bilhete(s, it) }
     }
 
-    lendo?.let {
-        CartaoDoRecado(
-            it.texto, s.outroNome, s.corDoOutro,
+    AnimatedContent(
+        lendo, Modifier.matchParentSize(),
+        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+        label = "recado",
+    ) { aberto ->
+        if (aberto != null) CartaoDoRecado(
+            aberto.texto, s.outroNome, s.corDoOutro,
             aoResponder = {
                 lendo = null
                 // Com a lista rolada o papel nem existe, e o foco não teria onde pousar.
