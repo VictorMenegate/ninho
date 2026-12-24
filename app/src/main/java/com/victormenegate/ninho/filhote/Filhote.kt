@@ -1,9 +1,14 @@
 package com.victormenegate.ninho.filhote
 
+import java.time.LocalDate
+
 /** O jeito dele agora, tirado das necessidades. Decide a animação da casa e do widget. */
 enum class Jeito { FELIZ, BEM, FAMINTO, SUJO, CARENTE, COM_SONO }
 
 data class Cuidado(val uid: String, val acao: String, val em: Long)
+
+/** O do dia, achado por [quem]: [ossinhos], ou o [item] que veio para o filhote. [dia] é como `2026-12-23`, no fuso do casal. */
+data class Tesouro(val dia: String, val quem: String, val ossinhos: Int, val item: String?)
 
 data class Filhote(
     val nome: String,
@@ -17,6 +22,8 @@ data class Filhote(
     val cenario: String = "sala",
     val truques: Map<String, Int> = emptyMap(),
     val ultimo: Cuidado? = null,
+    /** O último achado. */
+    val tesouro: Tesouro? = null,
 ) {
     /** O valor valia em [em]; de lá para cá caiu sozinho. */
     data class Medida(val valor: Double, val em: Long)
@@ -37,6 +44,8 @@ data class Filhote(
         val pode = (ultimas[acao.id] ?: return 0) + contrato.acoes.getValue(acao).esperaMin * 60_000L
         return (pode - agora).coerceAtLeast(0)
     }
+
+    fun temTesouro(hoje: LocalDate): Boolean = tesouro?.dia != hoje.toString()
 
     fun sabe(truque: String, contrato: Contrato): Boolean = (truques[truque] ?: 0) >= contrato.vezesParaAprender
 
@@ -85,6 +94,9 @@ data class Filhote(
                 truques = mapa("truques").mapValues { numero(it.value).toInt() },
                 ultimo = (d["ultimo"] as? Map<String, Any?>)?.let {
                     Cuidado(it["uid"] as? String ?: "", it["acao"] as? String ?: "", numero(it["em"]))
+                },
+                tesouro = (d["tesouro"] as? Map<String, Any?>)?.let {
+                    Tesouro(it["dia"] as? String ?: "", it["quem"] as? String ?: "", numero(it["ossinhos"]).toInt(), it["item"] as? String)
                 },
             )
         }

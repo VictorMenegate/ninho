@@ -25,6 +25,7 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     PASSEIO("passeio"),
     TRUQUES("truques"),
     ESCONDE("esconde"),
+    TESOURO("tesouro"),
     ;
 
     companion object {

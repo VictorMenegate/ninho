@@ -144,12 +144,16 @@ def _montinho(raio, alto, semente):
     return p
 
 
-def pa():
+def pazinha():
     lamina = inflar(arredondar([(-.46, .42), (.46, .42), (.48, -.3), (0, -.9), (-.48, -.3)], .2), .13, CORAL)
     lamina += tubo([(0, -.05, .1), (0, -.02, .72)], .15, CORAL) + tubo([(0, -.12, -.35), (0, -.1, .3)], .06, "FF7E70")
     cabo = tubo([(0, 0, .66), (0, 0, 1.72)], .1, MADEIRA)
     punho = tubo(arredondar([(0, 0, 1.62), (-.36, 0, 1.98), (-.3, 0, 2.3), (.3, 0, 2.3), (.36, 0, 1.98)], .14), .1, MEL, fechado=True)
-    return mover(lamina + cabo + punho, (.06, -.1, .92), (0, 13, 0), 1.12) + _montinho(.92, .34, 5)
+    return mover(lamina + cabo + punho, giro=(0, 13, 0))
+
+
+def pa():
+    return mover(pazinha(), (.06, -.1, .92), escala=1.12) + _montinho(.92, .34, 5)
 
 
 def _cova(raio, de, ate, cor):
@@ -189,5 +193,5 @@ def xis():
     return p
 
 
-OBJETOS = dict(moita=moita, casinha=casinha, arvore=arvore, balde=balde, passarinho=passarinho, bau=bau, bau_aberto=bau_aberto, pa=pa,
+OBJETOS = dict(moita=moita, casinha=casinha, arvore=arvore, balde=balde, passarinho=passarinho, bau=bau, bau_aberto=bau_aberto, pa=pa, pazinha=pazinha,
                buraco=buraco, xis=xis)
