@@ -56,8 +56,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -66,10 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Cuidador
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
@@ -82,7 +80,6 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.contar
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -90,7 +87,6 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cabecalho
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -98,19 +94,16 @@ import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import com.victormenegate.ninho.tela.pecas.granulado
+import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun TelaLoja(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
-    val ele = filhote
-    if (ele == null) Esperando()
-    else LojaConteudo(s, ele, contrato, CuidadorDaNuvem, nav::abrir, nav::voltar)
+fun TelaLoja(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
+    LojaConteudo(s, ele, contrato, CuidadorDaNuvem, nav::abrir, nav::voltar)
 }
 
 @Composable
@@ -225,7 +218,7 @@ private fun Saldo(ossinhos: Int) = Row(
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(28.dp))
+    Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(28.dp))
     Text("$ossinhos", style = MaterialTheme.typography.titleMedium)
 }
 
@@ -242,7 +235,7 @@ private fun Palco(
     val pe = maxHeight - 20.dp
     // Sobra em cima para o chapéu, que passa do quadro dele, e para o pulo.
     val lado = min(pe / (CHAO + .09f), maxWidth)
-    Cenario(ImageBitmap.imageResource(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
+    Cenario(imagem(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val largura = lado.toPx() * .74f
@@ -305,8 +298,8 @@ private fun Aba(tipo: TipoDeItem, escolhida: Boolean, quintal: ImageBitmap?, mod
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when (tipo) {
-                TipoDeItem.COMIDA -> Image(painterResource(R.drawable.obj_biscoito), null, Modifier.size(24.dp))
-                TipoDeItem.ROUPA -> Image(painterResource(R.drawable.obj_gorro), null, Modifier.size(24.dp))
+                TipoDeItem.COMIDA -> Image(pintura(R.drawable.obj_biscoito), null, Modifier.size(24.dp))
+                TipoDeItem.ROUPA -> Image(pintura(R.drawable.obj_gorro), null, Modifier.size(24.dp))
                 TipoDeItem.CENARIO -> Janela(quintal, Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)))
             }
             Text(nome, style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -358,7 +351,7 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, miniatura: Im
                 if (item.tipo == TipoDeItem.CENARIO) {
                     Janela(miniatura, Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(16.dp)))
                 } else {
-                    Image(painterResource(figura(item.figura)), null, Modifier.size(62.dp))
+                    Image(pintura(figura(item.figura)), null, Modifier.size(62.dp))
                 }
                 val letra = MaterialTheme.typography.labelMedium
                 Text(
@@ -417,7 +410,7 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
         ) {
             if (botao is BotaoDaLoja.Faltam) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
-                    Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(30.dp))
+                    Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(30.dp))
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -435,7 +428,7 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(28.dp))
+                Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(28.dp))
                 Text("${botao.preco}", style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }

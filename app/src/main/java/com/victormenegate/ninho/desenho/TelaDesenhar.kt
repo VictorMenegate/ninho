@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +69,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
@@ -82,7 +80,7 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
-import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
@@ -90,6 +88,7 @@ import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
@@ -119,8 +118,8 @@ fun TelaDesenhar(s: Sessao.Juntos, nav: Navegador, r: Rascunho = viewModel()) {
         r.abrir(arquivo)
         onStopOrDispose { r.guardar(arquivo) }
     }
-    val ultimo by remember(s.casalId) { Nuvem.recentes(s, quantos = 1) }.collectAsStateWithLifecycle(emptyList())
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
+    val ultimo by aoVivo(s, "ultimo", emptyList()) { Nuvem.recentes(s, quantos = 1) }
+    val filhote by filhoteAoVivo(s)
     var chegou by remember { mutableStateOf(false) }
     DesenharConteudo(
         r = r,

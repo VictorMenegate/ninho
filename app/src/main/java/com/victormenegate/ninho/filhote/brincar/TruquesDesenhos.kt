@@ -25,13 +25,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -39,7 +39,7 @@ import kotlin.math.sin
 /** O gesto de cada truque em um desenho, para entender sem ler. */
 @Composable
 internal fun IconeDoTruque(truque: String, cor: Color, lado: Dp) {
-    if (truque == "pata") return Image(painterResource(R.drawable.obj_pata), null, Modifier.size(lado))
+    if (truque == "pata") return Image(pintura(R.drawable.obj_pata), null, Modifier.size(lado))
     Canvas(Modifier.size(lado)) {
         val l = size.width
         val traco = Stroke(l * .13f, cap = StrokeCap.Round, join = StrokeJoin.Round)

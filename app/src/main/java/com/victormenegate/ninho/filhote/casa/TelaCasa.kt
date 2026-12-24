@@ -15,7 +15,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -44,12 +42,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
@@ -71,31 +66,36 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
-import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.humor.Humor
+import com.victormenegate.ninho.humor.HumorDoDia
 import com.victormenegate.ninho.humor.humores
+import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.recados.marcarVisto
 import com.victormenegate.ninho.recados.recados
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
-import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 @Composable
 fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
@@ -115,12 +115,12 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     }
     val hoje = diaDe(agora, s)
 
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
-    val desenho by remember(s.casalId) { Nuvem.desenhoDoOutro(s) }.collectAsStateWithLifecycle(null)
-    val datas by remember(s.casalId) { datasDe(s) }.collectAsStateWithLifecycle(emptyList())
+    val filhote by filhoteAoVivo(s)
+    val desenho by aoVivo<DesenhoGuardado?>(s, "desenho do outro", null) { Nuvem.desenhoDoOutro(s) }
+    val datas by aoVivo(s, "datas", emptyList()) { datasDe(s) }
     // `null` enquanto não chegou, para o convite não piscar em quem já contou.
-    val humoresDeHoje by remember(s.casalId, hoje) { humores(s, dias = 1) }.collectAsStateWithLifecycle(null)
-    val bilhetes by remember(s.casalId) { recados(s) }.collectAsStateWithLifecycle(emptyList())
+    val humoresDeHoje by aoVivo<List<HumorDoDia>?>(s, "humores $hoje", null) { humores(s, dias = 1) }
+    val bilhetes by aoVivo(s, "recados", emptyList()) { recados(s) }
     // Quem já abriu não vê de novo, mesmo que o servidor demore a marcar.
     var abertos by remember { mutableStateOf(emptySet<String>()) }
 
@@ -264,7 +264,7 @@ fun CasaConteudo(
     val peca = if (apertado) 84.dp else 110.dp
     val pertoDaCabeca = maxHeight - alto - lado * if (baixa) .36f else if (apertado) .21f else .17f
 
-    val cenario = ImageBitmap.imageResource(figura("cenario_" + filhote.cenario))
+    val cenario = imagem(figura("cenario_" + filhote.cenario))
     val noite by animateFloatAsState(if (dormindo) 1f else 0f, tween(800), label = "noite")
     val escuro = remember(cenario) { cenario.escuroEmCima() }
     RelogioClaro(escuro || dormindo)
@@ -279,7 +279,7 @@ fun CasaConteudo(
 
     Spacer(Modifier.matchParentSize().sangrar().drawBehind { drawRect(Noite, alpha = .78f * noite) })
     Image(
-        painterResource(R.drawable.obj_lua), null,
+        pintura(R.drawable.obj_lua), null,
         Modifier.align(Alignment.TopCenter).offset(y = alturaDoTopo + 14.dp).size(104.dp)
             .graphicsLayer { alpha = noite; translationY = (1 - noite) * 40.dp.toPx() },
     )

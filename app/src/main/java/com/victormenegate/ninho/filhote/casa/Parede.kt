@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +57,7 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 /**
@@ -98,7 +98,7 @@ fun PortaRetrato(desenho: Desenho?, nome: String, cor: Paleta, aoTocar: () -> Un
         val dentro = Modifier.fillMaxWidth().aspectRatio(1f).padding(9.dp).clip(RoundedCornerShape(12.dp))
         if (desenho != null) Folha(desenho, dentro)
         else Box(dentro.background(Creme), Alignment.Center) {
-            Image(painterResource(R.drawable.obj_lapis), null, Modifier.size(50.dp))
+            Image(pintura(R.drawable.obj_lapis), null, Modifier.size(50.dp))
         }
     }
     if (desenho != null) Rosto(
@@ -133,7 +133,7 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                 ) {
                     when (faltam) {
                         null -> {
-                            Image(painterResource(R.drawable.ic_mais), null, Modifier.size(34.dp))
+                            Image(pintura(R.drawable.ic_mais), null, Modifier.size(34.dp))
                             if (!apertado) Text("Marcar", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
                         }
                         0 -> {
@@ -163,7 +163,7 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
             }
         }
         if (data != null) Image(
-            painterResource(figura("obj_" + data.icone)), null,
+            pintura(figura("obj_" + data.icone)), null,
             Modifier.align(Alignment.TopEnd).offset(12.dp, (-12).dp).size(42.dp).graphicsLayer { rotationZ = 10f },
         )
     }

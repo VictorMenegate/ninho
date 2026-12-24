@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +74,7 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.granulado
+import com.victormenegate.ninho.tela.pecas.pintura
 
 private val CANHOTO = 108.dp
 
@@ -120,7 +120,7 @@ internal fun IdeiaDeVale(ideia: ValePronto, aoTocar: () -> Unit) {
                 style = Stroke(5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 7.dp.toPx()))),
             )
         },
-    ) { Image(painterResource(R.drawable.ic_mais), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(cor.forte.face)) }
+    ) { Image(pintura(R.drawable.ic_mais), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(cor.forte.face)) }
 }
 
 @Composable
@@ -143,7 +143,7 @@ private fun DentroDoCupom(
         },
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Image(painterResource(figuraDoVale(titulo)), null, Modifier.padding(start = 14.dp).size(46.dp))
+    Image(pintura(figuraDoVale(titulo)), null, Modifier.padding(start = 14.dp).size(46.dp))
     Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(titulo, style = MaterialTheme.typography.titleMedium, color = texto, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +175,7 @@ fun PrecoLonge(preco: Int, falta: Int, cor: Paleta) = Box(
 private fun Valor(preco: Int, cor: Color = Papel.texto) =
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$preco", style = MaterialTheme.typography.titleMedium, color = cor)
-        Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
+        Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
     }
 
 @Composable
@@ -206,7 +206,7 @@ internal fun FestaDoVale(festa: FestaDoVale, doCupom: Modifier, aoFechar: () -> 
             FilhoteAnimado(Animacao.PULO, Modifier.size(240.dp), vez = vez) { vez++ }
             Text(festa.grito, style = MaterialTheme.typography.displayLarge, color = festa.cor.tinta, textAlign = TextAlign.Center)
             Cupom(festa.rotulo, festa.titulo, festa.cor.forte.face, festa.cor.forte.quina, modifier = doCupom) {
-                Image(painterResource(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
+                Image(pintura(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
             }
             BotaoGordo("Oba!", aoFechar, Modifier.padding(top = 18.dp).widthIn(min = 200.dp), Mel)
         }

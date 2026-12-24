@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -58,6 +57,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoFigura
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** Abaixo disto ele pede, e o medidor chama. */
 const val POUCO = 30
@@ -111,7 +111,7 @@ private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -
                     drawArc(cor, -90f, 360 * cheio.coerceIn(.03f, 1f), false, canto, tamanho, style = Stroke(grosso, cap = StrokeCap.Round))
                 },
                 contentAlignment = Alignment.Center,
-            ) { Image(painterResource(n.figura), null, Modifier.size(42.dp)) }
+            ) { Image(pintura(n.figura), null, Modifier.size(42.dp)) }
         }
         Text(
             n.nome,
@@ -132,7 +132,7 @@ fun LinhaDeAcoes(aoBrincar: () -> Unit, abrir: (Rota) -> Unit, modifier: Modifie
     BotaoFigura(R.drawable.obj_sacola, "Loja", { abrir(Rota.LOJA) }, Modifier.weight(1f), figuraDp = 36.dp)
     Tecla(aoBrincar, Modifier.weight(2.5f).fillMaxHeight(), altura = 8.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.obj_bolinha), null, Modifier.size(44.dp))
+            Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(44.dp))
             Text("Brincar", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
         }
     }
@@ -179,7 +179,7 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
             val ajuste = if (b.acao == Acao.CABO) Modifier.graphicsLayer { rotationZ = -34f; scaleX = 1.3f; scaleY = 1.3f }
             else Modifier.graphicsLayer { rotationZ = balanco() }
             val desenho = if (b.acao == Acao.TESOURO && !temTesouro) R.drawable.obj_bau_aberto else b.figura
-            Image(painterResource(desenho), null, Modifier.size(figura).then(ajuste))
+            Image(pintura(desenho), null, Modifier.size(figura).then(ajuste))
             Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             val falta = filhote.esperaMs(b.acao, contrato, agora)
             val premio = contrato.acoes.getValue(b.acao).ossinhos
@@ -200,6 +200,6 @@ private fun Rodape(texto: String, figura: Int? = null, forca: Float = 1f) = Row(
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (figura != null) Image(painterResource(figura), null, Modifier.size(20.dp).alpha(forca))
+    if (figura != null) Image(pintura(figura), null, Modifier.size(20.dp).alpha(forca))
     Text(texto, style = MaterialTheme.typography.labelMedium, color = if (forca < 1f) paleta.tintaFraca else paleta.tinta)
 }

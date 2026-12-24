@@ -37,7 +37,8 @@ enum class Rota(val id: String, val aba: Boolean = false) {
 
 /** Pilha de telas. A primeira é sempre a casa: voltar de qualquer lugar termina no filhote. */
 class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
-    private var pilha by mutableStateOf(inicio)
+    var pilha by mutableStateOf(inicio)
+        private set
 
     val atual: Rota get() = pilha.last()
     val podeVoltar: Boolean get() = pilha.size > 1

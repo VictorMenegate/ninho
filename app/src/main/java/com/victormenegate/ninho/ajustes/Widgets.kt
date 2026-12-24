@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -28,6 +27,7 @@ import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.widget.ReceptorDoFilhote
 import com.victormenegate.ninho.widget.ReceptorDoNosso
 import com.victormenegate.ninho.widget.ReceptorDoWidget
@@ -66,7 +66,7 @@ private fun Previa(w: WidgetDoApp, posto: Boolean, proporcao: Float, modifier: M
     Tom(paleta.fundo, paleta.macio, paleta.tinta),
 ) {
     Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Image(painterResource(w.previa), null, Modifier.fillMaxWidth().aspectRatio(proporcao))
+        Image(pintura(w.previa), null, Modifier.fillMaxWidth().aspectRatio(proporcao))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(w.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Situacao(if (posto) "Pronto" else "Pôr", posto)

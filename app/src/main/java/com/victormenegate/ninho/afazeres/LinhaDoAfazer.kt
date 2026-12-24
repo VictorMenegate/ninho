@@ -35,7 +35,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -48,6 +47,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 /** Um toque na linha marca; o lápis edita. O risco anda na cor de quem marcou. [aoMarcar] recebe o meio da bolinha, na raiz. */
@@ -88,7 +88,7 @@ fun LinhaDoAfazer(
                     .then(if (afazer.feito) Modifier.background(cor) else Modifier.border(3.dp, paleta.macio, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (afazer.feito) Image(painterResource(R.drawable.ic_certo), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(Color.White))
+                if (afazer.feito) Image(pintura(R.drawable.ic_certo), null, Modifier.size(26.dp), colorFilter = ColorFilter.tint(Color.White))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

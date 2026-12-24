@@ -28,7 +28,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +48,7 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -102,9 +102,9 @@ fun BolinhaConteudo(
         val tremor = LocalHapticFeedback.current
         val densidade = LocalDensity.current
         val tela = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val bola = painterResource(R.drawable.obj_bolinha)
-        val estrela = painterResource(R.drawable.obj_estrela)
-        val coracao = painterResource(R.drawable.obj_coracao)
+        val bola = pintura(R.drawable.obj_bolinha)
+        val estrela = pintura(R.drawable.obj_estrela)
+        val coracao = pintura(R.drawable.obj_coracao)
         var poeiraEm by remember { mutableStateOf(0f) }
 
         fun naMao() = tela.projetar(0f, 0f) + arrasto

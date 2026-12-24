@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -53,10 +52,11 @@ import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
-import kotlinx.coroutines.delay
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 val Noite = Color(0xFF111A45)
 
@@ -84,7 +84,7 @@ fun FilhoteVivo(
     aoFazerCarinho: () -> Unit = {},
 ) = BoxWithConstraints(modifier) {
     val tremor = LocalHapticFeedback.current
-    val coracao = painterResource(R.drawable.obj_coracao)
+    val coracao = pintura(R.drawable.obj_coracao)
     val letras = rememberTextMeasurer()
     val letraDoSono = MaterialTheme.typography.displaySmall
     val soltas = remember { Particulas() }

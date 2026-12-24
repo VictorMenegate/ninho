@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +33,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** Os dois lado a lado, cada um na sua cor. O meu abre o humor; o da outra pessoa, um recado para ela. */
 @Composable
@@ -41,13 +41,13 @@ internal fun HumoresDeHoje(s: Sessao.Juntos, meu: HumorDoDia?, dele: HumorDoDia?
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
         Cara("Você", meu, s.minhaCor.forte, "Meu humor: ${meu.falado() ?: "contar"}", aoTocarNoMeu) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
-                Image(painterResource(R.drawable.ic_mais), null, Modifier.size(34.dp))
+                Image(pintura(R.drawable.ic_mais), null, Modifier.size(34.dp))
             }
             Text("Como está?", style = MaterialTheme.typography.titleMedium)
         }
         val fala = dele.falado()?.let { "${s.outroNome}: $it. " }.orEmpty() + "Mandar recado para ${s.outroNome}"
         Cara(s.outroNome, dele, s.corDoOutro.forte, fala, aoTocarNoDele, carta = true) {
-            Image(painterResource(R.drawable.obj_envelope), null, Modifier.size(64.dp))
+            Image(pintura(R.drawable.obj_envelope), null, Modifier.size(64.dp))
             Text("Dar um oi", style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -74,7 +74,7 @@ private fun RowScope.Cara(
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             if (humor == null) vazio() else {
-                Image(painterResource(humor.humor.figura), null, Modifier.size(84.dp))
+                Image(pintura(humor.humor.figura), null, Modifier.size(84.dp))
                 Text(humor.humor.nome, style = MaterialTheme.typography.titleMedium)
                 if (humor.frase.isNotBlank()) Text(
                     "“${humor.frase}”", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
@@ -84,6 +84,6 @@ private fun RowScope.Cara(
         }
     }
     if (carta && humor != null) Image(
-        painterResource(R.drawable.obj_envelope), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(28.dp),
+        pintura(R.drawable.obj_envelope), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(28.dp),
     )
 }

@@ -8,12 +8,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.firebase.firestore.FieldValue
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.pecas.Esperando
 
 private const val UM_DIA_MS = 86_400_000L
@@ -21,9 +21,9 @@ private const val UM_DIA_MS = 86_400_000L
 @Composable
 fun TelaPedidos(s: Sessao.Juntos, nav: Navegador) {
     // `null` enquanto não chegou, para a tela vazia não piscar.
-    val pedidos by remember(s.casalId) { pedidosDe(s) }.collectAsStateWithLifecycle(null)
-    val vales by remember(s.casalId) { valesDe(s) }.collectAsStateWithLifecycle(null)
-    val guardados by remember(s.casalId) { guardadosDe(s) }.collectAsStateWithLifecycle(null)
+    val pedidos by aoVivo<List<Pedido>?>(s, "pedidos", null) { pedidosDe(s) }
+    val vales by aoVivo<List<Vale>?>(s, "vales", null) { valesDe(s) }
+    val guardados by aoVivo<List<Guardado>?>(s, "guardados", null) { guardadosDe(s) }
 
     val contexto = LocalContext.current
     val notas = remember { contexto.getSharedPreferences("pedidos", Context.MODE_PRIVATE) }

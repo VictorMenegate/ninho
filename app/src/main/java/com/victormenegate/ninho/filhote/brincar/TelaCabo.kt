@@ -48,7 +48,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +76,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sin
@@ -128,9 +128,9 @@ fun CaboConteudo(
         val densidade = LocalDensity.current
         val escopo = rememberCoroutineScope()
         val tela = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val corda = painterResource(R.drawable.obj_corda)
-        val coracao = painterResource(R.drawable.obj_coracao)
-        val estrela = painterResource(R.drawable.obj_estrela)
+        val corda = pintura(R.drawable.obj_corda)
+        val coracao = pintura(R.drawable.obj_coracao)
+        val estrela = pintura(R.drawable.obj_estrela)
         /** O tranco que a mão acompanha quando o dedo puxa. */
         val tranco = remember { Animatable(0f) }
         var relogio by remember { mutableStateOf(0f) }
@@ -353,7 +353,7 @@ fun CaboConteudo(
 private fun BarraDeForca(s: Sessao.Juntos, posicao: () -> Float, modifier: Modifier) = Pilula(
     modifier.semantics { contentDescription = "Força" },
 ) {
-    Image(painterResource(R.drawable.obj_pata), null, Modifier.size(28.dp))
+    Image(pintura(R.drawable.obj_pata), null, Modifier.size(28.dp))
     val trilho = paleta.fundo
     val minha = paleta.forte.face
     val tinta = paleta.tinta

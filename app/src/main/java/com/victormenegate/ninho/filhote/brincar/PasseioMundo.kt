@@ -15,11 +15,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.tela.pecas.abrirImagem
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -33,7 +33,7 @@ internal fun lembrarCamadas(): Camadas {
     val contexto = LocalContext.current
     return remember {
         fun ler(nome: String) = figuraDe(contexto, "passeio_$nome").takeIf { it != R.drawable.obj_estrela }
-            ?.let { ImageBitmap.imageResource(contexto.resources, it) }
+            ?.let { abrirImagem(contexto, it) }
         Camadas(ler("ceu"), ler("longe"), ler("perto"), ler("chao"))
     }
 }

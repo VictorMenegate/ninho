@@ -33,7 +33,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -48,6 +47,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -95,7 +95,7 @@ fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (fala.figura != null) Image(painterResource(fala.figura), fala.texto.takeIf { curto }, Modifier.size(32.dp))
+                if (fala.figura != null) Image(pintura(fala.figura), fala.texto.takeIf { curto }, Modifier.size(32.dp))
                 if (fala.figura == null || !curto) Text(fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
             }
         }
@@ -138,8 +138,8 @@ fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: 
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (doOutro != null) Image(painterResource(doOutro.figura), null, Modifier.size(46.dp))
-                if (convite) Image(painterResource(R.drawable.ic_mais), null, Modifier.padding(vertical = 9.dp).size(22.dp))
+                if (doOutro != null) Image(pintura(doOutro.figura), null, Modifier.size(46.dp))
+                if (convite) Image(pintura(R.drawable.ic_mais), null, Modifier.padding(vertical = 9.dp).size(22.dp))
                 if (convite) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
                 else if (doOutro == null) Reticencias(s.corDoOutro)
                 else if (!conteiMeu) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)

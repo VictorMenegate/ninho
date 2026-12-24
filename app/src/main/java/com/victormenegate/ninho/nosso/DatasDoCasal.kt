@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +49,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 /** Quantas vezes ele pula ao abrir a tela. Sem fim, a festa gastaria bateria até fora da vista. */
@@ -65,7 +65,7 @@ internal fun Destaque(data: Data, hoje: LocalDate, aoTocar: () -> Unit) {
     // Uma vez por visita à aba, e nunca na abertura do app.
     LaunchedEffect(eHoje) { if (eHoje && Sons.teveDedo) Sons.tocar(Som.PREMIO, espera = 60_000) }
     Tecla(aoTocar, Modifier.fillMaxWidth(), if (eHoje) Coral else Mel, MaterialTheme.shapes.large) {
-        if (!eHoje) Image(painterResource(figura("obj_" + data.icone)), null, Modifier.align(Alignment.TopStart).padding(14.dp).size(64.dp))
+        if (!eHoje) Image(pintura(figura("obj_" + data.icone)), null, Modifier.align(Alignment.TopStart).padding(14.dp).size(64.dp))
         else AnimatedVisibility(pulos > 0, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut(tween(900))) { Confete(Modifier.fillMaxSize()) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (eHoje) {
@@ -110,7 +110,7 @@ internal fun OutrasDatas(datas: List<Data>, hoje: LocalDate, aoTocar: (Data) -> 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(figura("obj_" + data.icone)), null, Modifier.size(44.dp))
+            Image(pintura(figura("obj_" + data.icone)), null, Modifier.size(44.dp))
             Column(Modifier.weight(1f)) {
                 Text(data.titulo, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(

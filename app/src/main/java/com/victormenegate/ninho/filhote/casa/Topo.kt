@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +43,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** "1 dia", "2 dias": o que o leitor de tela diz. */
 fun contar(quantos: Int, um: String, varios: String): String = "$quantos " + if (quantos == 1) um else varios
@@ -112,7 +112,7 @@ private fun Plaquinha(modifier: Modifier, recuo: Dp, conteudo: @Composable RowSc
 
 @Composable
 private fun Numero(@DrawableRes figura: Int, quanto: Int, forca: Float = 1f) {
-    Image(painterResource(figura), null, Modifier.size(26.dp).alpha(forca))
+    Image(pintura(figura), null, Modifier.size(26.dp).alpha(forca))
     Text("$quanto", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
 }
 

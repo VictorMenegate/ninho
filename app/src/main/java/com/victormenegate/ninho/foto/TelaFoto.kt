@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -58,7 +57,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,8 +69,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
@@ -81,9 +77,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.core.graphics.withClip
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.CHAO
@@ -91,7 +87,6 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.brincar.DedoDaDica
 import com.victormenegate.ninho.filhote.brincar.lembrarPrimeiraVez
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
@@ -103,7 +98,6 @@ import com.victormenegate.ninho.tela.pecas.BotaoFigura
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Campo
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
@@ -111,7 +105,9 @@ import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.granulado
+import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -120,15 +116,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun TelaFoto(s: Sessao.Juntos, nav: Navegador) {
+fun TelaFoto(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, _ ->
     val contexto = LocalContext.current
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val licao = lembrarPrimeiraVez("foto")
-    val ele = filhote
-    if (ele == null) {
-        Esperando()
-        return
-    }
     FotoConteudo(
         s, ele, lembrarHoje(s), nav::voltar,
         aoRevelar = { withContext(Dispatchers.Default) { revelar(contexto, it) } },
@@ -223,7 +213,7 @@ fun FotoConteudo(
                 },
                 Modifier.size(100.dp, 102.dp).semantics { contentDescription = "Tirar foto" },
                 forma = CircleShape, altura = 8.dp,
-            ) { Image(painterResource(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
+            ) { Image(pintura(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
             BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(86.dp), figuraDp = 40.dp)
         }
     }
@@ -270,7 +260,7 @@ private fun Visor(
     val densidade = LocalDensity.current
     val largura = min(maxWidth, maxHeight * LARGURA / ALTURA)
     val k = with(densidade) { largura.toPx() } / LARGURA
-    val fundo = ImageBitmap.imageResource(figura("cenario_" + cena.cenario))
+    val fundo = imagem(figura("cenario_" + cena.cenario))
     val letra = remember { letra(contexto) }
     val agora by rememberUpdatedState(cena)
     val mexer by rememberUpdatedState(aoMexer)

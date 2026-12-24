@@ -43,13 +43,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
@@ -66,6 +64,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
@@ -74,13 +73,13 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.granulado
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** [chegou]: a pessoa veio pelo aviso, então o que chegou já aparece aberto. */
 @Composable
 fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador, chegou: Boolean = false) {
     val contexto = LocalContext.current
-    val fluxo = remember(s.casalId) { Nuvem.recentes(s) }
-    val recentes by fluxo.collectAsStateWithLifecycle(null)
+    val recentes by aoVivo<List<DesenhoGuardado>?>(s, "recentes", null) { Nuvem.recentes(s) }
     val doOutro = recentes?.firstOrNull { it.autor == s.outroUid }
 
     // Com o app aberto o widget também acompanha, mesmo que o push demore.
@@ -241,7 +240,7 @@ private fun Grande(
 @Composable
 private fun Dica(figura: Int, texto: String, acao: String, aoTocar: () -> Unit) = Cartao(Modifier.fillMaxWidth(), recuo = 10.dp) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(figura), null, Modifier.size(40.dp))
+        Image(pintura(figura), null, Modifier.size(40.dp))
         Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
         BotaoGordo(acao, aoTocar, Modifier.height(56.dp))
     }

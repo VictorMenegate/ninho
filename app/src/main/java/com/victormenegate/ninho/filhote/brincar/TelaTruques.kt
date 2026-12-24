@@ -47,7 +47,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -55,11 +54,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -68,10 +64,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
@@ -92,34 +88,26 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlinx.coroutines.delay
 
 @Composable
-fun TelaTruques(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
-    val ele = filhote
-    if (ele == null) {
-        Esperando()
-        return
-    }
+fun TelaTruques(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
     TruquesConteudo(ele, contrato, cuidar = { CuidadorDaNuvem.cuidar(Acao.TRUQUE, it) }, voltar = nav::voltar)
 }
 
@@ -181,8 +169,8 @@ fun TruquesConteudo(
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
     val soltas = remember { Particulas() }
-    val biscoito = painterResource(R.drawable.obj_biscoito)
-    val coracao = painterResource(R.drawable.obj_coracao)
+    val biscoito = pintura(R.drawable.obj_biscoito)
+    val coracao = pintura(R.drawable.obj_coracao)
     val tremor = LocalHapticFeedback.current
     val densidade = LocalDensity.current
 
@@ -296,7 +284,7 @@ fun TruquesConteudo(
     var pedido by remember { mutableStateOf<Pedido?>(null) }
     LaunchedEffect(pedido) { pedido?.let { entendeu(it.truque) } }
 
-    val cenario = ImageBitmap.imageResource(figura("cenario_" + filhote.cenario))
+    val cenario = imagem(figura("cenario_" + filhote.cenario))
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, pe, Modifier.fillMaxSize())
 
@@ -551,7 +539,7 @@ private fun Ficha(
         ) {
             when {
                 travada -> Cadeado(paleta.tintaFraca, 40.dp)
-                truque == null -> Image(painterResource(R.drawable.obj_bolinha), null, Modifier.size(40.dp))
+                truque == null -> Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(40.dp))
                 else -> IconeDoTruque(truque.id, if (escolhida) Color.White else paleta.forte.face, 40.dp)
             }
             Text(

@@ -32,17 +32,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoFigura
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
@@ -53,12 +52,13 @@ import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 @Composable
 fun TelaHumor(s: Sessao.Juntos, nav: Navegador) {
     val hoje = lembrarHoje(s)
-    val todos by remember(s.casalId, hoje) { humores(s) }.collectAsStateWithLifecycle(emptyList())
+    val todos by aoVivo(s, "humores até $hoje", emptyList()) { humores(s) }
     HumorConteudo(s, hoje, todos, nav::voltar, { nav.abrir(Rota.RECADO) }) { humor, frase ->
         contarHumor(s, humor, frase)
         Sons.tocar(Som.CERTO)
@@ -121,12 +121,12 @@ private fun HumorDoOutro(s: Sessao.Juntos, um: HumorDoDia, aoResponder: () -> Un
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(um.humor.figura), null, Modifier.size(84.dp))
+            Image(pintura(um.humor.figura), null, Modifier.size(84.dp))
             Column(Modifier.weight(1f)) {
                 Text("${s.outroNome} está ${um.humor.nome.lowercase()}", style = MaterialTheme.typography.titleMedium)
                 if (um.frase.isNotBlank()) Text("“${um.frase}”", style = MaterialTheme.typography.bodyMedium)
             }
-            Image(painterResource(R.drawable.obj_envelope), "Mandar recado", Modifier.size(40.dp))
+            Image(pintura(R.drawable.obj_envelope), "Mandar recado", Modifier.size(40.dp))
         }
     }
 
@@ -167,7 +167,7 @@ private fun Tirinha(s: Sessao.Juntos, hoje: LocalDate, humores: List<HumorDoDia>
                                             .background(s.corDe(quem).macio.copy(alpha = if (um == null) .45f else 1f))
                                             .semantics { if (um != null) contentDescription = "${s.nomeDe(quem)}, dia ${dia.dayOfMonth}: ${um.humor.nome}" },
                                         Alignment.Center,
-                                    ) { if (um != null) Image(painterResource(um.humor.figura), null, Modifier.size(40.dp)) }
+                                    ) { if (um != null) Image(pintura(um.humor.figura), null, Modifier.size(40.dp)) }
                                 }
                             }
                         }

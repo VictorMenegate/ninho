@@ -66,7 +66,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +110,7 @@ import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.PI
@@ -239,13 +239,13 @@ private fun Cacada(
     val tela = quintal.tela
     val u = quintal.u
     val soltas = patio.soltas
-    val xis = painterResource(R.drawable.obj_xis)
-    val buraco = painterResource(R.drawable.obj_buraco)
-    val fechado = painterResource(R.drawable.obj_bau)
-    val aberto = painterResource(R.drawable.obj_bau_aberto)
-    val pazinha = painterResource(R.drawable.obj_pazinha)
-    val estrela = painterResource(R.drawable.obj_estrela)
-    val coracao = painterResource(R.drawable.obj_coracao)
+    val xis = pintura(R.drawable.obj_xis)
+    val buraco = pintura(R.drawable.obj_buraco)
+    val fechado = pintura(R.drawable.obj_bau)
+    val aberto = pintura(R.drawable.obj_bau_aberto)
+    val pazinha = pintura(R.drawable.obj_pazinha)
+    val estrela = pintura(R.drawable.obj_estrela)
+    val coracao = pintura(R.drawable.obj_coracao)
     val etapa by remember { derivedStateOf { caca().etapa } }
     val camadas by remember { derivedStateOf { caca().camadas } }
     var relogio by remember { mutableFloatStateOf(0f) }
@@ -548,7 +548,7 @@ private fun PremioDoBau(bau: BauAberto, item: Item?, roupa: Item?, quintal: Quin
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Image(painterResource(if (item != null) figura(item.figura) else R.drawable.obj_ossinho), null, Modifier.size(lado))
+        Image(pintura(if (item != null) figura(item.figura) else R.drawable.obj_ossinho), null, Modifier.size(lado))
         Text(
             item?.nome ?: "+${bau.premio.ossinhos} ossinhos",
             Modifier.clip(CircleShape).background(Color.White).padding(horizontal = 22.dp, vertical = 8.dp),
@@ -582,8 +582,8 @@ private fun JaAchou(
     val densidade = LocalDensity.current
     val u = quintal.u
     val tela = quintal.tela
-    val buraco = painterResource(R.drawable.obj_buraco)
-    val aberto = painterResource(R.drawable.obj_bau_aberto)
+    val buraco = pintura(R.drawable.obj_buraco)
+    val aberto = pintura(R.drawable.obj_bau_aberto)
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             desenharFigura(buraco, Offset(tela.width * .72f, tela.height * .66f), u * .62f)
@@ -621,7 +621,7 @@ private fun JaAchou(
                     Modifier.clip(CircleShape).background(Color.White).padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(painterResource(if (item != null) figura(item.figura) else R.drawable.obj_ossinho), null, Modifier.size(if (baixa) 44.dp else 56.dp))
+                    Image(pintura(if (item != null) figura(item.figura) else R.drawable.obj_ossinho), null, Modifier.size(if (baixa) 44.dp else 56.dp))
                     Text(item?.nome ?: "${tesouro.ossinhos} ossinhos", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 }
             }

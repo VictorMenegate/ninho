@@ -51,10 +51,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -63,10 +61,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
@@ -79,41 +77,38 @@ import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.minutos
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.SomEnquanto
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeoutOrNull
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun TelaBanho(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
     val agora = lembrarAgora()
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val licao = lembrarPrimeiraVez("banho")
-    val ele = filhote ?: return Esperando()
-    BanhoConteudo(
-        ele, contrato, agora, s.ossinhos,
-        cuidar = { CuidadorDaNuvem.cuidar(Acao.BANHO) }, aoVoltar = nav::voltar,
-        ensinar = licao.ensinar, aoAprender = licao::aprendeu,
-    )
+    ComFilhote(s) { ele, contrato ->
+        BanhoConteudo(
+            ele, contrato, agora, s.ossinhos,
+            cuidar = { CuidadorDaNuvem.cuidar(Acao.BANHO) }, aoVoltar = nav::voltar,
+            ensinar = licao.ensinar, aoAprender = licao::aprendeu,
+        )
+    }
 }
 
 private enum class Passo(val figura: Int, val nome: String) {
@@ -317,7 +312,7 @@ fun BanhoConteudo(
                 val chuveiro = passo == Passo.ENXAGUAR
                 if (chuveiro) Chuva(dedo)
                 Image(
-                    painterResource(passo.figura), null,
+                    pintura(passo.figura), null,
                     Modifier.offset {
                         val meio = 48.dp.toPx()
                         val sobe = if (chuveiro) 70.dp.toPx() else 0f
@@ -343,7 +338,7 @@ private fun Ferramenta(passo: Passo) {
         Modifier.size(100.dp).graphicsLayer { scaleX = .97f + .06f * pulso; scaleY = scaleX }
             .clip(CircleShape).background(Color.White),
         contentAlignment = Alignment.Center,
-    ) { Image(painterResource(passo.figura), null, Modifier.size(76.dp)) }
+    ) { Image(pintura(passo.figura), null, Modifier.size(76.dp)) }
 }
 
 /** Os três passos em bolinhas: a da vez enche em volta, as feitas ficam verdes. */
@@ -377,8 +372,8 @@ private fun Passos(atual: Passo, quanto: Float) = Row(
             },
             contentAlignment = Alignment.Center,
         ) {
-            if (feito) Image(painterResource(R.drawable.ic_certo), null, Modifier.size(28.dp))
-            else Image(painterResource(p.figura), null, Modifier.size(if (daVez) 38.dp else 28.dp))
+            if (feito) Image(pintura(R.drawable.ic_certo), null, Modifier.size(28.dp))
+            else Image(pintura(p.figura), null, Modifier.size(if (daVez) 38.dp else 28.dp))
         }
     }
 }

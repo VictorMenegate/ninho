@@ -6,9 +6,9 @@ import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
+import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -30,7 +30,9 @@ import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.Ultimos
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -49,7 +51,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.TimeUnit
 
 data class DesenhoGuardado(val id: String, val autor: String, val em: Long, val desenho: Desenho)
 
@@ -111,6 +112,7 @@ object Nuvem {
         }
         auth.signOut()
         Recebido.esquecer(contexto)
+        Ultimos.esquecer()
         tentar("limpando credencial") {
             CredentialManager.create(contexto).clearCredentialState(ClearCredentialStateRequest())
         }

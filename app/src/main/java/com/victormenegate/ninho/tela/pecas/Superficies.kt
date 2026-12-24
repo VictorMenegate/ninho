@@ -37,11 +37,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -126,7 +125,7 @@ fun Etiqueta(texto: String, modifier: Modifier = Modifier, cor: Color = paleta.m
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (icone != null) Image(painterResource(icone), null, Modifier.size(20.dp))
+    if (icone != null) Image(pintura(icone), null, Modifier.size(20.dp))
     Text(texto, color = corDoTexto, style = MaterialTheme.typography.labelMedium, maxLines = 1)
 }
 
@@ -190,7 +189,7 @@ fun Vazio(@DrawableRes figura: Int, titulo: String, modifier: Modifier = Modifie
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Image(painterResource(figura), null, Modifier.size(120.dp))
+    Image(pintura(figura), null, Modifier.size(120.dp))
     Text(titulo, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     if (texto != null) Text(texto, color = paleta.tintaFraca, textAlign = TextAlign.Center)
     Box { acao() }

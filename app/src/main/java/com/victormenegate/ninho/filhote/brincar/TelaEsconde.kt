@@ -53,7 +53,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -85,6 +84,7 @@ import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -194,10 +194,10 @@ fun EscondeConteudo(
         val tremor = LocalHapticFeedback.current
         val densidade = LocalDensity.current
         val jardim = remember(constraints) { Jardim(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())) }
-        val coracao = painterResource(R.drawable.obj_coracao)
-        val estrela = painterResource(R.drawable.obj_estrela)
-        val borboleta = painterResource(R.drawable.obj_borboleta)
-        val passarinho = painterResource(R.drawable.obj_passarinho)
+        val coracao = pintura(R.drawable.obj_coracao)
+        val estrela = pintura(R.drawable.obj_estrela)
+        val borboleta = pintura(R.drawable.obj_borboleta)
+        val passarinho = pintura(R.drawable.obj_passarinho)
         var relogio by remember { mutableFloatStateOf(0f) }
         /** Quando cada um levou o toque errado. */
         val sustos = remember { mutableStateMapOf<Esconderijo, Float>() }
@@ -337,7 +337,7 @@ fun EscondeConteudo(
         )
 
         // ---- olhos de quem procura ----
-        val pata = painterResource(R.drawable.obj_pata)
+        val pata = pintura(R.drawable.obj_pata)
         Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra); if (jogo.vez == Vez.CONTANDO) patinhas(pata, jogo.tempo / CONTAGEM_S) })
         val numero by remember { derivedStateOf { jogo.numero } }
         numero?.let { n -> key(n) { Numero(if (n == 3) "3!" else "$n", Modifier.align(Alignment.Center).padding(bottom = 60.dp)) } }
@@ -364,7 +364,7 @@ private fun Peca(jardim: Jardim, p: Posto, procurando: Boolean, balanco: () -> F
     val afunda = remember { Animatable(1f) }
     Box(Modifier.offset { IntOffset(quadro.left.roundToInt(), quadro.top.roundToInt()) }.size(with(densidade) { quadro.width.toDp() })) {
         Image(
-            painterResource(t.figura), null,
+            pintura(t.figura), null,
             Modifier.fillMaxSize().graphicsLayer {
                 transformOrigin = TransformOrigin(t.meio, t.pe)
                 rotationZ = balanco()

@@ -17,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +37,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 private val ICONES = listOf(
@@ -85,7 +85,7 @@ fun ColumnScope.FormDaData(inicial: Data?, ideia: String, aoSalvar: (Data) -> Un
                         if (icone == id) paleta.forte else Tom(paleta.fundo, paleta.macio, paleta.tinta),
                         altura = 4.dp,
                         presa = icone == id,
-                    ) { Image(painterResource(figura("obj_$id")), null, Modifier.size(40.dp)) }
+                    ) { Image(pintura(figura("obj_$id")), null, Modifier.size(40.dp)) }
                 }
             }
         }

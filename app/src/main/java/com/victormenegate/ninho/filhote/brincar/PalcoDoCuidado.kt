@@ -42,14 +42,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.IntOffset
@@ -81,8 +78,10 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.figura
-import kotlinx.coroutines.delay
+import com.victormenegate.ninho.tela.pecas.imagem
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Onde as coisas caíram na tela, em pixels: o quadro dele é quadrado, com [lado] de largura. */
 internal class Palco(val canto: Offset, val lado: Float) {
@@ -110,7 +109,7 @@ internal fun PalcoDoCuidado(
     val lado = minOf(maxWidth * .98f, (pe - alturaDoTopo) * .92f) * tamanhoNoNivel(filhote.nivel(contrato))
     val palco = with(densidade) { Palco(Offset(((maxWidth - lado) / 2).toPx(), (pe - lado * CHAO).toPx()), lado.toPx()) }
 
-    val cenario = ImageBitmap.imageResource(figura("cenario_" + filhote.cenario))
+    val cenario = imagem(figura("cenario_" + filhote.cenario))
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, pe, Modifier.fillMaxSize())
     meio(palco)
@@ -177,7 +176,7 @@ internal fun TopoDoCuidado(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(icone), null, Modifier.size(36.dp))
+        Image(pintura(icone), null, Modifier.size(36.dp))
         Spacer(
             Modifier.weight(1f).height(18.dp).drawBehind {
                 val canto = CornerRadius(size.height / 2)
@@ -203,7 +202,7 @@ internal fun TopoDoCuidado(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
+        Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
         Text("$contados", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
     }
 }

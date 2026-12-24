@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -61,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
@@ -69,10 +67,11 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
-import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Cabecalho
@@ -83,14 +82,15 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 
 private const val MAXIMO = 140
 
@@ -104,8 +104,8 @@ internal fun comSugestao(texto: String, sugestao: String): String? =
 
 @Composable
 fun TelaRecado(s: Sessao.Juntos, nav: Navegador) {
-    val bilhetes by remember(s.casalId) { recados(s) }.collectAsStateWithLifecycle(emptyList())
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
+    val bilhetes by aoVivo(s, "recados", emptyList()) { recados(s) }
+    val filhote by filhoteAoVivo(s)
     RecadoConteudo(s, bilhetes, filhote?.vestindo.orEmpty(), ::mandarRecado, nav::voltar)
 }
 
@@ -353,7 +353,7 @@ private fun CenaDaEntrega(s: Sessao.Juntos, texto: String, vestindo: Map<Lugar, 
         if (!entrega.naBoca && entrega.dobra.value > .5f) {
             val grande = 150.dp
             Image(
-                painterResource(R.drawable.obj_envelope), null,
+                pintura(R.drawable.obj_envelope), null,
                 Modifier.size(grande).graphicsLayer {
                     val v = entrega.voo.value
                     val de = Offset(this@BoxWithConstraints.maxWidth.toPx() * partida.x, this@BoxWithConstraints.maxHeight.toPx() * partida.y)

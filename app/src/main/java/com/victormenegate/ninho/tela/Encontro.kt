@@ -36,18 +36,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.ajustes.NomeDoFilhote
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.Confete
-import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
@@ -57,6 +55,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** Como ele nasce no servidor, até alguém escolher. */
 private const val SEM_NOME = "Golden"
@@ -64,7 +63,7 @@ private const val SEM_NOME = "Golden"
 /** Vai por cima do app: a tela de conectar some no instante em que o casal nasce. Termina com o batizado. */
 @Composable
 fun FestaDoEncontro(s: Sessao.Juntos) {
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
+    val filhote by filhoteAoVivo(s)
     val tarefa = lembrarTarefa()
     var batizando by rememberSaveable { mutableStateOf(false) }
     var escrito by rememberSaveable { mutableStateOf("") }
@@ -125,7 +124,7 @@ fun EncontroConteudo(s: Sessao.Juntos, aoSeguir: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Text(nome.take(1).uppercase(), style = MaterialTheme.typography.displayLarge, color = Color.White) }
                 Cara(esquerda, Paleta.AZUL, -1f)
-                Image(painterResource(R.drawable.obj_coracao), null, Modifier.padding(horizontal = 8.dp).size(72.dp))
+                Image(pintura(R.drawable.obj_coracao), null, Modifier.padding(horizontal = 8.dp).size(72.dp))
                 Cara(direita, Paleta.ROXO, 1f)
             }
             Text("$esquerda e $direita", style = MaterialTheme.typography.displaySmall, color = Color.White, textAlign = TextAlign.Center)

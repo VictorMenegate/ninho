@@ -35,7 +35,6 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -52,6 +51,7 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlinx.coroutines.delay
 
 /** A folha vira envelope, ele leva correndo e volta contente. O desenho já foi mandado: aqui é só a festa. */
@@ -130,7 +130,7 @@ internal fun Entrega(
         if (!naBoca && !entregou && dobra.value > .5f) {
             val grande = 150.dp
             Image(
-                painterResource(R.drawable.obj_envelope), null,
+                pintura(R.drawable.obj_envelope), null,
                 Modifier.size(grande).graphicsLayer {
                     val boca = Offset((esquerda + lado * BOCA.x).toPx(), (topo + lado * BOCA.y).toPx())
                     val onde = lerp(Offset(largura.toPx() / 2, alto.toPx()), boca, voo.value)

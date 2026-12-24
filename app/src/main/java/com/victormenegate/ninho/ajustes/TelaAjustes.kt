@@ -34,19 +34,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
-import com.victormenegate.ninho.filhote.filhoteDe
+import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
@@ -63,6 +61,7 @@ import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlinx.coroutines.launch
 
 private enum class Aberta { NADA, NOME, WIDGETS, SAIR }
@@ -71,8 +70,7 @@ private enum class Aberta { NADA, NOME, WIDGETS, SAIR }
 fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
     val contexto = LocalContext.current
     val escopo = rememberCoroutineScope()
-    val fluxo = remember(s.casalId) { filhoteDe(s) }
-    val filhote by fluxo.collectAsStateWithLifecycle(null)
+    val filhote by filhoteAoVivo(s)
     val aparelho = lembrarAparelho()
     val cores = lembrarTarefa()
     val batismo = lembrarTarefa()
@@ -188,7 +186,7 @@ fun AjustesConteudo(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Image(painterResource(R.drawable.obj_envelope), null, Modifier.size(60.dp))
+                    Image(pintura(R.drawable.obj_envelope), null, Modifier.size(60.dp))
                     Text("Avisos na hora", style = MaterialTheme.typography.labelMedium)
                     Situacao("Ligado", true)
                 }

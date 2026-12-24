@@ -55,7 +55,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -76,6 +75,7 @@ import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.PI
 import kotlin.math.abs
@@ -158,7 +158,7 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
 @Composable
 fun lembrarFesta(): Festa {
     val densidade = LocalDensity.current
-    val figuras = AlvoDaFesta.entries.associateWith { painterResource(it.figura) }
+    val figuras = AlvoDaFesta.entries.associateWith { pintura(it.figura) }
     return remember(densidade) { Festa(figuras, densidade) }
 }
 

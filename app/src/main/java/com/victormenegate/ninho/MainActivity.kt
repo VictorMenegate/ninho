@@ -9,9 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.victormenegate.ninho.aviso.buscarAssimQueDer
 import com.victormenegate.ninho.tela.App
+import com.victormenegate.ninho.tela.aquecer
 import com.victormenegate.ninho.tela.pecas.Sons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** Tela pedida por um aviso, widget ou atalho; o app consome assim que puder abrir. */
@@ -21,6 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Sons.preparar(this)
+        lifecycleScope.launch(Dispatchers.Default) { aquecer(applicationContext) }
         if (savedInstanceState == null) pedida = rotaDe(intent)
         setContent { App(pedida) { pedida = null } }
     }

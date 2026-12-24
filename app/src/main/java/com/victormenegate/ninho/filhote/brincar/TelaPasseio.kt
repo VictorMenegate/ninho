@@ -54,10 +54,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -66,10 +64,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
@@ -86,7 +84,6 @@ import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.minutos
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.paleta
@@ -94,32 +91,26 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.sin
 import kotlin.random.Random
 
 @Composable
 fun TelaPasseio(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     var semente by remember { mutableIntStateOf(Random.nextInt()) }
-    val ele = filhote
-    if (ele == null) {
-        Esperando()
-        return
-    }
-    key(semente) {
-        PasseioConteudo(
-            ele, contrato, semente,
-            cuidar = { CuidadorDaNuvem.cuidar(Acao.PASSEIO) },
-            voltar = nav::voltar,
-            outraVez = { semente = Random.nextInt() },
-        )
+    ComFilhote(s) { ele, contrato ->
+        key(semente) {
+            PasseioConteudo(
+                ele, contrato, semente,
+                cuidar = { CuidadorDaNuvem.cuidar(Acao.PASSEIO) },
+                voltar = nav::voltar,
+                outraVez = { semente = Random.nextInt() },
+            )
+        }
     }
 }
 
@@ -142,10 +133,10 @@ fun PasseioConteudo(
     val quando = remember { HashMap<Int, Float>() }
 
     val camadas = lembrarCamadas()
-    val bolinha = painterResource(R.drawable.obj_bolinha)
-    val coracao = painterResource(R.drawable.obj_coracao)
-    val borboleta = painterResource(R.drawable.obj_borboleta)
-    val flor = painterResource(R.drawable.obj_flor)
+    val bolinha = pintura(R.drawable.obj_bolinha)
+    val coracao = pintura(R.drawable.obj_coracao)
+    val borboleta = pintura(R.drawable.obj_borboleta)
+    val flor = pintura(R.drawable.obj_flor)
     val letras = rememberTextMeasurer()
     val letraDoSplash = MaterialTheme.typography.displaySmall
     val soltas = remember { Particulas() }
@@ -436,7 +427,7 @@ fun PasseioConteudo(
 /** A barra até a casinha, com a patinha andando. */
 @Composable
 private fun Caminho(quanto: () -> Float, modifier: Modifier) {
-    val pata = painterResource(R.drawable.obj_pata)
+    val pata = pintura(R.drawable.obj_pata)
     val trilho = paleta.macio
     val cor = paleta.forte.face
     Box(modifier.height(52.dp).clip(CircleShape).background(Color.White)) {
@@ -462,7 +453,7 @@ private fun Contador(figura: Int, quantos: Int) = Row(
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Image(painterResource(figura), null, Modifier.size(28.dp))
+    Image(pintura(figura), null, Modifier.size(28.dp))
     Text("$quantos", style = MaterialTheme.typography.titleMedium, color = paleta.tinta)
 }
 

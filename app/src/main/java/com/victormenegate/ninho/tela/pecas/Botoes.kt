@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -114,7 +113,7 @@ fun BotaoGordo(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icone != null) Image(painterResource(icone), null, Modifier.size(32.dp))
+        if (icone != null) Image(pintura(icone), null, Modifier.size(32.dp))
         Text(texto, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -147,7 +146,7 @@ fun BotaoFigura(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Image(painterResource(figura), null, Modifier.size(figuraDp))
+        Image(pintura(figura), null, Modifier.size(figuraDp))
         Text(
             nome,
             style = MaterialTheme.typography.labelMedium,
@@ -177,7 +176,7 @@ fun BotaoRedondo(
     altura = 4.dp,
     ligado = ligado,
 ) {
-    Image(painterResource(figura), null, Modifier.size(lado * .56f))
+    Image(pintura(figura), null, Modifier.size(lado * .56f))
 }
 
 /** Ação discreta, sem fundo. */

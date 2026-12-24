@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
@@ -32,6 +31,7 @@ import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** O bilhete aberto, na cor de quem escreveu. */
 @Composable
@@ -65,7 +65,7 @@ fun CartaoDoRecado(texto: String, de: String, cor: Paleta, aoResponder: () -> Un
                 }
             }
             Image(
-                painterResource(R.drawable.obj_envelope), null,
+                pintura(R.drawable.obj_envelope), null,
                 Modifier.size(124.dp).graphicsLayer { rotationZ = -8f * abre.value },
             )
         }

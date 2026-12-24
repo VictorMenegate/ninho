@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,6 +45,7 @@ import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** [ESPERANDO] é o cartão tocado; [PARADO], os outros enquanto isso. */
 internal enum class Botao { LIGADO, ESPERANDO, PARADO }
@@ -58,7 +58,7 @@ private fun BotaoDoCartao(texto: String, estado: Botao, tom: Tom, modifier: Modi
         ligado = estado != Botao.PARADO, presa = estado == Botao.ESPERANDO,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icone != null) Image(painterResource(icone), null, Modifier.size(32.dp))
+            if (icone != null) Image(pintura(icone), null, Modifier.size(32.dp))
             Text(if (estado == Botao.ESPERANDO) "Um instante…" else texto, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -105,7 +105,7 @@ internal fun Esperando(p: Pedido, s: Sessao.Juntos, aoApagar: (() -> Unit)?) = C
         Column(Modifier.weight(1f)) {
             Text(p.titulo, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Image(painterResource(R.drawable.obj_ossinho), "Ossinhos", Modifier.size(20.dp))
+                Image(pintura(R.drawable.obj_ossinho), "Ossinhos", Modifier.size(20.dp))
                 Text("${p.ossinhos}", style = MaterialTheme.typography.labelMedium)
                 Text(
                     when {
@@ -174,7 +174,7 @@ internal fun IdeiaDePedido(ideia: PedidoPronto, aoTocar: () -> Unit) = Tecla(aoT
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (ideia.figura != null) Image(painterResource(ideia.figura), null, Modifier.size(42.dp))
+        if (ideia.figura != null) Image(pintura(ideia.figura), null, Modifier.size(42.dp))
         Text(ideia.titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         Etiqueta("+${ideia.tamanho.ossinhos}", icone = R.drawable.obj_ossinho)
     }

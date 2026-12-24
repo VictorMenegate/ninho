@@ -22,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +36,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.util.UUID
 
 /** O botão das folhas. Elas só fecham quando dá certo, então a espera e o erro aparecem aqui. */
@@ -92,7 +92,7 @@ fun ColumnScope.NovoPedido(ideia: String, tarefa: Tarefa, pedir: (id: String, ti
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Column(Modifier.height(62.dp), verticalArrangement = Arrangement.Center) {
-                            Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size((28 + t.ordinal * 17).dp))
+                            Image(pintura(R.drawable.obj_ossinho), null, Modifier.size((28 + t.ordinal * 17).dp))
                         }
                         Text("${t.ossinhos}", style = MaterialTheme.typography.headlineSmall)
                         Text(t.nome, style = MaterialTheme.typography.labelMedium)
@@ -119,7 +119,7 @@ fun ColumnScope.NovoVale(ideia: String, tarefa: Tarefa, oferecer: (titulo: Strin
         ) {
             Passo("−", "Menos") { escolhido = (preco - 5).coerceAtLeast(1) }
             Column(Modifier.size(width = 120.dp, height = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(42.dp))
+                Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(42.dp))
                 Text("$preco", style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             }
             // De 1 o próximo é 5, para voltar aos números redondos.

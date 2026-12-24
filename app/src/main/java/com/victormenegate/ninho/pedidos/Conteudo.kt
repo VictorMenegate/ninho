@@ -50,7 +50,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -80,6 +79,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.io.Serializable
 import kotlinx.coroutines.delay
 
@@ -292,7 +292,7 @@ fun PedidosConteudo(
             val falta = v.preco - s.ossinhos
             when {
                 tenho.any { it.vale == v.id } -> Cupom("Já está guardado", v.titulo, dele.face, dele.quina) {
-                    Image(painterResource(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
+                    Image(pintura(R.drawable.ic_certo), null, Modifier.size(34.dp), colorFilter = ColorFilter.tint(Color.White))
                 }
                 falta > 0 -> Cupom(
                     "${s.ossinhos} de ${v.preco}", v.titulo, dele.face, dele.quina, progresso = s.ossinhos / v.preco.toFloat(),
@@ -451,7 +451,7 @@ private fun Contadores(
             Modifier.fillMaxHeight().padding(start = 12.dp, end = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(38.dp))
+            Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(38.dp))
             Text("$meus", style = MaterialTheme.typography.headlineSmall, color = paleta.tinta)
         }
     }
@@ -462,7 +462,7 @@ private fun Contadores(
     ) {
         Rosto(s.outroNome, s.corDoOutro, lado = 38.dp)
         Text("$dele", style = MaterialTheme.typography.titleMedium, color = s.corDoOutro.tinta)
-        Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(24.dp))
+        Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(24.dp))
     }
 }
 
@@ -478,7 +478,7 @@ private fun Seletor(atual: Parte, pendentes: Int, escolher: (Parte) -> Unit) = R
             if (aqui) paleta.forte else Papel, presa = aqui,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(parte.figura), null, Modifier.size(32.dp))
+                Image(pintura(parte.figura), null, Modifier.size(32.dp))
                 Text(parte.nome, style = MaterialTheme.typography.titleMedium)
                 if (parte == Parte.PEDIDOS && pendentes > 0) Box(
                     Modifier.size(26.dp).clip(CircleShape).background(Coral.face)

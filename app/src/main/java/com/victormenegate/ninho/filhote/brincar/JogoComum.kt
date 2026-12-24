@@ -13,7 +13,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -44,16 +43,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
@@ -68,16 +64,16 @@ import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.filhote.casa.minutos
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Tarefa
+import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -94,15 +90,9 @@ internal fun TelaDeBrincar(
     acao: Acao,
     conteudo: @Composable (Filhote, Contrato, agora: Long, cuidar: suspend () -> Premio, ensinar: Boolean, aoAprender: () -> Unit) -> Unit,
 ) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val agora = lembrarAgora()
     val licao = lembrarPrimeiraVez(nome)
-
-    val ele = filhote
-    if (ele == null) Esperando()
-    else conteudo(ele, contrato, agora, { CuidadorDaNuvem.cuidar(acao) }, licao.ensinar, licao::aprendeu)
+    ComFilhote(s) { ele, contrato -> conteudo(ele, contrato, agora, { CuidadorDaNuvem.cuidar(acao) }, licao.ensinar, licao::aprendeu) }
 }
 
 /** A luva que ensina só aparece até a pessoa fazer o gesto pela primeira vez neste celular. */
@@ -171,7 +161,7 @@ internal fun Patio(
     }
 
     // Correr é no quintal, more ele onde morar: a sala não tem chão para isso.
-    val cenario = ImageBitmap.imageResource(fundo)
+    val cenario = imagem(fundo)
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, maxHeight * HORIZONTE_DO_JOGO + 44.dp, Modifier.fillMaxSize(), zoom = 1.25f)
 
@@ -190,7 +180,7 @@ internal fun Patio(
             BotaoRedondo(R.drawable.ic_voltar, "Voltar", voltar)
             placar(patio)
             Pilula(Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS)) {
-                Image(painterResource(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
+                Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(26.dp))
                 Text("${s.ossinhos}", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
             }
         }

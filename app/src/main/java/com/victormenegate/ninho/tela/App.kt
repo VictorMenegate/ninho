@@ -23,10 +23,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
@@ -96,10 +96,13 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
 /** Cada tela cuida do recuo de cima. As abas não precisam do recuo de baixo: a barra já o ocupa. */
 @Composable
 private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()) {
-    val pendentes by remember(s.casalId) { quantosEsperam(s) }.collectAsStateWithLifecycle(0)
+    val pendentes by aoVivo(s, "pendentes", 0) { quantosEsperam(s) }
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
     LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { it.rota == nav.atual }?.let(Novidades::vista) }
+    // Quem volta acha a tela como deixou: a rolagem, a aba. Fora da pilha, ou aberta por um aviso, ela começa do zero.
+    val guardado = rememberSaveableStateHolder()
+    LaunchedEffect(nav.pilha) { (Rota.entries - nav.pilha.toSet() + Rota.DESENHO).forEach { guardado.removeState(it.id) } }
     AnimatedContent(
         nav.atual,
         Modifier.fillMaxSize(),
@@ -110,29 +113,8 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     ) { rota ->
         // O lugar da barra vai com a tela, não com o destino: senão a que sai muda de tamanho no caminho.
         val embaixo = if (rota.temBarra) Modifier.navigationBarsPadding().padding(bottom = ALTURA_DA_BARRA) else Modifier
-        Box(Modifier.fillMaxSize().then(embaixo)) {
-            when (rota) {
-                Rota.CASA -> TelaCasa(s, nav)
-                Rota.DESENHAR -> TelaDesenhar(s, nav)
-                Rota.DESENHOS -> TelaDesenhos(s, nav)
-                Rota.DESENHO -> TelaDesenhos(s, nav, chegou = true)
-                Rota.PEDIDOS -> TelaPedidos(s, nav)
-                Rota.NOSSO -> TelaNosso(s, nav)
-                Rota.HUMOR -> TelaHumor(s, nav)
-                Rota.LOJA -> TelaLoja(s, nav)
-                Rota.RECADO -> TelaRecado(s, nav)
-                Rota.AJUSTES -> TelaAjustes(s, nav)
-                Rota.COMER -> TelaComer(s, nav)
-                Rota.BANHO -> TelaBanho(s, nav)
-                Rota.BOLINHA -> TelaBolinha(s, nav)
-                Rota.CABO -> TelaCabo(s, nav)
-                Rota.PASSEIO -> TelaPasseio(s, nav)
-                Rota.TRUQUES -> TelaTruques(s, nav)
-                Rota.ESCONDE -> TelaEsconde(s, nav)
-                Rota.TESOURO -> TelaTesouro(s, nav)
-                Rota.ALBUM -> TelaAlbum(s, nav)
-                Rota.FOTO -> TelaFoto(s, nav)
-            }
+        guardado.SaveableStateProvider(rota.id) {
+            Box(Modifier.fillMaxSize().then(embaixo)) { Tela(rota, s, nav) }
         }
     }
     AnimatedVisibility(
@@ -146,6 +128,30 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         sumiu = Novidades::vista,
         Modifier.align(Alignment.TopCenter),
     )
+}
+
+@Composable
+private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
+    Rota.CASA -> TelaCasa(s, nav)
+    Rota.DESENHAR -> TelaDesenhar(s, nav)
+    Rota.DESENHOS -> TelaDesenhos(s, nav)
+    Rota.DESENHO -> TelaDesenhos(s, nav, chegou = true)
+    Rota.PEDIDOS -> TelaPedidos(s, nav)
+    Rota.NOSSO -> TelaNosso(s, nav)
+    Rota.HUMOR -> TelaHumor(s, nav)
+    Rota.LOJA -> TelaLoja(s, nav)
+    Rota.RECADO -> TelaRecado(s, nav)
+    Rota.AJUSTES -> TelaAjustes(s, nav)
+    Rota.COMER -> TelaComer(s, nav)
+    Rota.BANHO -> TelaBanho(s, nav)
+    Rota.BOLINHA -> TelaBolinha(s, nav)
+    Rota.CABO -> TelaCabo(s, nav)
+    Rota.PASSEIO -> TelaPasseio(s, nav)
+    Rota.TRUQUES -> TelaTruques(s, nav)
+    Rota.ESCONDE -> TelaEsconde(s, nav)
+    Rota.TESOURO -> TelaTesouro(s, nav)
+    Rota.ALBUM -> TelaAlbum(s, nav)
+    Rota.FOTO -> TelaFoto(s, nav)
 }
 
 @Composable

@@ -18,12 +18,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -36,7 +36,7 @@ private val LADO = 84.dp
 /** Uma pazinha fincada no chão da casa: há tesouro esperando. */
 @Composable
 fun SinalDoTesouro(aoTocar: () -> Unit, modifier: Modifier = Modifier) {
-    val estrela = painterResource(R.drawable.obj_estrela)
+    val estrela = pintura(R.drawable.obj_estrela)
     val t by rememberInfiniteTransition(label = "faíscas").animateFloat(0f, 1f, infiniteRepeatable(tween(2_600, easing = LinearEasing)), label = "faíscas")
     val balanco = lembrarBalanco(true)
     Box(
@@ -56,7 +56,7 @@ fun SinalDoTesouro(aoTocar: () -> Unit, modifier: Modifier = Modifier) {
             },
     ) {
         Image(
-            painterResource(R.drawable.obj_pa), null,
+            pintura(R.drawable.obj_pa), null,
             Modifier.size(LADO).graphicsLayer {
                 transformOrigin = TransformOrigin(.5f, .9f)
                 rotationZ = balanco()

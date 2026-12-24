@@ -41,10 +41,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -52,11 +50,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.Acao
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
@@ -71,39 +69,36 @@ import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import com.victormenegate.ninho.tela.pecas.pintura
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.random.Random
 
 @Composable
 fun TelaComer(s: Sessao.Juntos, nav: Navegador) {
-    val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
     val agora = lembrarAgora()
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
-    val ele = filhote ?: return Esperando()
-    ComerConteudo(
-        ele, contrato, agora, s.ossinhos,
-        cuidar = { CuidadorDaNuvem.cuidar(Acao.COMER, it) },
-        aoVoltar = nav::voltar,
-        abrirLoja = { nav.abrir(Rota.LOJA) },
-    )
+    ComFilhote(s) { ele, contrato ->
+        ComerConteudo(
+            ele, contrato, agora, s.ossinhos,
+            cuidar = { CuidadorDaNuvem.cuidar(Acao.COMER, it) },
+            aoVoltar = nav::voltar,
+            abrirLoja = { nav.abrir(Rota.LOJA) },
+        )
+    }
 }
 
 private val MIGALHAS = listOf(Color(0xFFC98A3D), Color(0xFFE8B765), Color(0xFF9C6428))
@@ -320,7 +315,7 @@ fun ComerConteudo(
             if (item != null) {
                 val escala by animateFloatAsState(if (perto) 1.25f else 1f, spring(dampingRatio = .45f), label = "comida")
                 Image(
-                    painterResource(figura(item.figura)), null,
+                    pintura(figura(item.figura)), null,
                     Modifier.offset {
                         val meio = 42.dp.toPx()
                         IntOffset((posicao.value.x - meio).roundToInt(), (posicao.value.y - meio).roundToInt())
@@ -376,7 +371,7 @@ private fun Comida(
             .clip(RoundedCornerShape(22.dp)).background(fundo).granulado().padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(figura(item.figura)), null, Modifier.size(56.dp).alpha(if (falta) .3f else 1f))
+        Image(pintura(figura(item.figura)), null, Modifier.size(56.dp).alpha(if (falta) .3f else 1f))
         Text(item.nome, style = MaterialTheme.typography.labelMedium, color = if (falta) paleta.tintaFraca else paleta.tinta, maxLines = 1)
     }
     Box(
@@ -384,7 +379,7 @@ private fun Comida(
             .clip(CircleShape).background(if (falta) Mel.face else paleta.forte.face),
         contentAlignment = Alignment.Center,
     ) {
-        if (falta) Image(painterResource(R.drawable.obj_sacola), null, Modifier.size(19.dp))
+        if (falta) Image(pintura(R.drawable.obj_sacola), null, Modifier.size(19.dp))
         else Text(tem?.toString() ?: "\u221e", style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
     }
 }

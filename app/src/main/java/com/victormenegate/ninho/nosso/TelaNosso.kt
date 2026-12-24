@@ -29,11 +29,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
@@ -59,14 +57,16 @@ import com.victormenegate.ninho.humor.HumorDoDia
 import com.victormenegate.ninho.humor.humores
 import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.figura
-import kotlin.random.Random
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.io.Serializable
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -74,10 +74,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
     val hoje = lembrarHoje(s)
-    val humores by remember(s.casalId, hoje) { humores(s, dias = 1) }.collectAsStateWithLifecycle(emptyList())
+    val humores by aoVivo(s, "humores $hoje", emptyList()) { humores(s, dias = 1) }
     // `null` enquanto não chegou, para o vazio não piscar em quem já tem coisa.
-    val datas by remember(s.casalId) { datasDe(s) }.collectAsStateWithLifecycle(null)
-    val afazeres by remember(s.casalId) { afazeres(s) }.collectAsStateWithLifecycle(null)
+    val datas by aoVivo<List<Data>?>(s, "datas", null) { datasDe(s) }
+    val afazeres by aoVivo<List<Afazer>?>(s, "afazeres", null) { afazeres(s) }
 
     NossoConteudo(
         s, hoje, humores, datas, afazeres,
@@ -144,7 +144,7 @@ fun NossoConteudo(
             }
 
             if (afazeres != null) {
-                val coracao = painterResource(R.drawable.obj_coracao)
+                val coracao = pintura(R.drawable.obj_coracao)
                 FazerJuntos(
                     s, hoje, afazeres.filter { it.id != apagando.um?.id },
                     aoNovo = { editando = Editando(plano = true) },

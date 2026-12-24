@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -81,7 +80,7 @@ fun BarraDeBaixo(atual: Rota, abrir: (Rota) -> Unit, modifier: Modifier = Modifi
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
-                Image(painterResource(figura), null, Modifier.size(34.dp).scale(escala))
+                Image(pintura(figura), null, Modifier.size(34.dp).scale(escala))
                 if (esperam > 0) Bolinha(esperam, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp))
             }
             Text(nome, style = MaterialTheme.typography.labelMedium, color = if (aqui) paleta.tinta else paleta.tintaFraca, maxLines = 1)

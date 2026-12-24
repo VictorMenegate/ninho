@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -78,7 +77,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -90,27 +88,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
-import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.desenharFigura
-import com.victormenegate.ninho.filhote.filhoteDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Cabecalho
-import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.granulado
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -123,17 +119,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun TelaAlbum(s: Sessao.Juntos, nav: Navegador) {
+fun TelaAlbum(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
     val contexto = LocalContext.current
-    val contrato = remember { Contrato.de(contexto) }
-    val filhote by remember(s.casalId) { filhoteDe(s) }.collectAsStateWithLifecycle(null)
     val agora = remember { System.currentTimeMillis() }
     val recortes = remember { Recortes(contexto) }
-    val ele = filhote
-    if (ele == null) {
-        Esperando()
-        return
-    }
     val album = lembrarAlbum(s, ele, contrato, agora)
     val caderno = album.caderno
     LaunchedEffect(caderno.ganhas) { recortes.preparar(album.todas, caderno.ganhas, caderno.vistas) }
@@ -165,7 +154,7 @@ fun AlbumConteudo(
     val densidade = LocalDensity.current
     val tremor = LocalHapticFeedback.current
     val particulas = remember { Particulas() }
-    val estrela = painterResource(R.drawable.obj_estrela)
+    val estrela = pintura(R.drawable.obj_estrela)
     /** Onde cada vaga está agora. Só é lido ao desenhar o que voa; estado aqui redesenharia a parede a cada rolagem. */
     val vagas = remember { HashMap<String, Rect>() }
     val traz = remember(todas) { todas.associate { it.id to BringIntoViewRequester() } }
