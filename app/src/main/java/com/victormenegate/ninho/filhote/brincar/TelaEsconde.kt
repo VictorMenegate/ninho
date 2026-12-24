@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -118,6 +117,10 @@ private class Tapume(
     val porCima: Boolean = true,
     /** Quanto o rabo desce, para sair embaixo do telhado ou da copa. */
     val desce: Float = 0f,
+    /** Quanto acima do pé da figura ele deita: a quina de trás dela é mais alta, e as patas têm de sumir ali. */
+    val recua: Float = 0f,
+    /** Quanto a mais ele sai para o lado, para o telhado não tapar o focinho. */
+    val sai: Float = 0f,
 )
 
 private val Esconderijo.tapume: Tapume
@@ -131,9 +134,9 @@ private val Esconderijo.tapume: Tapume
     }
 
 private val MOITA = Tapume("Moita", R.drawable.obj_moita, 1.24f, .27f, .742f, .38f)
-private val CASINHA = Tapume("Casinha", R.drawable.obj_casinha, 1.24f, .1f, .9f, .37f, .49f, porCima = false, desce = .17f)
-private val ARVORE = Tapume("Árvore", R.drawable.obj_arvore, 1.66f, .06f, .94f, .13f, .505f, porCima = false, desce = .2f)
-private val PRESENTE = Tapume("Presente", R.drawable.obj_presente, .98f, .24f, .941f, .38f, porCima = false)
+private val CASINHA = Tapume("Casinha", R.drawable.obj_casinha, 1.24f, .1f, .9f, .37f, .49f, porCima = false, desce = .17f, recua = .12f, sai = .1f)
+private val ARVORE = Tapume("Árvore", R.drawable.obj_arvore, 1.66f, .06f, .94f, .13f, .505f, porCima = false, desce = .2f, recua = .045f)
+private val PRESENTE = Tapume("Presente", R.drawable.obj_presente, .98f, .24f, .941f, .38f, porCima = false, recua = .14f)
 private val BALDE = Tapume("Balde", R.drawable.obj_balde, 1f, .25f, .94f, .32f)
 private val ALMOFADA = Tapume("Almofada", R.drawable.obj_almofada, .96f, .11f, .941f, .37f)
 
@@ -344,7 +347,7 @@ fun EscondeConteudo(
         RelogioClaro(fechando)
         val cor = paleta
         Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra, cor) })
-        if (vez == Vez.CONTANDO) Espiada({ jogo.tempo / CONTAGEM_S }, filhote.vestindo)
+        if (vez == Vez.CONTANDO) Espiada({ jogo.tempo / CONTAGEM_S }, filhote.vestindo, cor.tinta)
         val numero by remember { derivedStateOf { jogo.numero } }
         numero?.let { n -> key(n) { Numero(if (n == 3) "3!" else "$n", Modifier.align(Alignment.Center).padding(bottom = 60.dp)) } }
 
@@ -424,7 +427,10 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
             }
             porCima -> Offset(quadro.left + quadro.width * t.meio - lado * .47f, topo - lado * (.1f + (.2f + .15f * dica.clareza) * f) + lado * .02f)
             // Deitado ele vai até 87% do quadro. O focinho aponta para a direita: para a esquerda, sai espelhado.
-            else -> Offset(beira - lado / 2 - sentido * lado * (.39f - (.36f + .1f * dica.clareza) * f), chao - lado * (CHAO + .02f))
+            else -> Offset(
+                beira - lado / 2 - sentido * lado * (.39f - (.42f + t.sai + .1f * dica.clareza) * f),
+                chao - quadro.height * t.recua - lado * CHAO,
+            )
         }
     }
 
@@ -443,7 +449,6 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
             clipRect(
                 left = if (porCima || sentido < 0) 0f else beira - dentro,
                 right = if (porCima || sentido > 0) size.width else beira + dentro,
-                // Por baixo, só o esconderijo o corta: de lado ele tem patas, e elas têm chão.
                 bottom = if (porCima) topo + lado * .2f else size.height,
             ) {
                 if (!porCima) sombra(canto() + Offset(lado * (.5f + sentido * .2f), lado * CHAO), lado * .4f, .2f)
@@ -546,7 +551,7 @@ private fun DrawScope.palpebras(quanto: Float, cor: Paleta) {
 
 /** Quem conta espia por baixo da pálpebra, e só vê patas correndo de um lado para o outro. [t] vai de 0 a 1 na contagem. */
 @Composable
-private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>) = Box(
+private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>, cor: Color) = Box(
     Modifier.fillMaxSize().drawWithContent {
         val abre = suave(t() / .16f) * suave((1 - t()) / .1f)
         if (abre <= 0f) return@drawWithContent
@@ -559,15 +564,25 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>) = Box(
             quadraticTo(meio, beira(.32f), -size.width * .1f, borda)
         }
         clipPath(fresta) {
-            drawRect(GRAMA)
+            // A pálpebra faz sombra no alto da fresta.
+            drawRect(Brush.verticalGradient(0f to GRAMA_NA_SOMBRA, .4f to GRAMA, startY = borda, endY = borda + size.height * .16f))
             sombra(Offset(correndo(t()).first * size.width, size.height * PISA_NA_ESPIADA), size.width * .55f, .2f)
             this@drawWithContent.drawContent()
         }
-        // Cílios saindo da beira de cima, abertos em leque.
-        for (i in -3..3) {
-            val x = i / 3.6f
-            val raiz = Offset(meio + x * size.width * .5f, borda + size.height * .03f * abre * (1 - x * x))
-            drawLine(Color(0xFF0B1230), raiz, raiz + Offset(x * 16, 26f - 8 * abs(x)) * (density * abre), 6.dp.toPx(), StrokeCap.Round)
+        // Cílios saindo da beira de cima, abertos em leque e curvados para fora.
+        for (i in -4..4) {
+            val x = i / 4.4f
+            val raiz = Offset(meio + x * size.width * .5f, borda + size.height * .03f * abre * (1 - .69f * x * x) - 1.dp.toPx())
+            val ponta = raiz + Offset(x * 22, 25f - 6 * abs(x)) * (density * abre)
+            val curva = raiz + Offset(x * 5, 17f) * (density * abre)
+            val grosso = Offset(2.5.dp.toPx(), 0f)
+            val cilio = Path().apply {
+                moveTo(raiz.x - grosso.x, raiz.y)
+                quadraticTo(curva.x - grosso.x, curva.y, ponta.x, ponta.y)
+                quadraticTo(curva.x + grosso.x, curva.y, raiz.x + grosso.x, raiz.y)
+                close()
+            }
+            drawPath(cilio, cor)
         }
     },
 ) {
@@ -588,6 +603,7 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>) = Box(
 
 private const val PISA_NA_ESPIADA = .905f
 private val GRAMA = Color(0xFF73D27E)
+private val GRAMA_NA_SOMBRA = Color(0xFF3FA763)
 
 /** Onde ele está, em larguras de tela, e se vai para a direita: passa, e volta. */
 private fun correndo(t: Float): Pair<Float, Boolean> {
