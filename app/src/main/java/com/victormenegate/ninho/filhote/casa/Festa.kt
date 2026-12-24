@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,13 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Lugar
@@ -82,6 +85,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /** Para onde voa cada prêmio. Sem o alvo na tela, o prêmio sobe e some. */
 enum class AlvoDaFesta(@DrawableRes internal val figura: Int, internal val som: Som) {
@@ -191,88 +195,111 @@ fun CamadaDaFesta(festa: Festa, modifier: Modifier = Modifier, vestindo: Map<Lug
 @Composable
 fun SubiuDeNivel(nivel: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) {
     val contexto = LocalContext.current
-    RelogioClaro()
     val truque = remember(nivel) { Contrato.de(contexto).truques.firstOrNull { it.nivel == nivel } }
+    CenaDeFesta(Animacao.PULO, vestindo, aoFechar) {
+        Text("Nível $nivel!", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
+        if (truque != null) Etiqueta("Novo truque: ${truque.nome}", cor = Color.White, corDoTexto = paleta.tinta, icone = R.drawable.obj_estrela)
+    }
+}
+
+/** A tela inteira na cor da pessoa, com ele grande sobre raios repetindo [animacao], o que se festeja e a saída. */
+@Composable
+internal fun CenaDeFesta(
+    animacao: Animacao,
+    vestindo: Map<Lugar, String>,
+    aoFechar: () -> Unit,
+    /** Respiro entre uma vez e outra da animação. */
+    pausaMs: Long = 0,
+    dizendo: @Composable ColumnScope.() -> Unit,
+) {
+    RelogioClaro()
     val giro by rememberInfiniteTransition(label = "raios")
         .animateFloat(0f, 360f, infiniteRepeatable(tween(48_000, easing = LinearEasing)), label = "giro")
     val entrada = remember { Animatable(.9f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, spring(dampingRatio = .45f, stiffness = 320f)) }
     BackHandler(onBack = aoFechar)
 
-    val cor = paleta
     Box(
         Modifier.fillMaxSize()
-            .background(cor.forte.face)
+            .background(paleta.forte.face)
             // Segura os toques: a tela de baixo não pode reagir durante a festa.
             .pointerInput(Unit) { detectTapGestures {} },
         contentAlignment = Alignment.Center,
     ) {
+        Confete(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxWidth().padding(24.dp).graphicsLayer { scaleX = entrada.value; scaleY = entrada.value },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             var vez by remember { mutableIntStateOf(0) }
+            var acabou by remember { mutableIntStateOf(0) }
+            LaunchedEffect(acabou) {
+                delay(pausaMs)
+                vez = acabou
+            }
             FilhoteAnimado(
-                Animacao.PULO,
-                Modifier.size(320.dp).drawBehind { rotate(giro, center) { raios(Color.White.copy(alpha = .13f)) } },
+                animacao,
+                Modifier.size(320.dp).drawWithCache {
+                    // Passa das bordas da tela: os raios saem dele, não do quadro dele.
+                    val raios = raios(size.center, size.maxDimension * 4)
+                    onDrawBehind { rotate(giro) { drawPath(raios, Color.White, alpha = .13f) } }
+                },
                 vestindo, vez,
-            ) { vez++ }
-            Text("Nível $nivel!", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
-            if (truque != null) Etiqueta("Novo truque: ${truque.nome}", cor = Color.White, corDoTexto = cor.tinta, icone = R.drawable.obj_estrela)
+            ) { acabou++ }
+            dizendo()
             BotaoGordo("Oba!", aoFechar, Modifier.padding(top = 22.dp).widthIn(min = 200.dp), Mel)
         }
-        Confete(Modifier.fillMaxSize())
     }
 }
 
-private fun DrawScope.raios(cor: Color) {
-    // Passa das bordas da tela: os raios saem dele, não do quadro dele.
-    val longe = size.maxDimension * 4
-    val fatia = 2 * PI.toFloat() / 16
+/** Oito fatias de luz saindo do [meio]. */
+internal fun raios(meio: Offset, longe: Float) = Path().apply {
+    val fatia = PI.toFloat() / 8
     repeat(8) { i ->
         val a = i * 2 * fatia
-        val caminho = Path().apply {
-            moveTo(center.x, center.y)
-            lineTo(center.x + cos(a) * longe, center.y + sin(a) * longe)
-            lineTo(center.x + cos(a + fatia) * longe, center.y + sin(a + fatia) * longe)
-            close()
-        }
-        drawPath(caminho, cor)
+        moveTo(meio.x, meio.y)
+        lineTo(meio.x + cos(a) * longe, meio.y + sin(a) * longe)
+        lineTo(meio.x + cos(a + fatia) * longe, meio.y + sin(a + fatia) * longe)
+        close()
     }
 }
 
 private val CORES_DO_CONFETE = listOf(Mel.face, Coral.face, Folha.face, Paleta.AZUL.macio, Paleta.ROXO.macio, Creme)
+private const val QUEDA_MS = 3_400
 
-/** Papel picado caindo sem parar. */
+/**
+ * Papel picado: cai uma vez e some. Fica atrás dos irmãos, em qualquer ordem que seja chamado, para nunca tapar o que
+ * se lê e se toca; por isso o fundo da tela tem de ser do pai, e não de um irmão.
+ */
 @Composable
-fun Confete(modifier: Modifier = Modifier, quantos: Int = 46) {
-    class Papelzinho(val x: Float, val y: Float, val voltas: Int, val cor: Color, val fase: Float, val lado: Float)
+fun Confete(modifier: Modifier = Modifier, quantos: Int = 60) {
+    class Papelzinho(val x: Float, val sai: Float, val dura: Float, val cor: Color, val fase: Float, val lado: Float)
 
     val papeis = remember(quantos) {
         val sorte = Random(quantos)
         List(quantos) {
             Papelzinho(
-                sorte.nextFloat(), sorte.nextFloat(),
-                // Voltas inteiras, para o laço da animação fechar sem salto.
-                1 + sorte.nextInt(2), CORES_DO_CONFETE[it % CORES_DO_CONFETE.size], sorte.nextFloat(), .7f + sorte.nextFloat() * .6f,
+                sorte.nextFloat(), sorte.nextFloat() * .42f, .44f + sorte.nextFloat() * .14f,
+                CORES_DO_CONFETE[it % CORES_DO_CONFETE.size], sorte.nextFloat(), .7f + sorte.nextFloat() * .6f,
             )
         }
     }
-    val tempo by rememberInfiniteTransition(label = "confete").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "queda",
-    )
+    val tempo = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { tempo.animateTo(1f, tween(QUEDA_MS, easing = LinearEasing)) }
     Spacer(
-        modifier.drawBehind {
+        modifier.zIndex(-1f).drawBehind {
             val sobra = 24.dp.toPx()
             for (p in papeis) {
-                val angulo = (tempo * 3 + p.fase) * 2 * PI.toFloat()
-                val y = (p.y + tempo * p.voltas) % 1f * (size.height + 2 * sobra) - sobra
+                val caiu = (tempo.value - p.sai) / p.dura
+                if (caiu <= 0f || caiu >= 1f) continue
+                val angulo = (caiu * 2 + p.fase) * 2 * PI.toFloat()
+                val y = caiu * (size.height + 2 * sobra) - sobra
                 val x = p.x * size.width + sin(angulo) * 14.dp.toPx()
                 val lado = 11.dp.toPx() * p.lado
                 // A altura encolhe com o ângulo: o papel parece virar no ar.
                 val alto = lado * (.25f + .75f * abs(cos(angulo)))
-                rotate(p.fase * 360 + tempo * 360 * p.voltas, Offset(x, y)) {
+                rotate((p.fase + caiu) * 360, Offset(x, y)) {
                     drawRect(p.cor, Offset(x - lado / 2, y - alto / 2), Size(lado, alto))
                 }
             }
