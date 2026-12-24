@@ -64,6 +64,13 @@ fun pedido(n: Necessidade) = Fala(
     n.figura,
 )
 
+/** O que ele diz do foguinho: [dias] seguidos, e se o de hoje já conta. */
+fun falaDosDias(dias: Int, acesa: Boolean) = when {
+    !acesa -> "Cuida de mim hoje?"
+    dias == 1 -> "1 dia! Amanhã tem mais"
+    else -> "$dias dias seguidos!"
+}
+
 /** "Beto deu banho", para o que o outro fez por ele há pouco. */
 fun oQueFez(acao: String): Pair<String, Int>? = when (Acao.entries.firstOrNull { it.id == acao }) {
     Acao.CARINHO -> "fez carinho" to R.drawable.obj_coracao
