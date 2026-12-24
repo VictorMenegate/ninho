@@ -2,6 +2,7 @@ package com.victormenegate.ninho.tela
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.nuvem.Sessao
@@ -30,6 +31,9 @@ object Ultimos {
 @Composable
 fun <T> aoVivo(s: Sessao.Juntos, nome: String, vazio: T, fluxo: () -> Flow<T>): State<T> {
     val chave = "${s.casalId}/${s.uid}/$nome"
-    val ouvindo = remember(chave) { fluxo().onEach { Ultimos.guardar(chave, it) } }
-    return ouvindo.collectAsStateWithLifecycle(remember(chave) { Ultimos.ler(chave, vazio) })
+    // Sem o `key`, mudar de consulta deixaria o valor da anterior até a nova responder.
+    return key(chave) {
+        remember { fluxo().onEach { Ultimos.guardar(chave, it) } }
+            .collectAsStateWithLifecycle(remember { Ultimos.ler(chave, vazio) })
+    }
 }
