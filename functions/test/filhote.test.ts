@@ -155,12 +155,19 @@ describe('cuidar', () => {
       await cuidar(db, ana, carinho, avisar, Date.parse(quando));
       return (await oCasal()).sequencia;
     };
-    expect(await em('2026-03-10T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10' });
+    expect(await em('2026-03-10T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 1 });
     // 02h UTC do dia 11 ainda é dia 10 em São Paulo.
-    expect(await em('2026-03-11T02:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10' });
-    expect(await em('2026-03-11T04:00:00Z')).toEqual({ dias: 2, ultimoDia: '2026-03-11' });
-    expect(await em('2026-03-12T23:00:00Z')).toEqual({ dias: 3, ultimoDia: '2026-03-12' });
-    expect(await em('2026-03-14T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-14' });
+    expect(await em('2026-03-11T02:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 1 });
+    expect(await em('2026-03-11T04:00:00Z')).toEqual({ dias: 2, ultimoDia: '2026-03-11', recorde: 2 });
+    expect(await em('2026-03-12T23:00:00Z')).toEqual({ dias: 3, ultimoDia: '2026-03-12', recorde: 3 });
+    // Falhar um dia recomeça a conta, mas o casal não perde o que já conseguiu.
+    expect(await em('2026-03-14T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-14', recorde: 3 });
+  });
+
+  it('casal de antes do recorde existir não perde os dias que tinha', async () => {
+    await preparar({}, { sequencia: { dias: 7, ultimoDia: '2026-03-01' } });
+    await cuidar(db, ana, carinho, avisar, T0);
+    expect((await oCasal()).sequencia).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 7 });
   });
 
   it('só quem tem casal cuida', async () => {
