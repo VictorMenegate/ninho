@@ -15,3 +15,5 @@ google-services.json
 ui-debug.log
 .env*
 __pycache__/
+versoes/
+.firebase/

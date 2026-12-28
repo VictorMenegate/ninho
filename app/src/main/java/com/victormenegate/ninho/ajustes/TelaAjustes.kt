@@ -38,6 +38,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.victormenegate.ninho.BuildConfig
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.aviso.ligarPresos
@@ -65,6 +67,7 @@ import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.versao.Atualizador
 import kotlinx.coroutines.launch
 
 private enum class Aberta { NADA, NOME, WIDGETS, SAIR }
@@ -79,6 +82,7 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
     val batismo = lembrarTarefa()
     var aberta by rememberSaveable { mutableStateOf(Aberta.NADA) }
     var presos by remember { mutableStateOf(prendePedidos(contexto)) }
+    val nova by Atualizador.pronta.collectAsStateWithLifecycle()
     // A resposta pode se perder e a troca chegar pelo banco: aí o erro já não é verdade.
     LaunchedEffect(s.minhaCor) { cores.erro = null }
 
@@ -103,6 +107,10 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         aoLigarMusica = { Musica.ligar(contexto, it) },
         presos = presos,
         aoLigarPresos = { presos = it; ligarPresos(contexto, it) },
+        sozinho = aparelho.atualizaSozinho,
+        aoLigarVersoes = { Atualizador.pedirPermissao(contexto) },
+        nova = nova != null,
+        aoAtualizar = { nova?.let { escopo.launch { Atualizador.instalar(contexto, it, perguntando = true) } } },
     )
 
     FolhaDaBateria(aparelho)
@@ -153,6 +161,11 @@ fun AjustesConteudo(
     aoLigarMusica: (Boolean) -> Unit = {},
     presos: Boolean = true,
     aoLigarPresos: (Boolean) -> Unit = {},
+    /** `null` onde não há de onde buscar versão nova. */
+    sozinho: Boolean? = null,
+    aoLigarVersoes: () -> Unit = {},
+    nova: Boolean = false,
+    aoAtualizar: () -> Unit = {},
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
     Cabecalho("Ajustes", Modifier.padding(horizontal = 16.dp), aoVoltar)
     Column(
@@ -160,6 +173,8 @@ fun AjustesConteudo(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (nova) BotaoGordo("Atualizar o Ninho", aoAtualizar, Modifier.fillMaxWidth(), Mel, icone = R.drawable.obj_presente)
+
         Cartao(Modifier.fillMaxWidth()) {
             // Do tamanho que deixa "Mudar nome" inteiro na tela mais estreita.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -214,8 +229,10 @@ fun AjustesConteudo(
         if (avisos != Avisos.DESLIGADOS) CartaoDosPresos(presos, aoLigarPresos)
         CartaoDosSons(sons, mudo, aoLigarSons)
         CartaoDaMusica(musica, mudo, aoLigarMusica)
+        if (sozinho != null) CartaoDaVersao(sozinho, aoLigarVersoes)
 
         BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+        Text("Versão ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca)
     }
 }
 

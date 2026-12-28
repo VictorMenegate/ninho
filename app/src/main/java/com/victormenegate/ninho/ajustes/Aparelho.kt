@@ -36,6 +36,7 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.versao.Atualizador
 
 /** [DEMORAM]: ligados, mas o Android segura para poupar bateria. */
 enum class Avisos { DESLIGADOS, DEMORAM, NA_HORA }
@@ -56,6 +57,8 @@ class Aparelho(private val contexto: Context) {
         internal set
     var mudo by mutableStateOf(false)
         private set
+    var atualizaSozinho by mutableStateOf<Boolean?>(null)
+        private set
 
     private val widgets get() = AppWidgetManager.getInstance(contexto)
     private fun receptor(w: WidgetDoApp) = ComponentName(contexto, w.receptor)
@@ -65,6 +68,7 @@ class Aparelho(private val contexto: Context) {
         val solto = contexto.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(contexto.packageName)
         avisos = if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) Avisos.DESLIGADOS else if (solto) Avisos.NA_HORA else Avisos.DEMORAM
         mudo = contexto.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
+        atualizaSozinho = if (Atualizador.existe) Atualizador.permitido(contexto) else null
     }
 
     fun porWidget(w: WidgetDoApp) {

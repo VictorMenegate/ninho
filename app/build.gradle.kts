@@ -13,6 +13,12 @@ val chave = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
+// Cada commit é uma versão: o número só cresce, e é por ele que o app sabe que há outra mais nova.
+val commits = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim().toIntOrNull() ?: 1
+
 android {
     namespace = "com.victormenegate.ninho"
     compileSdk {
@@ -23,9 +29,11 @@ android {
         applicationId = "com.victormenegate.ninho"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = commits
+        versionName = "1.$commits"
         buildConfigField("boolean", "EMULADOR", "${!temFirebase}")
+        // A pasta na internet onde `scripts/lancar.sh` publica. Vazio, o app não procura versão nova.
+        buildConfigField("String", "VERSOES", "\"${chave.getProperty("versoes").orEmpty()}\"")
     }
 
     if (!chave.isEmpty) {

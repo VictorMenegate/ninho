@@ -145,10 +145,12 @@ fun criarCanais(c: Context) = c.getSystemService(NotificationManager::class.java
         NotificationChannel(LEMBRETES, "Datas especiais", NotificationManager.IMPORTANCE_DEFAULT),
         // À parte, para quem quiser desligar só este nos ajustes do celular.
         NotificationChannel(CHAMADO, "Filhote chamando", NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(VERSOES, "Versão nova", NotificationManager.IMPORTANCE_LOW),
     ),
 )
 
 const val LEMBRETES = "lembretes"
+const val VERSOES = "versoes"
 internal const val CHAMADO = "chamado"
 
 /** O que o outro fez fala na cor dele e, com o app aberto, vira [Novidade]. O resto é o celular lembrando quem lê. */
@@ -163,6 +165,7 @@ fun recolherAvisos(c: Context, rota: Rota) {
         Rota.HUMOR -> listOf("humor")
         Rota.NOSSO -> listOf("humor", LEMBRETES)
         Rota.DESENHOS, Rota.DESENHO -> listOf(DESENHOS)
+        Rota.AJUSTES -> listOf(VERSOES)
         else -> return
     }
     for (tipo in tipos) NotificationManagerCompat.from(c).cancel(tipo, 0)
@@ -228,7 +231,7 @@ internal fun selo(c: Context, tipo: String, retrato: Retrato?, cor: Paleta): Bit
     val figura = when (tipo) {
         "humor" -> retrato?.humorDeHoje(System.currentTimeMillis())?.figura ?: R.drawable.obj_coracao
         LEMBRETES -> R.drawable.obj_calendario
-        "vale" -> R.drawable.obj_presente
+        "vale", VERSOES -> R.drawable.obj_presente
         else -> R.drawable.obj_lista
     }
     ContextCompat.getDrawable(c, figura)?.apply {

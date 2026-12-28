@@ -86,6 +86,11 @@ internal fun CartaoDaMusica(ligada: Boolean, mudo: Boolean, aoLigar: (Boolean) -
 internal fun CartaoDosPresos(ligados: Boolean, aoLigar: (Boolean) -> Unit) =
     CartaoDeChave("Pedidos à vista", ligados, aoLigar, "Fixos nos avisos") { Figura(R.drawable.obj_lista, ligados) }
 
+/** Quem liga e desliga é o Android, na tela dele. */
+@Composable
+internal fun CartaoDaVersao(sozinho: Boolean, aoLigar: () -> Unit) =
+    CartaoDeChave("Atualizar sozinho", sozinho, { aoLigar() }) { Figura(R.drawable.obj_presente, sozinho) }
+
 /** Desligada, ela desbota. */
 @Composable
 private fun Figura(@DrawableRes figura: Int, ligada: Boolean) {

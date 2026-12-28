@@ -79,6 +79,8 @@ import com.victormenegate.ninho.tela.pecas.FaixaDeNovidade
 import com.victormenegate.ninho.tela.pecas.MusicaDaqui
 import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.temBarra
+import com.victormenegate.ninho.versao.Atualizador
+import com.victormenegate.ninho.versao.procurarVersoes
 import kotlinx.coroutines.delay
 
 @Composable
@@ -224,6 +226,8 @@ private fun PrepararAvisos(s: Sessao.Juntos) {
         buscarDeHoraEmHora(contexto)
         agendarLembretes(contexto)
         agendarChamado(contexto)
+        procurarVersoes(contexto)
+        runCatching { Atualizador.procurar(contexto) }.onFailure { Log.w("App", "procurando versão nova", it) }
         runCatching { Nuvem.pedirRegistro() }.onFailure { Log.w("App", "registrando aparelho", it) }
     }
 }
