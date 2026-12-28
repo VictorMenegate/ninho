@@ -1,4 +1,4 @@
-package com.victormenegate.ninho.nosso
+package com.victormenegate.ninho.tela.pecas
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -25,22 +25,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoTexto
-import java.io.Serializable
 import kotlinx.coroutines.delay
 
-/** O que saiu da tela e ainda pode voltar: um plano ou uma data. */
-internal data class Apagado(val plano: Boolean, val id: String) : Serializable
-
 /**
- * Apagar só vale depois do prazo de desfazer. Apagar na hora e recriar não serve: as regras não deixam
- * recriar o que era da outra pessoa em nome dela.
+ * O que saiu da tela e ainda pode voltar. Apagar só vale depois do prazo de desfazer: apagar na hora e recriar
+ * não serve, porque as regras não deixam recriar o que era da outra pessoa em nome dela.
  */
-internal class Apagando(guardado: MutableState<Apagado?>, private val apagar: (Apagado) -> Unit) {
+class Apagando<T : Any>(guardado: MutableState<T?>, private val apagar: (T) -> Unit) {
     var um by guardado
         private set
 
-    fun pedir(novo: Apagado) {
+    fun pedir(novo: T) {
         confirmar()
         um = novo
     }
@@ -55,9 +50,10 @@ internal class Apagando(guardado: MutableState<Apagado?>, private val apagar: (A
     }
 }
 
+/** [T] precisa caber num `Bundle`: girar a tela não gasta o prazo. */
 @Composable
-internal fun lembrarApagando(apagar: (Apagado) -> Unit): Apagando {
-    val guardado = rememberSaveable { mutableStateOf<Apagado?>(null) }
+fun <T : Any> lembrarApagando(apagar: (T) -> Unit): Apagando<T> {
+    val guardado = rememberSaveable { mutableStateOf<T?>(null) }
     val apagarAgora by rememberUpdatedState(apagar)
     val apagando = remember { Apagando(guardado) { apagarAgora(it) } }
     LaunchedEffect(apagando.um) {
@@ -73,7 +69,7 @@ internal fun lembrarApagando(apagar: (Apagado) -> Unit): Apagando {
 }
 
 @Composable
-internal fun BarraDeDesfazer(aoDesfazer: () -> Unit, modifier: Modifier = Modifier) = Row(
+fun BarraDeDesfazer(aoDesfazer: () -> Unit, modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(22.dp)).background(paleta.tinta).padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,

@@ -94,6 +94,10 @@ describe('regras', () => {
       bom: { texto: 'Ver filme', feito: false, dia: null, autor: 'ana', feitoPor: null, em: serverTimestamp() },
       ruins: [{ autor: 'beto' }, { extra: 1 }, { texto: '' }, { texto: 'x'.repeat(121) }, { dia: 'amanhã' }, { feito: 1 }, { feitoPor: 'beto' }],
     },
+    mercado: {
+      bom: { texto: 'Leite', pegoPor: null, autor: 'ana', em: serverTimestamp() },
+      ruins: [{ autor: 'beto' }, { extra: 1 }, { texto: '' }, { texto: 'x'.repeat(61) }, { pegoPor: 'beto' }, { em: 'ontem' }],
+    },
     vales: {
       bom: { titulo: 'Massagem', preco: 30, de: 'ana', em: serverTimestamp() },
       ruins: [{ de: 'beto' }, { extra: 1 }, { titulo: '' }, { preco: 0 }, { preco: 201 }, { preco: 1.5 }, { em: new Date(0) }],
@@ -114,7 +118,7 @@ describe('regras', () => {
     });
   }
 
-  it('a data e o afazer são dos dois, mas o autor não muda; o vale e o humor são de quem fez', async () => {
+  it('a data, o afazer e o mercado são dos dois, mas o autor não muda; o vale e o humor são de quem fez', async () => {
     for (const [colecao, { bom, id = 'x' }] of Object.entries(escritas)) {
       await assertSucceeds(setDoc(doc(como('ana'), `casais/c/${colecao}/${id}`), bom));
     }
@@ -125,10 +129,17 @@ describe('regras', () => {
     await assertFails(updateDoc(beto('afazeres/x'), { autor: 'beto' }));
     // Marcado pelo Beto, a Ana ainda pode mudar o texto.
     await assertSucceeds(updateDoc(doc(como('ana'), 'casais/c/afazeres/x'), { texto: 'Ver dois filmes' }));
+    await assertSucceeds(updateDoc(beto('mercado/x'), { pegoPor: 'beto' }));
+    await assertFails(updateDoc(beto('mercado/x'), { autor: 'beto' }));
+    await assertFails(updateDoc(beto('mercado/x'), { pegoPor: 'ana' }));
+    await assertSucceeds(updateDoc(doc(como('ana'), 'casais/c/mercado/x'), { pegoPor: null }));
     await assertFails(updateDoc(beto('humores/2026-12-23_ana'), { frase: 'oi' }));
     await assertFails(updateDoc(doc(como('ana'), 'casais/c/vales/x'), { preco: 1 }));
     await assertFails(deleteDoc(beto('vales/x')));
     await assertSucceeds(deleteDoc(doc(como('ana'), 'casais/c/vales/x')));
     await assertSucceeds(deleteDoc(beto('datas/x')));
+    await assertFails(deleteDoc(doc(como('caio'), 'casais/c/mercado/x')));
+    await assertFails(getDocs(collection(como('caio'), 'casais/c/mercado')));
+    await assertSucceeds(deleteDoc(beto('mercado/x')));
   });
 });

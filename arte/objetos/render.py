@@ -12,10 +12,11 @@ import datas  # noqa: E402
 import icones  # noqa: E402
 import jardim  # noqa: E402
 import jogos  # noqa: E402
+import planos  # noqa: E402
 import roupas  # noqa: E402
 
-TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS | datas.OBJETOS
-DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha", "mascara", "pipa"} | {f"bandeirinha_{cor}" for cor in ("azul", "mel", "coral")}
+TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS | datas.OBJETOS | planos.OBJETOS
+DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha", "mascara", "pipa", "pao", "pizza"} | {f"bandeirinha_{cor}" for cor in ("azul", "mel", "coral")}
 NO_CHAO = {"buraco", "xis", "livro"}
 
 a = argparse.ArgumentParser()

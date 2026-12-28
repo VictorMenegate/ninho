@@ -34,6 +34,7 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     TESOURO("tesouro"),
     ALBUM("album"),
     FOTO("foto"),
+    MERCADO("mercado"),
     ;
 
     /** Se o que leva a [outra] já aparece nesta tela. */

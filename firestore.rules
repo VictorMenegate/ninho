@@ -54,6 +54,14 @@ service cloud.firestore {
           && request.resource.data.autor == resource.data.autor;
       }
 
+      match /mercado/{item} {
+        allow read, delete: if souDoCasal();
+        allow create: if souDoCasal() && itemValido(request.resource.data)
+          && request.resource.data.autor == request.auth.uid;
+        allow update: if souDoCasal() && itemValido(request.resource.data)
+          && request.resource.data.autor == resource.data.autor;
+      }
+
       // Vale que uma pessoa oferece para a outra comprar com ossinhos.
       match /vales/{vale} {
         allow read: if souDoCasal();
@@ -101,6 +109,13 @@ service cloud.firestore {
         && d.feito is bool
         && (d.dia == null || dia(d.dia))
         && (d.feitoPor == null || d.feitoPor == request.auth.uid || d.feitoPor == resource.data.feitoPor)
+        && d.em is timestamp;
+    }
+
+    function itemValido(d) {
+      return d.keys().hasOnly(['texto', 'pegoPor', 'autor', 'em'])
+        && texto(d.texto, 60)
+        && (d.pegoPor == null || d.pegoPor == request.auth.uid || d.pegoPor == resource.data.pegoPor)
         && d.em is timestamp;
     }
 

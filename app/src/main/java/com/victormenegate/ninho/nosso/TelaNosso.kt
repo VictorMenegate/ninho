@@ -56,13 +56,19 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.humor.HumorDoDia
 import com.victormenegate.ninho.humor.humores
 import com.victormenegate.ninho.humor.lembrarHoje
+import com.victormenegate.ninho.mercado.CartaoDoMercado
+import com.victormenegate.ninho.mercado.Item
+import com.victormenegate.ninho.mercado.faltando
+import com.victormenegate.ninho.mercado.itensDe
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.aoVivo
+import com.victormenegate.ninho.tela.pecas.BarraDeDesfazer
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.figura
+import com.victormenegate.ninho.tela.pecas.lembrarApagando
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.io.Serializable
 import java.time.LocalDate
@@ -78,9 +84,11 @@ fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
     // `null` enquanto não chegou, para o vazio não piscar em quem já tem coisa.
     val datas by aoVivo<List<Data>?>(s, "datas", null) { datasDe(s) }
     val afazeres by aoVivo<List<Afazer>?>(s, "afazeres", null) { afazeres(s) }
+    val mercado by aoVivo<List<Item>?>(s, "mercado", null) { itensDe(s) }
 
     NossoConteudo(
-        s, hoje, humores, datas, afazeres,
+        s, hoje, humores, datas, afazeres, mercado?.faltando()?.size,
+        aoMercado = { nav.abrir(Rota.MERCADO) },
         aoHumor = { nav.abrir(Rota.HUMOR) },
         aoRecado = { nav.abrir(Rota.RECADO) },
         aoSalvarData = { salvarData(s, it) },
@@ -90,6 +98,9 @@ fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
         aoMarcar = { id, feito -> marcarAfazer(s, id, feito) },
     )
 }
+
+/** O que saiu da tela e ainda pode voltar: um plano ou uma data. */
+private data class Apagado(val plano: Boolean, val id: String) : Serializable
 
 /** A folha aberta: o [id] do que se edita, ou vazio com a [ideia] de que se partiu. Só textos, para girar a tela não fechar. */
 private data class Editando(val plano: Boolean, val id: String = "", val ideia: String = "") : Serializable
@@ -105,6 +116,8 @@ fun NossoConteudo(
     humores: List<HumorDoDia>,
     datas: List<Data>?,
     afazeres: List<Afazer>?,
+    faltamNoMercado: Int? = null,
+    aoMercado: () -> Unit = {},
     aoHumor: () -> Unit = {},
     aoRecado: () -> Unit = {},
     aoSalvarData: (Data) -> Unit = {},
@@ -114,7 +127,7 @@ fun NossoConteudo(
     aoMarcar: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var editando by rememberSaveable { mutableStateOf<Editando?>(null) }
-    val apagando = lembrarApagando { if (it.plano) aoApagarAfazer(it.id) else aoApagarData(it.id) }
+    val apagando = lembrarApagando<Apagado> { if (it.plano) aoApagarAfazer(it.id) else aoApagarData(it.id) }
     val coracoes = remember { Particulas() }
     var camada by remember { mutableStateOf(Offset.Zero) }
 
@@ -123,7 +136,7 @@ fun NossoConteudo(
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Cabecalho("Nosso")
+            Cabecalho("Nosso") { CartaoDoMercado(faltamNoMercado, aoMercado) }
             HumoresDeHoje(
                 s,
                 humores.firstOrNull { it.autor == s.uid && it.dia == hoje },

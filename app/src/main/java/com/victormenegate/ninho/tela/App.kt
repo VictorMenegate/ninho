@@ -64,6 +64,7 @@ import com.victormenegate.ninho.humor.TelaHumor
 import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.loja.TelaLoja
 import com.victormenegate.ninho.mandar.MANDAR
+import com.victormenegate.ninho.mercado.TelaMercado
 import com.victormenegate.ninho.nosso.TelaNosso
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
@@ -194,6 +195,7 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.TESOURO -> TelaTesouro(s, nav)
     Rota.ALBUM -> TelaAlbum(s, nav)
     Rota.FOTO -> TelaFoto(s, nav)
+    Rota.MERCADO -> TelaMercado(s, nav)
 }
 
 /** A música é dele: toca em casa, na loja e nos jogos. Onde se escreve, se desenha ou se lê, silêncio. */
@@ -203,7 +205,7 @@ internal fun musicaDe(rota: Rota): Faixa? = when (rota) {
     Rota.PASSEIO -> Faixa.PASSEIO
     // Quem põe a música da dança é a própria tela, na hora em que ela começa.
     Rota.DANCA -> null
-    Rota.DESENHAR, Rota.DESENHOS, Rota.DESENHO, Rota.PEDIDOS, Rota.NOSSO, Rota.HUMOR, Rota.RECADO, Rota.FOTO -> null
+    Rota.DESENHAR, Rota.DESENHOS, Rota.DESENHO, Rota.PEDIDOS, Rota.NOSSO, Rota.HUMOR, Rota.RECADO, Rota.FOTO, Rota.MERCADO -> null
 }
 
 /** Ver é ficar na tela: a casa aparece por um instante a caminho da que o aviso ou o widget pediu, e isso não conta. */

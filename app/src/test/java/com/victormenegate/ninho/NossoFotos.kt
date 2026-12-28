@@ -68,7 +68,7 @@ class NossoFotos : Fotos() {
         var lista by mutableStateOf(planos)
         foto("nosso-cheio") {
             ComBarra {
-                NossoConteudo(ana, hoje, humores, datas, lista, aoMarcar = { id, feito ->
+                NossoConteudo(ana, hoje, humores, datas, lista, faltamNoMercado = 3, aoMarcar = { id, feito ->
                     lista = lista.map { if (it.id == id) it.copy(feito = feito, feitoPor = "ana".takeIf { feito }) else it }
                 })
             }
@@ -85,7 +85,7 @@ class NossoFotos : Fotos() {
 
     @Test fun vazio() = foto("nosso-vazio-roxo", Paleta.ROXO) { ComBarra { NossoConteudo(beto, hoje, emptyList(), emptyList(), emptyList()) } }
 
-    /** Tudo cabe sem rolar também no celular pequeno. */
+    /** No celular pequeno só o fim das ideias passa da barra. */
     @Config(qualifiers = "w360dp-h720dp-xhdpi")
     @Test fun vazioPequeno() = foto("nosso-vazio-pequeno") { ComBarra { NossoConteudo(ana, hoje, emptyList(), emptyList(), emptyList()) } }
 
