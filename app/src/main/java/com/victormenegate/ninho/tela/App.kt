@@ -62,6 +62,7 @@ import com.victormenegate.ninho.tela.pecas.ALTURA_DA_BARRA
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.FaixaDeNovidade
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.temBarra
 
 @Composable
@@ -87,7 +88,7 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                         }
                     }
                     BackHandler(nav.podeVoltar, nav::voltar)
-                    Telas(s, nav)
+                    Box(Modifier.coberto(esperandoPar)) { Telas(s, nav) }
                     // A janela do sistema por cima da festa a estragaria, e ela só acontece uma vez.
                     if (esperandoPar) FestaDoEncontro(s) else ConviteParaAvisos(s.outroNome)
                 }

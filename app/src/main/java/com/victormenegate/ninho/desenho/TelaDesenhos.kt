@@ -72,6 +72,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.pintura
 
@@ -124,8 +125,9 @@ fun DesenhosConteudo(
     val resto = desenhos.orEmpty().filter { it.id != destaque?.id }
     LaunchedEffect(destaque?.id) { if (chegou && destaque != null) aberto = destaque.id }
 
+    val grande = desenhos?.firstOrNull { it.id == aberto }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().coberto(grande != null).statusBarsPadding()) {
             Cabecalho("Desenhos", Modifier.padding(horizontal = 16.dp), aoVoltar)
             LazyVerticalGrid(
                 GridCells.Fixed(2),
@@ -163,7 +165,7 @@ fun DesenhosConteudo(
                 R.drawable.obj_lapis,
             )
         }
-        desenhos?.firstOrNull { it.id == aberto }?.let { d ->
+        grande?.let { d ->
             Grande(
                 s, d, agora, festa = chegou && d.id == destaque?.id,
                 aoFechar = { aberto = null },

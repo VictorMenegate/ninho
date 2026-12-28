@@ -117,17 +117,24 @@ class EntradaFotos : Fotos() {
     @Test fun desenharEstreita() = desenhar("desenhar-estreita", beto.copy(outroNome = "Maria Fernanda"), Rascunho().apply { pegarPonta(48) })
 
     private fun mural(
-        nome: String, s: Sessao.Juntos, desenhos: List<DesenhoGuardado>, falta: Boolean = true, aberto: String? = null, chegou: Boolean = false,
-    ) = foto(nome, s.minhaCor, depoisMs = 1_200) { DesenhosConteudo(s, desenhos, falta, falta, {}, {}, {}, {}, {}, agora, aberto, chegou) }
+        nome: String, s: Sessao.Juntos, desenhos: List<DesenhoGuardado>, avisos: Avisos = Avisos.DEMORAM, aberto: String? = null, chegou: Boolean = false,
+    ) = foto(nome, s.minhaCor, depoisMs = 1_200) { DesenhosConteudo(s, desenhos, true, avisos, {}, {}, {}, {}, {}, agora, aberto, chegou) }
 
     @Test fun mural() = mural("desenhos", ana, desenhos)
-    @Test fun muralVazio() = mural("desenhos-vazio", beto, emptyList())
-    @Test fun grande() = mural("desenho-grande", ana, desenhos, aberto = "2")
+    @Test fun muralVazio() = mural("desenhos-vazio", beto, emptyList(), Avisos.DESLIGADOS)
+    @Test fun grande() {
+        mural("desenho-grande", ana, desenhos, aberto = "2")
+        // A parede fica atrás: o leitor de tela não pode passear por ela.
+        tela.onNodeWithText("Desenhar pra Beto").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Fechar").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Desenhar pra Beto").assertExists()
+    }
     @Test fun chegou() = mural("desenho-chegou", ana, desenhos, chegou = true)
 
-    @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, false, false, null, {}, {}, {}, {}, {}, {}) }
+    @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, Avisos.DESLIGADOS, false, null, {}, {}, {}, {}, {}, {}) }
     @Test fun ajustesRoxo() = foto("ajustes-roxo", Paleta.ROXO) {
-        AjustesConteudo(beto.copy(outroNome = "Maria Fernanda"), "Paçoca de Amendoim", emptyMap(), 3, true, false, "Sem internet. Tente de novo.", {}, {}, {}, {}, {}, {})
+        AjustesConteudo(beto.copy(outroNome = "Maria Fernanda"), "Paçoca de Amendoim", emptyMap(), 3, Avisos.DEMORAM, false, "Sem internet. Tente de novo.", {}, {}, {}, {}, {}, {})
     }
 
     @Config(qualifiers = BAIXA)

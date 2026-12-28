@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -91,6 +92,9 @@ fun Cartao(
     if (quina == null) face(modifier)
     else Box(modifier.clip(forma).background(quina).padding(bottom = 6.dp), propagateMinConstraints = true) { face(Modifier) }
 }
+
+/** O que ficou atrás de uma camada de tela cheia: sem isto, o leitor de tela continua lendo os botões de lá. */
+fun Modifier.coberto(sim: Boolean): Modifier = if (sim) clearAndSetSemantics {} else this
 
 /** Título de tela, com voltar à esquerda e uma ação opcional à direita. */
 @Composable
