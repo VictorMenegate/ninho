@@ -212,7 +212,8 @@ class CasaFotos : Fotos() {
         tela.onNodeWithText("Farejei algo!").assertDoesNotExist()
     }
 
-    /** O lado dele depende do topo e do pé, que só se medem depois do primeiro quadro. */
+    /** Em tela baixa o lado dele depende do topo e do pé, que só se medem depois do primeiro quadro. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun `a casa abre com ele quieto no lugar`() {
         montar { Casa(ana, filhote()) }
         tela.mainClock.advanceTimeBy(64)
