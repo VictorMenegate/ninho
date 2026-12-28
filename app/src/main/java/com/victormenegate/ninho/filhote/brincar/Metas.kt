@@ -8,6 +8,6 @@ internal class Metas(private vararg val minimos: Int) {
 /** As de cada jogo, pelo nome com que o [Recorde] dele fica guardado. */
 internal val METAS: Map<String, Metas> = mapOf(
     "petiscos" to Metas(15, 90, 170),
-    "bolhas" to Metas(15, 60, 120),
+    "bolhas" to Metas(15, 100, 210),
     "danca" to Metas(0, 55, 100),
 )

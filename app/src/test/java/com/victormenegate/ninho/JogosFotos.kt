@@ -18,13 +18,16 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.brincar.Bolhas
 import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
 import com.victormenegate.ninho.filhote.brincar.CopinhosConteudo
 import com.victormenegate.ninho.filhote.brincar.DancaConteudo
 import com.victormenegate.ninho.filhote.brincar.NOTAS
 import com.victormenegate.ninho.filhote.brincar.Petiscos
 import com.victormenegate.ninho.filhote.brincar.PetiscosConteudo
+import com.victormenegate.ninho.filhote.brincar.Recheio
 import com.victormenegate.ninho.filhote.brincar.Recorde
+import com.victormenegate.ninho.filhote.brincar.Voadora
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
@@ -169,8 +172,8 @@ class JogosFotos : Fotos() {
     // ---- bolhas ----
 
     @Composable
-    private fun Bolhas(s: Sessao.Juntos = ana, f: Filhote = filhote, recorde: Recorde = Recorde(0) {}, ensinar: Boolean = false) =
-        BolhasConteudo(s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, semente = 5, recorde = recorde, ensinar = ensinar, aoAprender = { aprendeu++ })
+    private fun Bolhas(s: Sessao.Juntos = ana, f: Filhote = filhote, recorde: Recorde = Recorde(0) {}, ensinar: Boolean = false, inicio: Bolhas = Bolhas(5, alto = 1.8f)) =
+        BolhasConteudo(s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, recorde = recorde, ensinar = ensinar, aoAprender = { aprendeu++ }, inicio = inicio)
 
     @Test fun bolhas() {
         foto("bolhas-dica", depoisMs = 1_200) { Bolhas(ensinar = true) }
@@ -178,16 +181,19 @@ class JogosFotos : Fotos() {
         campo.performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, aprendeu)
         denovo("bolhas-pulando", 90)
-        denovo("bolhas-estourou", 160)
-        denovo("bolhas-caindo", 450)
-        repeat(90) { i ->
-            if (cuidados > 0) return@repeat
-            if (i < 88) campo.performSemanticsAction(SemanticsActions.OnClick)
-            passar(380)
-            if (i == 20) denovo("bolhas-meio", 60)
-        }
+        fun jogar(ms: Long) = repeat((ms / 100).toInt()) { if (cuidados == 0) { campo.performSemanticsAction(SemanticsActions.OnClick); passar(100) } }
+        fun ate(texto: String) { repeat(400) { if (vezes(texto) == 0) jogar(100) } }
+        jogar(3_000)
+        repeat(200) { if (vezes("Vento!") == 0) passar(100) }
+        denovo("bolhas-vento", 900)
+        ate("Estoure tudo!")
+        passar(3_000)
+        denovo("bolhas-final", 600)
+        jogar(1_500)
+        denovo("bolhas-final-2", 30)
+        // Para um pouco antes, para sobrar bolha para os latidos.
         var espera = 0
-        while (cuidados == 0 && espera++ < 60) passar(100)
+        while (cuidados == 0 && espera++ < 200) { passar(100); if (espera == 26) denovo("bolhas-latindo", 30) }
         assertEquals(1, cuidados)
         denovo("bolhas-fim", 1_500)
         tela.onNodeWithText("De novo").performClick()
@@ -196,7 +202,69 @@ class JogosFotos : Fotos() {
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    @Test fun bolhasBaixa() = foto("bolhas-baixa", Paleta.ROXO, 2_500) { Bolhas(beto, vestido) }
+    @Test fun bolhasBaixa() {
+        foto("bolhas-baixa", Paleta.ROXO, 2_500) { LetraGrande { Bolhas(beto, vestido, Recorde(300) {}) } }
+        val campo = tela.onNodeWithContentDescription("Estourar bolhas")
+        repeat(70) { campo.performSemanticsAction(SemanticsActions.OnClick); passar(110) }
+        denovo("bolhas-baixa-meio", 30)
+        var espera = 0
+        while (cuidados == 0 && espera++ < 400) passar(100)
+        denovo("bolhas-baixa-fim", 1_500)
+        tela.onNodeWithText("Recorde: 300").assertExists()
+    }
+
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    @Test fun bolhasLarga() {
+        foto("bolhas-larga") { Bolhas(f = vestido) }
+        val campo = tela.onNodeWithContentDescription("Estourar bolhas")
+        repeat(60) { campo.performSemanticsAction(SemanticsActions.OnClick); passar(110) }
+        denovo("bolhas-larga-meio", 30)
+    }
+
+    private fun parada(numero: Int, x: Float, h: Float, raio: Float, tipo: Recheio = Recheio.COMUM) =
+        Voadora(numero, x, h, raio, .03f, numero.toFloat(), tipo, vidas = if (tipo == Recheio.GIGANTE) 3 else 1)
+
+    /** As raras, uma de cada, no meio das comuns. */
+    private val raras = Bolhas(
+        5, alto = 1.82f, comecou = true, tempo = 14f, sopradas = 60, proximaEm = 9f, especiais = 9, passarinhoEm = 99f,
+        bolhas = listOf(
+            parada(50, .52f, 1.2f, .2f, Recheio.GIGANTE), parada(51, .2f, .78f, .115f, Recheio.ARCO_IRIS), parada(52, .82f, .7f, .115f, Recheio.PASSARINHO),
+            parada(53, .84f, 1.5f, .09f, Recheio.PETISCO), parada(54, .18f, 1.4f, .1f), parada(55, .1f, .42f, .08f), parada(56, .47f, .66f, .085f),
+        ),
+    )
+
+    private fun tocarNa(b: Voadora, dedo: Int = 0) = tela.onNodeWithContentDescription("Estourar bolhas").performTouchInput {
+        down(dedo, Offset(width * b.ondeX, height * .84f - width * b.h))
+        if (dedo == 0) up(0)
+    }
+
+    @Test fun bolhasRaras() {
+        foto("bolhas-raras", depoisMs = 300) { Bolhas(inicio = raras) }
+        val (gigante, arco, passaro) = raras.bolhas
+        tocarNa(gigante)
+        denovo("bolhas-gigante", 560)
+        repeat(2) { tocarNa(gigante.copy(h = 1.1f)); passar(150) }
+        passar(300)
+        denovo("bolhas-partida", 160)
+        passar(500)
+        tocarNa(passaro)
+        denovo("bolhas-passarinho", 620)
+        tocarNa(arco)
+        passar(260)
+        denovo("bolhas-arco", 60)
+        denovo("bolhas-arco-2", 260)
+    }
+
+    /** Dois dedos descem quase juntos, o primeiro sem soltar: as duas bolhas estouram. */
+    @Test fun bolhasDoisDedos() {
+        val duas = raras.copy(bolhas = listOf(parada(1, .3f, .8f, .1f), parada(2, .7f, .9f, .1f)))
+        montar { Bolhas(inicio = duas) }
+        passar(100)
+        val campo = tela.onNodeWithContentDescription("Estourar bolhas")
+        for ((dedo, b) in duas.bolhas.withIndex()) campo.performTouchInput { down(dedo, Offset(width * b.ondeX, height * .84f - width * b.h)) }
+        passar(900)
+        tela.onNodeWithContentDescription("3 pontos").assertExists()
+    }
 
     // ---- dança ----
 

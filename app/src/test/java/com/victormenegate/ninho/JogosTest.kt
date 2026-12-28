@@ -7,6 +7,7 @@ import com.victormenegate.ninho.filhote.brincar.CHUVA_S
 import com.victormenegate.ninho.filhote.brincar.COPOS
 import com.victormenegate.ninho.filhote.brincar.Caindo
 import com.victormenegate.ninho.filhote.brincar.Copinhos
+import com.victormenegate.ninho.filhote.brincar.DENTRO_DA_GIGANTE
 import com.victormenegate.ninho.filhote.brincar.Danca
 import com.victormenegate.ninho.filhote.brincar.FINAL_DOS_PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.FOLGA_S
@@ -19,6 +20,7 @@ import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.Petisco
 import com.victormenegate.ninho.filhote.brincar.Petiscos
 import com.victormenegate.ninho.filhote.brincar.RODADAS_DOS_COPINHOS
+import com.victormenegate.ninho.filhote.brincar.Recheio
 import com.victormenegate.ninho.filhote.brincar.RelogioDaDanca
 import com.victormenegate.ninho.filhote.brincar.VezDosCopos
 import com.victormenegate.ninho.filhote.brincar.Voadora
@@ -29,7 +31,9 @@ import com.victormenegate.ninho.filhote.brincar.ir
 import com.victormenegate.ninho.filhote.brincar.pular
 import com.victormenegate.ninho.filhote.brincar.seguir
 import com.victormenegate.ninho.filhote.brincar.tocar
+import com.victormenegate.ninho.filhote.brincar.vento
 import kotlin.math.abs
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -267,14 +271,14 @@ class JogosTest {
             if (j.alvo == null && j.vh <= 0) j.bolhas.filter { it.h in .45f..1.5f }.minByOrNull { abs(it.h - j.h) }?.let { j = pular(j, it) }
             val passo = avancar(j, quadro)
             j = passo.jogo
-            passo.estouro?.let { ganhou += it.pontos - if (it.bolha.comPetisco) 3 else 0 }
+            passo.estouros.forEach { ganhou += it.pontos - it.bolha.tipo.bonus }
         }
         assertEquals(listOf(1, 2, 3, 4, 5), ganhou)
         // Dali em diante todas valem o mesmo.
         val perto = Voadora(99, .7f, .8f, .1f, 0f, 0f)
         var passo = avancar(pular(Bolhas(1, alto = 1.8f, x = .5f, h = .5f, noAr = 8, bolhas = listOf(perto)), perto), quadro)
-        while (passo.estouro == null) passo = avancar(passo.jogo, quadro)
-        assertEquals(MAIOR_SALTO, passo.estouro.pontos)
+        while (passo.estouros.isEmpty()) passo = avancar(passo.jogo, quadro)
+        assertEquals(MAIOR_SALTO, passo.estouros.single().pontos)
         assertEquals(9, passo.jogo.noAr)
     }
 
@@ -285,7 +289,7 @@ class JogosTest {
         var pousos = 0
         repeat(240) {
             val passo = avancar(j, quadro)
-            if (passo.estouro != null) assertEquals(1, passo.estouro.noAr)
+            passo.estouros.forEach { assertEquals(1, it.noAr) }
             if (passo.pousou) pousos++
             j = passo.jogo
         }
@@ -302,18 +306,79 @@ class JogosTest {
         assertNull(bolhaEm(j, b.ondeX, 9f))
     }
 
-    @Test fun `ele acaba de voar antes de a partida acabar`() {
-        var j = Bolhas(6, alto = 1.8f)
-        var quadros = 0
-        while (!j.acabou && quadros++ < 60 * 60) {
-            if (j.alvo == null) j.maisPerto?.let { j = pular(j, it) }
-            j = avancar(j, quadro).jogo
-            assertTrue("dentro da tela", j.x in .05f..0.95f && j.h in -.25f..2.1f)
+    @Test fun `ele acaba de voar antes de a partida acabar, e nunca da um tranco de lado`() {
+        for (semente in 1..6) {
+            var j = Bolhas(semente, alto = 1.8f)
+            var quadros = 0
+            while (!j.acabou && quadros++ < 60 * 60) {
+                if (j.alvo == null) j.bolhas.randomOrNull(Random(quadros))?.let { j = pular(j, it) }
+                val antes = j
+                j = avancar(j, quadro).jogo
+                assertTrue("dentro da tela: ${j.x} ${j.h}", j.x in .139f..0.861f && j.h in -.25f..2.1f)
+                assertTrue("andou ${j.x - antes.x}", abs(j.x - antes.x) <= 3.6f * quadro + .001f)
+            }
+            assertTrue(j.acabou)
+            assertEquals(0f, j.h)
+            assertTrue("${j.tempo}", j.tempo >= BOLHAS_S)
+            assertTrue("${j.pontos}", j.pontos > 60)
         }
+    }
+
+    @Test fun `dedo mais rapido que ele nao se perde, as bolhas entram na fila`() {
+        fun parada(n: Int, x: Float) = Voadora(n, x, .8f, .09f, 0f, 0f)
+        val tres = listOf(parada(90, .2f), parada(91, .5f), parada(92, .8f))
+        var j = Bolhas(1, alto = 1.8f, bolhas = tres, sopradas = 50, proximaEm = 99f)
+        for (b in tres) j = pular(j, b)
+        // Tocar de novo na mesma não a põe na fila duas vezes.
+        j = pular(j, tres[2])
+        val ordem = mutableListOf<Int>()
+        repeat(120) { val p = avancar(j, quadro); j = p.jogo; ordem += p.estouros.map { it.bolha.numero } }
+        assertEquals(listOf(90, 91, 92), ordem)
+        assertEquals(1 + 2 + 3, j.pontos)
+    }
+
+    @Test fun `a gigante aguenta duas batidas e na terceira se parte em varias`() {
+        val gigante = Voadora(90, .5f, .8f, .2f, 0f, 0f, Recheio.GIGANTE, vidas = 3)
+        var j = Bolhas(1, alto = 1.8f, bolhas = listOf(gigante), sopradas = 91, proximaEm = 99f)
+        repeat(3) { j = pular(j, gigante) }
+        val batidas = mutableListOf<Boolean>()
+        var quadros = 0
+        while (batidas.size < 3 && quadros++ < 600) { val p = avancar(j, quadro); j = p.jogo; batidas += p.estouros.map { it.inteira } }
+        assertEquals(listOf(true, true, false), batidas)
+        assertEquals(DENTRO_DA_GIGANTE, j.bolhas.size)
+        assertEquals("cada uma com o seu número", DENTRO_DA_GIGANTE, j.bolhas.map { it.numero }.toSet().size)
+    }
+
+    @Test fun `o arco-iris leva as vizinhas uma a uma, e as de longe ficam`() {
+        fun parada(n: Int, x: Float, h: Float, tipo: Recheio = Recheio.COMUM) = Voadora(n, x, h, .09f, 0f, 0f, tipo)
+        val arco = parada(90, .5f, .8f, Recheio.ARCO_IRIS)
+        var j = Bolhas(1, alto = 1.8f, bolhas = listOf(arco, parada(91, .3f, .8f), parada(92, .8f, .9f), parada(93, .5f, 1.6f)), sopradas = 94, proximaEm = 99f)
+        j = pular(j, arco)
+        val vieram = mutableListOf<Int>()
+        repeat(90) { val p = avancar(j, quadro); j = p.jogo; vieram += p.estouros.map { it.bolha.numero } }
+        assertEquals(listOf(90, 91, 92), vieram)
+        assertEquals(listOf(93), j.bolhas.map { it.numero })
+    }
+
+    @Test fun `as que sobram no fim estouram sozinhas e contam`() {
+        var j = Bolhas(3, alto = 1.8f, comecou = true)
+        while (j.resta > 0f) j = avancar(j, quadro).jogo
+        val sobraram = j.bolhas.size
+        assertTrue("$sobraram", sobraram >= 5 && !j.acabou && j.latindo)
+        var quadros = 0
+        while (!j.acabou && quadros++ < 600) j = avancar(j, quadro).jogo
         assertTrue(j.acabou)
-        assertEquals(0f, j.h)
-        assertTrue("${j.tempo}", j.tempo >= BOLHAS_S)
-        assertTrue("${j.pontos}", j.pontos > 60)
+        assertTrue("${j.pontos} de $sobraram", j.pontos in sobraram - 4..sobraram)
+    }
+
+    @Test fun `o vento empurra e nenhuma bolha sai pelos lados`() {
+        assertEquals(0f, vento(1f))
+        assertTrue(vento(9.5f) > .2f && vento(20.5f) < -.2f)
+        var j = Bolhas(8, alto = 1.8f, comecou = true)
+        while (!j.acabou) {
+            j = avancar(j, quadro).jogo
+            assertTrue(j.bolhas.all { it.x in .04f..0.96f })
+        }
     }
 
     // ---- dança ----
