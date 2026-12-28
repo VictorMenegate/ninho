@@ -51,6 +51,7 @@
     { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 },
     { "id": "cerejeiras", "tipo": "cenario", "nome": "Cerejeiras", "preco": 90 },
     { "id": "outono", "tipo": "cenario", "nome": "Outono", "preco": 80 },
-    { "id": "parque", "tipo": "cenario", "nome": "Parque", "preco": 120 }
+    { "id": "parque", "tipo": "cenario", "nome": "Parque", "preco": 120 },
+    { "id": "lua", "tipo": "cenario", "nome": "Na Lua", "preco": 100 }
   ]
 }
