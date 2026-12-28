@@ -1,15 +1,19 @@
 package com.victormenegate.ninho
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.Density
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
@@ -18,6 +22,7 @@ import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
 import com.victormenegate.ninho.filhote.brincar.CopinhosConteudo
 import com.victormenegate.ninho.filhote.brincar.DancaConteudo
 import com.victormenegate.ninho.filhote.brincar.NOTAS
+import com.victormenegate.ninho.filhote.brincar.Petiscos
 import com.victormenegate.ninho.filhote.brincar.PetiscosConteudo
 import com.victormenegate.ninho.filhote.brincar.Recorde
 import com.victormenegate.ninho.nuvem.Sessao
@@ -38,6 +43,13 @@ class JogosFotos : Fotos() {
     private val cuidar: suspend () -> Premio = { cuidados++; premio }
 
     private fun passar(ms: Long) = tela.mainClock.advanceTimeBy(ms)
+    private fun vezes(texto: String) = tela.onAllNodesWithText(texto).fetchSemanticsNodes().size
+
+    @Composable
+    private fun LetraGrande(conteudo: @Composable () -> Unit) {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, 1.3f), content = conteudo)
+    }
 
     // ---- petiscos ----
 
@@ -52,31 +64,67 @@ class JogosFotos : Fotos() {
         levar(.2f)
         assertEquals(1, aprendeu)
         denovo("petiscos-correndo", 150)
-        passar(1_200)
         val proximo = tela.onNodeWithContentDescription("Levar ele até o petisco")
         // O leitor de tela joga por este botão: vai sempre ao próximo.
-        repeat(46) { i ->
-            proximo.performSemanticsAction(SemanticsActions.OnClick)
-            if (i == 3) denovo("petiscos-meio", 200)
-            if (i == 22) denovo("petiscos-meio-2", 200)
-            passar(400)
-        }
-        repeat(60) { if (cuidados == 0) { proximo.performSemanticsAction(SemanticsActions.OnClick); passar(300) } }
+        fun jogar(ms: Long) = repeat((ms / 100).toInt()) { if (cuidados == 0) { proximo.performSemanticsAction(SemanticsActions.OnClick); passar(100) } }
+        fun ate(texto: String) { repeat(200) { if (vezes(texto) == 0) jogar(100) } }
+        ate("Maçãs!")
+        denovo("petiscos-macas", 500)
+        jogar(1_300)
+        denovo("petiscos-macas-2", 30)
+        ate("Chuva!")
+        denovo("petiscos-chuva", 400)
+        jogar(2_600)
+        denovo("petiscos-chuva-2", 30)
+        ate("Tudo em dobro!")
+        denovo("petiscos-final", 500)
+        jogar(3_500)
+        denovo("petiscos-final-2", 30)
+        while (cuidados == 0) jogar(100)
         assertEquals(1, cuidados)
-        denovo("petiscos-fim", 1_500)
+        denovo("petiscos-fim", 1_000)
+        denovo("petiscos-fim-2", 1_600)
         tela.onNodeWithText("De novo").performClick()
         denovo("petiscos-de-novo", 700)
         tela.onNodeWithText("Pegue tudo!").assertExists()
     }
 
+    /** O dourado no ar, enquanto ele faz careta para o limão que mordeu. */
+    @Test fun petiscosRaros() {
+        montar { Petiscos() }
+        levar(.5f)
+        passar((Petiscos(7, 1f).douradoEm * 1000).toLong() + 1_500)
+        denovo("petiscos-dourado", 60)
+    }
+
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun petiscosBaixa() {
-        foto("petiscos-baixa", Paleta.ROXO) { Petiscos(beto, vestido, Recorde(99) {}) }
-        repeat(30) { i -> levar(if (i % 2 == 0) .2f else .8f); passar(500) }
-        denovo("petiscos-baixa-meio", 30)
-        repeat(60) { if (cuidados == 0) { levar(.5f); passar(500) } }
-        denovo("petiscos-baixa-fim", 1_500)
+        foto("petiscos-baixa", Paleta.ROXO) { LetraGrande { Petiscos(beto, vestido, Recorde(99) {}) } }
+        repeat(30) { i -> levar(if (i % 2 == 0) .2f else .8f); passar(180) }
+        denovo("petiscos-baixa-macas", 300)
+        repeat(200) { if (cuidados == 0) { levar(if (it % 4 < 2) .35f else .7f); passar(200) } }
+        denovo("petiscos-baixa-fim", 3_000)
         tela.onNodeWithText("Recorde: 99").assertExists()
+    }
+
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    @Test fun petiscosLarga() {
+        foto("petiscos-larga") { Petiscos(f = vestido) }
+        repeat(34) { i -> levar(if (i % 2 == 0) .4f else .6f); passar(180) }
+        denovo("petiscos-larga-meio", 30)
+    }
+
+    /** Quem troca de dedo no meio continua mandando nele: vale o último que desceu. */
+    @Test fun petiscosDoisDedos() {
+        montar { Petiscos() }
+        val campo = tela.onNodeWithContentDescription("Levar ele até o petisco")
+        campo.performTouchInput { down(0, Offset(width * .2f, height * .8f)) }
+        passar(600)
+        campo.performTouchInput { down(1, Offset(width * .8f, height * .8f)) }
+        passar(100)
+        campo.performTouchInput { moveBy(0, Offset(4f, 0f)) }
+        passar(700)
+        denovo("petiscos-dois-dedos", 30)
     }
 
     // ---- copinhos ----

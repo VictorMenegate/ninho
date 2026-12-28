@@ -3,14 +3,17 @@ package com.victormenegate.ninho
 import com.victormenegate.ninho.filhote.brincar.Acerto
 import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
 import com.victormenegate.ninho.filhote.brincar.Bolhas
+import com.victormenegate.ninho.filhote.brincar.CHUVA_S
 import com.victormenegate.ninho.filhote.brincar.COPOS
 import com.victormenegate.ninho.filhote.brincar.Caindo
 import com.victormenegate.ninho.filhote.brincar.Copinhos
 import com.victormenegate.ninho.filhote.brincar.Danca
+import com.victormenegate.ninho.filhote.brincar.FINAL_DOS_PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.FOLGA_S
 import com.victormenegate.ninho.filhote.brincar.Lado
 import com.victormenegate.ninho.filhote.brincar.MAIOR_SALTO
 import com.victormenegate.ninho.filhote.brincar.METAS
+import com.victormenegate.ninho.filhote.brincar.Momento
 import com.victormenegate.ninho.filhote.brincar.NOTAS
 import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.Petisco
@@ -66,10 +69,72 @@ class JogosTest {
         for (semente in 1..12) {
             val (fim, mordeu) = partida(semente) { it.proximo?.x ?: it.x }
             val limoes = mordeu.count { it == Petisco.LIMAO }
-            assertTrue("$semente: ${mordeu.size} de ${fim.soltos}", mordeu.size - limoes >= (fim.soltos * .6f))
+            assertTrue("$semente: ${mordeu.size} de ${fim.soltos}", mordeu.size - limoes >= (fim.soltos * .75f))
             assertTrue("$semente: $limoes limões", limoes <= 4)
-            assertTrue("$semente: ${fim.pontos}", fim.pontos in 30..110)
+            assertEquals("$semente: ${fim.pontos}", 3, METAS.getValue("petiscos").estrelas(fim.pontos))
         }
+    }
+
+    @Test fun `o dourado abre uma chuva so de coisa boa, e o relogio espera por ela`() {
+        val dourado = Caindo(0, Petisco.DOURADO, .5f, 2f, andou = .85f)
+        val limao = Caindo(1, Petisco.LIMAO, .5f, 2f, andou = .3f)
+        var j = Petiscos(1, alto = 1.8f, comecou = true, tempo = 9f, caindo = listOf(dourado, limao), soltos = 2, marcados = 1)
+        var chuvas = 0
+        while (chuvas == 0) {
+            val p = avancar(j, quadro, .5f, .3f)
+            if (p.momento == Momento.CHUVA) chuvas++
+            j = p.jogo
+        }
+        val parou = j.tempo
+        var antes = j.x
+        var pegou = 0
+        repeat((CHUVA_S * 60).toInt() - 1) {
+            assertTrue("nada de limão na chuva", j.caindo.none { it.qual == Petisco.LIMAO && it.andou < 1f })
+            // Quem acompanha o próximo com o dedo pega a chuva inteira: as gotas vêm num vaivém.
+            val p = avancar(ir(j, j.proximo?.x ?: j.x), quadro, j.x, .3f)
+            j = p.jogo
+            pegou += p.pegou.size
+            assertTrue("não pula", abs(j.x - antes) < .06f)
+            antes = j.x
+        }
+        assertEquals(parou, j.tempo)
+        assertTrue("pegou $pegou", pegou >= 16)
+        repeat(10) { j = avancar(j, quadro, j.x, .3f).jogo }
+        assertTrue(j.tempo > parou)
+    }
+
+    @Test fun `quem perde o dourado ganha outra chance antes do final`() {
+        for (semente in 1..12) {
+            var j = Petiscos(semente, alto = 1.8f, comecou = true)
+            var vieram = 0
+            while (!j.acabou) {
+                val p = avancar(j, quadro, 9f, .3f)
+                if (p.momento == Momento.DOURADO) vieram++
+                j = p.jogo
+            }
+            assertEquals("$semente", 2, vieram)
+        }
+    }
+
+    @Test fun `no final tudo vale o dobro`() {
+        fun vale(tempo: Float): Int {
+            val osso = Caindo(0, Petisco.OSSO, .5f, 2f, andou = .85f)
+            var p = avancar(Petiscos(1, alto = 1.8f, comecou = true, tempo = tempo, caindo = listOf(osso), proximoEm = 99f, marcados = 9), quadro, .5f, .3f)
+            while (p.pegou.isEmpty()) p = avancar(p.jogo, quadro, .5f, .3f)
+            return p.pegou.single().pontos
+        }
+        assertEquals(3, vale(10f))
+        assertEquals(6, vale(PETISCOS_S - FINAL_DOS_PETISCOS_S + .1f))
+    }
+
+    @Test fun `as macas esperam no galho e a melancia cai mais devagar`() {
+        var j = Petiscos(1, alto = 1.8f, comecou = true)
+        while (j.marcados == 0) j = avancar(j, quadro, 9f, .3f).jogo
+        val macas = j.caindo.filter { it.qual == Petisco.MACA }
+        assertEquals(4, macas.size)
+        assertTrue(macas.all { it.espera > 0 && it.ondeX > .7f })
+        assertTrue("nunca duas juntas", macas.map { it.espera }.sorted().zipWithNext().all { (a, b) -> b - a > .3f })
+        assertTrue(Petisco.MELANCIA.peso > Petisco.BISCOITO.peso && Petisco.CENOURA.peso < Petisco.BISCOITO.peso)
     }
 
     @Test fun `limao tira pontos, para a sequencia e nunca deixa devendo`() {
