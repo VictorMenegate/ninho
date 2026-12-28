@@ -17,6 +17,10 @@ private const val GRAVIDADE = 2.6f
 private const val PASSADA = 1.15f
 private const val CASA_Z = .15f
 private const val FESTA_S = 1.3f
+/** O susto antes de disparar, a mordida na bola e a meia-volta. */
+private const val SUSTO_S = .2f
+private const val MORDE_S = .14f
+private const val VIRADA_S = .2f
 
 /** Quanto encolhe o que está em [z]. */
 fun escalaEm(z: Float): Float = 1f / (1f + 2f * z)
@@ -104,12 +108,22 @@ enum class Fase { NA_MAO, BUSCANDO, VOLTANDO, FESTEJANDO }
 
 enum class Lance { QUICOU, PEGOU, ENTREGOU }
 
+/** Como ele aparece correndo: sumindo para o fundo, atravessando ou vindo para cá. */
+enum class Vista { COSTAS, LADO, FRENTE }
+
 data class Busca(
     val fase: Fase = Fase.NA_MAO,
     val bola: Bola = Bola(),
     val caoX: Float = 0f,
     val caoZ: Float = CASA_Z,
     val paraDireita: Boolean = true,
+    /** `null` é ele sentado, de frente. */
+    val vista: Vista? = null,
+    val vinhaDe: Vista? = null,
+    /** Segundos desde que ele mudou de [vinhaDe] para [vista]. */
+    val virou: Float = VIRADA_S,
+    /** Para que lado ele pende, de -1 a 1: muda aos poucos. */
+    val rumo: Float = 0f,
     /** Segundos na fase. */
     val tempo: Float = 0f,
     val buscas: Int = 0,
@@ -117,8 +131,26 @@ data class Busca(
     /** Com a bola na mão (mesmo com ele ainda pulando) dá para lançar. */
     val podeLancar: Boolean get() = fase == Fase.NA_MAO || fase == Fase.FESTEJANDO
 
+    val mordendo: Boolean get() = fase == Fase.VOLTANDO && tempo < MORDE_S
+
     fun lancar(b: Bola): Busca = if (podeLancar) copy(fase = Fase.BUSCANDO, bola = b, tempo = 0f) else this
+
+    /** Quem dá meia-volta passa de lado: estreita, vira e alarga de novo. */
+    val aparencia: Aparencia
+        get() {
+            val k = virou / VIRADA_S
+            if (k >= 1) return Aparencia(vista, 1f)
+            val meia = setOf(vinhaDe ?: Vista.FRENTE, vista ?: Vista.FRENTE) == setOf(Vista.COSTAS, Vista.FRENTE)
+            return when {
+                k < .3f -> Aparencia(vinhaDe, 1 - k)
+                meia && k < .7f -> Aparencia(Vista.LADO, 1 - 1.5f * abs(k - .5f))
+                else -> Aparencia(vista, k.coerceAtLeast(.7f))
+            }
+        }
 }
+
+/** O que se vê dele agora, e quanto da largura. */
+data class Aparencia(val vista: Vista?, val largura: Float)
 
 fun avancar(j: Busca, passo: Float): Pair<Busca, List<Lance>> {
     val dt = min(passo, PASSO_MAXIMO)
@@ -131,8 +163,8 @@ fun avancar(j: Busca, passo: Float): Pair<Busca, List<Lance>> {
             val bola = voar(j.bola, dt)
             val lances = mutableListOf<Lance>()
             if (bola.quique == 0f) lances += Lance.QUICOU
-            // Um instante de surpresa antes de disparar.
-            val andou = if (tempo < .2f) j else correr(j, bola.x, bola.z, dt)
+            // Um instante de surpresa, e a bola tem de passar por ele: para trás ele não corre.
+            val andou = if (tempo < SUSTO_S || (j.vista == null && bola.z < j.caoZ)) j else correr(j, bola.x, bola.z, dt, aoChegar = Vista.COSTAS)
             // Ele chega antes e espera ela subir do primeiro quique.
             val quicou = bola.batida > 0f && bola.quique > .12f
             val alcancou = quicou && hypot(andou.caoX - bola.x, andou.caoZ - bola.z) < .06f && bola.h < .3f
@@ -140,20 +172,38 @@ fun avancar(j: Busca, passo: Float): Pair<Busca, List<Lance>> {
             andou.copy(bola = bola, fase = if (alcancou) Fase.VOLTANDO else Fase.BUSCANDO, tempo = if (alcancou) 0f else tempo) to lances
         }
         Fase.VOLTANDO -> {
-            val andou = correr(j, 0f, CASA_Z, dt)
-            if (andou.caoX != 0f || andou.caoZ != CASA_Z) andou.copy(tempo = tempo) to emptyList()
-            else andou.copy(fase = Fase.FESTEJANDO, bola = Bola(), tempo = 0f, buscas = j.buscas + 1) to listOf(Lance.ENTREGOU)
+            val andou = if (j.mordendo) j else correr(j, 0f, CASA_Z, dt, aoChegar = j.vista?.let { Vista.FRENTE })
+            // Só senta quem chegou e acabou de virar para cá.
+            val deCostas = andou.vista != null && (andou.vista != Vista.FRENTE || andou.virou < VIRADA_S)
+            if (j.mordendo || deCostas || andou.caoX != 0f || andou.caoZ != CASA_Z) andou.copy(tempo = tempo) to emptyList()
+            else Busca(Fase.FESTEJANDO, buscas = j.buscas + 1) to listOf(Lance.ENTREGOU)
         }
     }
 }
 
-private fun correr(j: Busca, x: Float, z: Float, dt: Float): Busca {
-    val dx = x - j.caoX
-    val dz = z - j.caoZ
-    val falta = hypot(dx, dz)
+/** O fundo pesa mais que o lado, porque de longe ele encolhe. Quem já está de um jeito só muda com folga, para não piscar. */
+private fun vistaDe(lado: Float, fundo: Float, antes: Vista?): Vista {
+    fun ganha(v: Vista, quanto: Float) = quanto * (if (v == antes) 3f else 2.2f) > abs(lado)
+    return if (ganha(Vista.COSTAS, fundo)) Vista.COSTAS else if (ganha(Vista.FRENTE, -fundo)) Vista.FRENTE else Vista.LADO
+}
+
+/** Um passo até ([x], [z]). Já perto do lugar, [aoChegar] é como ele fica. */
+private fun correr(j: Busca, x: Float, z: Float, dt: Float, aoChegar: Vista?): Busca {
+    val falta = hypot(x - j.caoX, z - j.caoZ)
     val anda = PASSADA * dt
-    // Indo reto para o fundo ele não fica virando de um lado para o outro.
-    val direita = if (abs(dx) > .02f) dx > 0 else j.paraDireita
-    return if (falta <= anda) j.copy(caoX = x, caoZ = z, paraDireita = direita)
-    else j.copy(caoX = j.caoX + dx / falta * anda, caoZ = j.caoZ + dz / falta * anda, paraDireita = direita)
+    val k = if (falta <= anda) 1f else anda / falta
+    val dx = (x - j.caoX) * k
+    val dz = (z - j.caoZ) * k
+    val vista = if (falta < .08f) aoChegar else vistaDe(dx, dz, j.vista)
+    val mudou = vista != j.vista && j.virou >= VIRADA_S
+    return j.copy(
+        caoX = if (k == 1f) x else j.caoX + dx,
+        caoZ = if (k == 1f) z else j.caoZ + dz,
+        // Indo reto para o fundo ele não fica virando de um lado para o outro.
+        paraDireita = if (abs(dx) > anda * .1f) dx > 0 else j.paraDireita,
+        vista = if (mudou) vista else j.vista,
+        vinhaDe = if (mudou) j.vista else j.vinhaDe,
+        virou = if (mudou) 0f else j.virou + dt,
+        rumo = j.rumo + (dx / anda - j.rumo) * (dt * 7).coerceAtMost(1f),
+    )
 }

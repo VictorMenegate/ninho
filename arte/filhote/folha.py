@@ -3,9 +3,11 @@ import subprocess
 import sys
 import tempfile
 
+import costas
 import deitado
 import frente
 import perfil
+import vindo
 from cabeca import OLHARES
 from ver import png
 
@@ -23,6 +25,10 @@ poses = [
     (perfil, {"frente": {"graus": -58}, "frente_canela": {"graus": 20}, "frente_longe": {"graus": -40}, "tras": {"graus": 48}, "tras_canela": {"graus": 26}, "tras_longe": {"graus": 34}, "tronco": {"y": -34, "graus": -4}, "rabo": {"graus": -14}, "orelha_e": {"graus": 26}, "orelha_d": {"graus": 20}}),
     (deitado, {}),
     (deitado, {**olhos("fechado"), **FECHADA, "cabeca": {"y": 30, "graus": -4}}),
+    (costas, {}),
+    (costas, {"tudo": {"y": -30}, "sola_e": {"alfa": 1, "y": -70}, "perna_e": {"alfa": 0}, "orelha_e": {"graus": 34}, "orelha_d": {"graus": -30}, "rabo": {"graus": -88}}),
+    (vindo, {}),
+    (vindo, {"tudo": {"y": -30}, "braco_e": {"sy": .62, "graus": 8}, "tras_e": {"y": -50}, "orelha_e": {"graus": 34}, "orelha_d": {"graus": -30}, "rabo": {"graus": 50}}),
 ]
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as pasta:

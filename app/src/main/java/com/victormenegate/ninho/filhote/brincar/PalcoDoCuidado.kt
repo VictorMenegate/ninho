@@ -81,6 +81,7 @@ import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -138,8 +139,7 @@ internal fun FilhoteNoPalco(
     val lado = with(LocalDensity.current) { palco.lado.toDp() }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            val sombra = Size(palco.lado * .6f, palco.lado * .1f)
-            drawOval(Color.Black.copy(alpha = .22f), palco.naTela(.5f, CHAO) - Offset(sombra.width / 2, sombra.height / 2), sombra)
+            sombra(palco.naTela(.5f, CHAO - .008f), palco.lado * .62f)
         },
     )
     FilhoteAnimado(

@@ -5,7 +5,8 @@ modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta p
 
 ## O filhote
 
-`arte/filhote/` desenha três corpos (sentado de frente, de perfil e deitado) que dividem a mesma cabeça.
+`arte/filhote/` desenha cinco corpos que dividem a mesma cabeça: sentado de frente, de perfil, deitado,
+correndo para cá (`vindo`) e de costas, que só tem a nuca e as orelhas.
 `python3 arte/filhote/publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
 
 - `ossos`: nome, eixo de giro e osso de cima. Girar o `tronco` leva junto `cabeca`, `orelha_e`, `rabo`…
@@ -57,6 +58,8 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 | em-pe | sim | de pé, esperando a ordem no treino |
 | sentar-de-pe | não | de pé, senta e fica sentado |
 | farejando | sim | de perfil para a direita, anda com o focinho no chão |
+| indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
+| vindo | sim | galope visto de frente |
 
 ## O resto
 

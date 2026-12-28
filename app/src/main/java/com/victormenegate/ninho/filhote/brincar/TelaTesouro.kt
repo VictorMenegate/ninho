@@ -115,6 +115,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.PI
@@ -331,18 +332,31 @@ private fun Cacada(
     val veste = if (roupa?.lugar != null) vestindo + (roupa.lugar to roupa.id) else vestindo
     val lateral by animateFloatAsState(if (etapa == EtapaDoTesouro.ABERTO) 1f else 0f, spring(dampingRatio = .6f, stiffness = 220f), label = "de lado")
     val lado = u * .62f
+    // Conforme a terra sobe ele dá uns passos para trás: senão ela tapa as patas.
+    val camadas by remember { derivedStateOf { caca().camadas } }
+    val recua by animateFloatAsState(camadas / CAMADAS_DE_TERRA.toFloat(), spring(stiffness = 300f), label = "recua")
+
+    /** Onde ele pisa e de que tamanho está. */
+    fun lugarDele(c: Caca): Pair<Offset, Float> {
+        val longe = c.etapa == EtapaDoTesouro.FAREJANDO
+        val noJardim = quintal.chao(if (longe) c.ele else c.alvo) - Offset(0f, if (longe) 0f else u * .1f)
+        val sentado = lerp(noJardim, quintal.cova - Offset(0f, u * (.2f + .11f * recua)), c.perto)
+        val e = quintal.escala(if (longe) c.ele.y else c.alvo.y) * .84f
+        return lerp(sentado, Offset(tela.width * .22f, tela.height * .83f), lateral) to (e + (1 - e) * c.perto) * (1 - .24f * lateral)
+    }
     val ele = @Composable {
+        Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val (pe, tamanho) = lugarDele(caca())
+                sombra(pe - Offset(0f, lado * tamanho * .01f), lado * .62f * tamanho)
+            },
+        )
         FilhoteAnimado(
             animacao,
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(Dp(lado / densidade.density)).graphicsLayer {
                 val c = caca()
                 val longe = c.etapa == EtapaDoTesouro.FAREJANDO
-                val p = c.perto
-                val noJardim = quintal.chao(if (longe) c.ele else c.alvo) - Offset(0f, if (longe) 0f else u * .1f)
-                val sentado = lerp(noJardim, quintal.cova - Offset(0f, u * .2f), p)
-                val pe = lerp(sentado, Offset(tela.width * .22f, tela.height * .83f), lateral)
-                val e = quintal.escala(if (longe) c.ele.y else c.alvo.y) * .84f
-                val tamanho = (e + (1 - e) * p) * (1 - .24f * lateral)
+                val (pe, tamanho) = lugarDele(c)
                 transformOrigin = TransformOrigin(.5f, CHAO)
                 translationX = pe.x - size.width / 2
                 translationY = pe.y - size.height * CHAO - abs(sin(lateral * PI.toFloat())) * u * .16f
@@ -357,12 +371,6 @@ private fun Cacada(
             rabo = { if (caca().etapa == EtapaDoTesouro.FAREJANDO) sin(rabo) * (8 + 20 * caca().calor) else 0f },
         )
     }
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            val c = caca()
-            if (c.etapa == EtapaDoTesouro.FAREJANDO) sombra(quintal.chao(c.ele), lado * .62f * quintal.escala(c.ele.y), .16f)
-        },
-    )
     if (etapa != EtapaDoTesouro.ABERTO) ele()
 
     // ---- a cova, o baú e a terra ----
@@ -424,7 +432,7 @@ private fun Cova(quintal: Quintal, caca: () -> Caca, relogio: () -> Float) {
             val marca = u * .5f * zoom * surge
             val sumiu = (fundo.value / .5f).coerceIn(0f, 1f)
             if (sumiu < 1f) {
-                sombra(meio + Offset(0f, marca * .08f), marca * .9f, .16f * (1 - sumiu))
+                sombra(meio + Offset(0f, marca * .08f), marca * .8f, .6f * (1 - sumiu))
                 desenharFigura(xis, meio, marca, alfa = 1 - sumiu)
                 if (c.etapa == EtapaDoTesouro.LATINDO) faiscas(estrela, meio, u * .16f, relogio(), surge)
             }
@@ -433,7 +441,7 @@ private fun Cova(quintal: Quintal, caca: () -> Caca, relogio: () -> Float) {
                 // Fora do buraco, na frente dele. A figura aberta é mais alta, com a mesma largura de baú.
                 val grande = u * (.57f + .11f * pulou.value) * 1.177f
                 val pe = lerp(meio + Offset(0f, u * .02f), Offset(quintal.tela.width * .55f, quintal.tela.height * .8f), pulou.value)
-                sombra(pe, grande * .86f, .24f)
+                sombra(pe, grande * .84f)
                 clarao(pe - Offset(0f, grande * .55f), u * .62f, relogio())
                 desenharFigura(aberto, pe - Offset(0f, grande * .44f), grande)
             }
@@ -625,9 +633,9 @@ private fun JaAchou(
             desenharFigura(buraco, Offset(tela.width * .72f, tela.height * .66f), u * .62f)
             val lado = u * .62f
             val pe = Offset(tela.width * .68f, tela.height * .8f)
-            sombra(pe, lado * .86f, .24f)
+            sombra(pe, lado * .84f)
             desenharFigura(aberto, pe - Offset(0f, lado * .44f), lado)
-            sombra(Offset(tela.width * .28f, tela.height * .82f), u * .42f, .2f)
+            sombra(Offset(tela.width * .28f, tela.height * .816f), u * .36f)
         },
     )
     val lado = u * .58f

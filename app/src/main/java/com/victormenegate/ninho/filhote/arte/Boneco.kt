@@ -69,7 +69,7 @@ class Boneco(json: JSONObject) {
     private val lado: Float
     private val ossos = LinkedHashMap<String, Osso>()
     private val pecas: List<Peca>
-    private val primeiraDaCabeca: Int
+    private val depoisDoPescoco: Int
     private val repouso: Map<String, Junta>
 
     init {
@@ -97,7 +97,8 @@ class Boneco(json: JSONObject) {
             juntas.last().second += Forma(caminho, pincel(f), recorte, f.optDouble("alfa", 1.0).toFloat())
         }
         pecas = juntas.map { (osso, formas) -> Peca(osso, formas) }
-        primeiraDaCabeca = pecas.indexOfFirst { p -> generateSequence(p.osso) { it.pai }.any { it.nome == "cabeca" } }
+        val daCabeca = pecas.indices.filter { i -> generateSequence(pecas[i].osso) { it.pai }.any { it.nome == "cabeca" } }
+        depoisDoPescoco = if ("nuca" in ossos) daCabeca.last() + 1 else daCabeca.first()
         val r = json.getJSONObject("repouso")
         repouso = ossos.keys.associateWith { nome ->
             val j = r.optJSONObject(nome) ?: JSONObject()
@@ -204,8 +205,8 @@ class Boneco(json: JSONObject) {
     }
 
     /**
-     * A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. As figuras prontas só
-     * servem à tela: widget, aviso e figurinha saem dos traços, nítidos em qualquer tamanho.
+     * A roupa do pescoço entra atrás da cabeça ou, de costas, por cima da nuca; a da cabeça e a do rosto, por cima
+     * de tudo. As figuras prontas só servem à tela: widget, aviso e figurinha saem dos traços, nítidos em qualquer tamanho.
      */
     @Synchronized
     fun desenhar(
@@ -217,7 +218,7 @@ class Boneco(json: JSONObject) {
     ) {
         articular(tamanho, pose)
         pecas.forEachIndexed { i, p ->
-            if (i == primeiraDaCabeca) vestir(tela, roupas, noTronco = true)
+            if (i == depoisDoPescoco) vestir(tela, roupas, noTronco = true)
             val alfa = p.osso.alfa
             if (alfa <= .01f) return@forEachIndexed
             tela.save()
@@ -246,6 +247,7 @@ class Boneco(json: JSONObject) {
             val escala = r.largura / r.imagem.width
             tela.translate(r.x - r.largura / 2, r.y - r.imagem.height * escala / 2)
             tela.scale(escala, escala)
+            r.recorte?.let(tela::clipPath)
             tela.drawBitmap(r.imagem, 0f, 0f, pincelDaRoupa)
             tela.restore()
         }
@@ -263,10 +265,21 @@ class Boneco(json: JSONObject) {
     }
 }
 
-enum class Corpo(val id: String) { FRENTE("frente"), PERFIL("perfil"), DEITADO("deitado") }
+/** [maior] é o maior tamanho em que ele aparece assim, em fração da largura da tela. */
+enum class Corpo(val id: String, val maior: Float = 1f) {
+    FRENTE("frente"), PERFIL("perfil"), DEITADO("deitado"), COSTAS("costas", .7f), VINDO("vindo", .7f)
+}
 
-/** Uma roupa já posicionada: centro, largura e giro nas medidas do desenho, no espaço de [osso]. */
-class RoupaPosta(val imagem: Bitmap, val osso: String, val x: Float, val y: Float, val largura: Float, val graus: Float)
+/** Uma roupa já posicionada: centro, largura e giro nas medidas do desenho, no espaço de [osso]. [recorte] é nos pontos da imagem. */
+class RoupaPosta(
+    val imagem: Bitmap,
+    val osso: String,
+    val x: Float,
+    val y: Float,
+    val largura: Float,
+    val graus: Float,
+    val recorte: Path? = null,
+)
 
 private fun JSONArray.numero(i: Int) = getDouble(i).toFloat()
 private fun JSONArray.objetos() = List(length()) { getJSONObject(it) }

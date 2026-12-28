@@ -188,6 +188,88 @@ private val correndo = Encenacao(.52f, true, { Corpo.PERFIL }) { t ->
     this["orelha_d"].graus = 12 + 10 * onda(t, 1, .5f)
 }
 
+/** Em que ponto do galope está a perna de um [lado], de 0 (pousou) a 1. As duas não batem juntas: a direita vem logo atrás. */
+private fun daPerna(t: Float, lado: Int, atraso: Float = 0f) = (t - atraso - if (lado > 0) .24f else 0f).mod(1f)
+
+/** De costas, a perna que deixa o chão mostra a sola até dobrar e sumir debaixo dele. */
+private const val DEIXA_O_CHAO = .34f
+private const val SOLA_SOME = .74f
+private val solaSobe = Trilha(DEIXA_O_CHAO, 4f, .52f, -92f, SOLA_SOME, -128f)
+private val solaAltura = Trilha(DEIXA_O_CHAO, .5f, .48f, 1.06f, .62f, .9f, SOLA_SOME, .5f)
+private val pernaSobe = Trilha(0f, -14f, DEIXA_O_CHAO, 14f, SOLA_SOME, -84f, 1f, -14f)
+private val pernaAltura = Trilha(0f, .92f, DEIXA_O_CHAO, 1.04f, SOLA_SOME, .6f, 1f, .92f)
+private val coxaSobe = Trilha(0f, 2f, DEIXA_O_CHAO, 0f, .54f, -14f, .8f, -6f, 1f, 2f)
+private val maoSobe = Trilha(0f, -8f, .36f, 10f, .6f, -70f, .85f, -60f, 1f, -8f)
+
+/** Correndo para longe, visto de trás. */
+private val indo = Encenacao(.52f, true, { Corpo.COSTAS }) { t ->
+    val garupa = onda(t, 1, .1f)
+    val baque = onda(t, 1, .55f)
+    this["tudo"].y = -20 - 24 * onda(t, 1, .3f)
+    this["garupa"].graus = 4 * garupa
+    this["garupa"].y = -6 * baque
+    this["tronco"].graus = -2 * garupa
+    this["tronco"].y = 8 * baque
+    this["cabeca"].graus = -4 * garupa
+    this["cabeca"].y = 12 * baque
+    this["orelha_e"].graus = 12 + 26 * onda(t, 1, .62f)
+    this["orelha_d"].graus = -12 - 26 * onda(t, 1, .66f)
+    this["rabo"].graus = -46 + 46 * onda(t, 2)
+    for ((l, s) in LADOS) {
+        val p = daPerna(t, s)
+        val chuta = p > DEIXA_O_CHAO && p < SOLA_SOME
+        with(this["sola_$l"]) {
+            alfa = if (chuta) 1f else 0f
+            y = solaSobe.em(p)
+            sy = solaAltura.em(p)
+            sx = .8f + .25f * sy
+            graus = -6f * s
+        }
+        with(this["perna_$l"]) {
+            alfa = if (chuta) 0f else 1f
+            y = pernaSobe.em(p)
+            sy = pernaAltura.em(p)
+        }
+        this["coxa_$l"].y = coxaSobe.em(p)
+        this["mao_$l"].y = maoSobe.em(daPerna(t, s, .5f))
+    }
+}
+
+/** De frente, a perna pousa perto, o chão a leva para trás, ela dobra no ar e estica de novo. */
+private val bracoAltura = Trilha(0f, 1.08f, .36f, .95f, .56f, .6f, .72f, .66f, 1f, 1.08f)
+private val bracoDesce = Trilha(0f, 6f, .36f, -4f, .6f, -8f, 1f, 6f)
+private val bracoAbre = Trilha(0f, 0f, .36f, 2f, .6f, -9f, 1f, 0f)
+private val pataAltura = Trilha(0f, 1.08f, .36f, .96f, .56f, .82f, .78f, 1.1f, 1f, 1.08f)
+private val pataLargura = Trilha(0f, 1.12f, .36f, .97f, .6f, .94f, .84f, 1.12f, 1f, 1.12f)
+private val trasDesce = Trilha(0f, 8f, .36f, -12f, .6f, -70f, .85f, -50f, 1f, 8f)
+
+/** Correndo para cá. */
+private val vindo = Encenacao(.52f, true, { Corpo.VINDO }) { t ->
+    this["tudo"].y = -18 - 22 * onda(t, 1, .3f)
+    this["tronco"].graus = 3 * onda(t, 1, .1f)
+    this["tronco"].y = 6 * onda(t, 1, .55f)
+    this["cabeca"].graus = 4 * onda(t, 1, .16f)
+    this["cabeca"].y = 8 * onda(t, 1, .62f)
+    this["orelha_e"].graus = 20 + 18 * onda(t, 1, .62f)
+    this["orelha_d"].graus = -18 - 16 * onda(t, 1, .66f)
+    this["rabo"].graus = 54 * onda(t, 2)
+    for ((l, s) in LADOS) {
+        val p = daPerna(t, s)
+        val estica = bracoAltura.em(p)
+        with(this["braco_$l"]) {
+            sy = estica
+            y = bracoDesce.em(p)
+            graus = s * bracoAbre.em(p)
+        }
+        // A pata não encolhe com a perna.
+        with(this["pata_$l"]) {
+            sy = pataAltura.em(p) / estica
+            sx = pataLargura.em(p)
+        }
+        this["tras_$l"].y = trasDesce.em(daPerna(t, s, .5f))
+    }
+}
+
 private val pulo = Encenacao(1.1f, false) { t ->
     val agacha = janela(t, 0f, .26f, .12f)
     val voo = arco(t, .24f, .74f)
@@ -406,4 +488,6 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.EM_PE -> emPe
     Animacao.SENTAR_DE_PE -> sentarDePe
     Animacao.FAREJANDO -> farejando
+    Animacao.INDO -> indo
+    Animacao.VINDO -> vindo
 }

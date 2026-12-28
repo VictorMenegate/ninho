@@ -8,6 +8,7 @@ import com.victormenegate.ninho.filhote.brincar.Cabo
 import com.victormenegate.ninho.filhote.brincar.Fase
 import com.victormenegate.ninho.filhote.brincar.Lance
 import com.victormenegate.ninho.filhote.brincar.Vencedor
+import com.victormenegate.ninho.filhote.brincar.Vista
 import com.victormenegate.ninho.filhote.brincar.avancar
 import com.victormenegate.ninho.filhote.brincar.deformacao
 import com.victormenegate.ninho.filhote.brincar.forcaDaDica
@@ -82,6 +83,28 @@ class BrincarTest {
             assertEquals(Lance.QUICOU, lances.first())
             assertEquals(i + 1, j.buscas)
         }
+    }
+
+    @Test fun `ele vai de costas e volta de frente, sem ficar piscando`() {
+        for (gesto in gestos) {
+            var j = Busca().lancar(gesto)
+            val vistas = mutableListOf(j.vista)
+            while (!j.podeLancar) {
+                j = avancar(j, quadro).first
+                if (j.vista != vistas.last()) vistas += j.vista
+                assertTrue("${j.aparencia}", j.aparencia.largura in .65f..1f)
+            }
+            assertTrue("$gesto: $vistas", Vista.COSTAS in vistas && vistas.size <= 6)
+            assertEquals("$gesto: $vistas", Vista.FRENTE, vistas.last { it != null })
+        }
+    }
+
+    @Test fun `na meia-volta ele passa de lado`() {
+        val j = Busca(vista = Vista.FRENTE, vinhaDe = Vista.COSTAS)
+        assertEquals(listOf(Vista.COSTAS, Vista.LADO, Vista.FRENTE), listOf(.02f, .1f, .19f).map { j.copy(virou = it).aparencia.vista })
+        // De lado para o fundo é um giro só.
+        val curta = Busca(vista = Vista.COSTAS, vinhaDe = Vista.LADO)
+        assertEquals(listOf(Vista.LADO, Vista.COSTAS, Vista.COSTAS), listOf(.02f, .1f, .3f).map { curta.copy(virou = it).aparencia.vista })
     }
 
     @Test fun `com a bola no ar nao se lanca de novo`() {

@@ -64,6 +64,17 @@ class BrincarFotos : Fotos() {
         denovo("bolinha-rodada", 450)
     }
 
+    /** Uma busca inteira: vai de costas atrás da bola, morde, dá a meia-volta de lado e vem de frente com ela. */
+    @Test fun busca() {
+        montar { Bolinha() }
+        passar(800)
+        lancar(160f)
+        denovo("bolinha-indo", 700)
+        denovo("bolinha-mordendo", 700)
+        denovo("bolinha-virando", 300)
+        denovo("bolinha-vindo", 400)
+    }
+
     @Test fun bolinhaEsperando() {
         foto("bolinha-espera-roxo", Paleta.ROXO) {
             BolinhaConteudo(

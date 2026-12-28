@@ -61,6 +61,10 @@ class BonecoTest {
 
     @Test fun rolando() = conferir(Animacao.ROLAR, .45f)
 
+    @Test fun `de costas`() = conferir(Animacao.INDO, .5f)
+
+    @Test fun `correndo de frente`() = conferir(Animacao.VINDO, .1f)
+
     private companion object {
         const val LADO = 540
     }

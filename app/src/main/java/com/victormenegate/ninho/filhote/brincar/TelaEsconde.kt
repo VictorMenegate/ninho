@@ -91,6 +91,7 @@ import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -265,10 +266,10 @@ fun EscondeConteudo(
             Modifier.fillMaxSize().drawBehind {
                 for (p in postos) {
                     val largura = jardim.base * jardim.escala(p) * if (p.qual == Esconderijo.ARVORE) .7f else .98f
-                    sombra(jardim.chao(p) - Offset(0f, largura * .05f), largura, .2f)
+                    sombra(jardim.chao(p) - Offset(0f, largura * .05f), largura * .86f)
                 }
                 val pousou = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
-                if (noMeio) sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .8f * pousou, .2f * pousou)
+                if (noMeio) sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .62f * pousou, pousou)
             },
         )
 
@@ -453,7 +454,7 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
                 right = if (porCima || sentido > 0) size.width else beira + dentro,
                 bottom = if (porCima) topo + lado * .2f else size.height,
             ) {
-                if (!porCima) sombra(canto() + Offset(lado * (.5f + sentido * .2f), lado * CHAO), lado * .4f, .2f)
+                if (!porCima) sombra(canto() + Offset(lado * (.5f + sentido * .2f), lado * CHAO), lado * .4f)
                 this@drawWithContent.drawContent()
             }
         },
@@ -533,9 +534,6 @@ private fun Numero(texto: String, modifier: Modifier) {
     )
 }
 
-internal fun DrawScope.sombra(centro: Offset, largura: Float, forca: Float) =
-    drawOval(Color.Black.copy(alpha = forca), centro - Offset(largura / 2, largura * .11f), Size(largura, largura * .22f))
-
 /** Fecham como um olho: a fresta some para o meio. */
 private fun DrawScope.palpebras(quanto: Float, cor: Paleta) {
     if (quanto <= 0f) return
@@ -568,7 +566,7 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>, cor: Color) = 
         clipPath(fresta) {
             // A pálpebra faz sombra no alto da fresta.
             drawRect(Brush.verticalGradient(0f to GRAMA_NA_SOMBRA, .4f to GRAMA, startY = borda, endY = borda + size.height * .16f))
-            sombra(Offset(correndo(t()).first * size.width, size.height * PISA_NA_ESPIADA), size.width * .55f, .2f)
+            sombra(Offset(correndo(t()).first * size.width, size.height * PISA_NA_ESPIADA), size.width * .55f)
             this@drawWithContent.drawContent()
         }
         // Cílios saindo da beira de cima, abertos em leque e curvados para fora.

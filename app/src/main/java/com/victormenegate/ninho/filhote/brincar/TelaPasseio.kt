@@ -99,6 +99,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
@@ -319,7 +320,7 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
         // Passa da borda da tela: é uma casa em que ele cabe, e não uma de boneca.
         val chegada = naTela(trilha.comprimento) + lado.toPx() * .36f + casa * .4f
         if (chegada < size.width + casa / 2) {
-            sombra(Offset(chegada, pe - 2.dp.toPx()), casa * .84f, .2f)
+            sombra(Offset(chegada, pe - 2.dp.toPx()), casa * .8f)
             desenharFigura(casinha, Offset(chegada, pe - casa * .4f), casa)
         }
         trilha.coisas.forEachIndexed { i, coisa ->
@@ -350,7 +351,7 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
         }
         // A dele encolhe quando ele sobe.
         val aperto = 1 - (c.h / 400).coerceIn(0f, .5f)
-        sombra(Offset(meio, pe), lado.toPx() * .62f * aperto, .2f)
+        sombra(Offset(meio, pe), lado.toPx() * .6f * aperto)
     }
 }
 

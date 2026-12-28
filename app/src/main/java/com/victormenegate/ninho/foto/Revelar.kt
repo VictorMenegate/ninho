@@ -21,6 +21,7 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.figuraDe
+import com.victormenegate.ninho.tela.pecas.sombra
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -75,9 +76,7 @@ internal fun Canvas.desenharFundo(fundo: Bitmap, pose: PoseDaFoto, enquadre: Enq
     val topo = JANELA.top + JANELA.height() * .87f - fundo.height * .75f * escala
     drawBitmap(fundo, null, RectF(JANELA.left, topo, JANELA.right, topo + fundo.height * escala), Paint(Paint.FILTER_BITMAP_FLAG))
     val (x, y) = pisa(enquadre)
-    val largo = JANELA.width() * LADO * enquadre.zoom * pose.sombra
-    val sombra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 0, 0, 0) }
-    drawOval(RectF(x - largo / 2, y - largo * .08f, x + largo / 2, y + largo * .08f), sombra)
+    sombra(x, y, JANELA.width() * LADO * enquadre.zoom * pose.sombra * .84f)
 }
 
 internal fun Canvas.desenharMoldura(moldura: Moldura, minha: Paleta, outra: Paleta) {

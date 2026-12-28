@@ -105,6 +105,7 @@ import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -275,9 +276,7 @@ private fun Palco(
     Cenario(imagem(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            val largura = lado.toPx() * .74f
-            val alto = 26.dp.toPx()
-            drawOval(Color.Black.copy(alpha = .18f), Offset((size.width - largura) / 2, pe.toPx() - alto / 2), Size(largura, alto))
+            sombra(Offset(size.width / 2, (pe - lado * .008f).toPx()), lado.toPx() * .62f)
         },
     )
     val comida = prova.item?.let(contrato::item)?.takeIf { it.tipo == TipoDeItem.COMIDA }

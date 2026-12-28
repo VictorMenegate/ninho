@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Path
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -32,7 +33,7 @@ enum class Animacao(val id: String) {
     PARADO("parado"), FELIZ("feliz"), TRISTE("triste"), DORMINDO("dormindo"), COMENDO("comendo"),
     CARINHO("carinho"), CORRENDO("correndo"), PULO("pulo"), SACUDIR("sacudir"), SENTAR("sentar"),
     PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"), EM_PE("em-pe"), SENTAR_DE_PE("sentar-de-pe"),
-    FAREJANDO("farejando"),
+    FAREJANDO("farejando"), INDO("indo"), VINDO("vindo"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -168,6 +169,9 @@ private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
     this["rosto"].x += 5 * x
     this["rosto"].y += 4 * y
     this["cabeca"].graus += 4 * x
+    // De costas não há olhos: quem mostra o rumo é a cabeça toda.
+    this["nuca"].x += 24 * x
+    this["nuca"].y += 36 * y
 }
 
 private val PUPILAS = arrayOf("pupila_e", "pupila_d")
@@ -178,7 +182,7 @@ private class Caimento(val x: Float, val y: Float, val largura: Float, val graus
 private val NA_BOCA = Offset(384f, 274f)
 private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f)
 
-/** Medidas na cabeça em pé; servem para os três corpos, que dividem a mesma cabeça. */
+/** Medidas na cabeça em pé; servem para todos os corpos. De costas é a mesma cabeça, com o lado trocado. */
 private val NA_CABECA = mapOf(
     "flor" to Caimento(286f, 92f, 96f, -14f),
     "laco" to Caimento(430f, 84f, 132f, 14f),
@@ -190,6 +194,10 @@ private val NA_CABECA = mapOf(
 
 private val ALTOS = setOf("festa", "gorro", "coroa")
 
+/** O que só se vê de frente: a volta da gravata some no pelo da nuca. */
+private val SO_DE_FRENTE = setOf("oculos", "gravata")
+private const val MEIO_DA_CABECA = 361f
+
 /** Onde o [retratoDoFilhote] começa, em fração do quadro: com chapéu alto ele o ocupa inteiro. */
 fun altoDele(vestindo: Map<Lugar, String>) = if (vestindo[Lugar.CABECA] in ALTOS) 0f else ALTO_DELE
 
@@ -197,7 +205,27 @@ private val NO_PESCOCO = mapOf(
     Corpo.FRENTE to Caimento(342f, 350f, 290f),
     Corpo.PERFIL to Caimento(536f, 428f, 240f, -10f),
     Corpo.DEITADO to Caimento(388f, 592f, 290f),
+    Corpo.COSTAS to Caimento(335f, 419f, 250f),
+    Corpo.VINDO to Caimento(335f, 420f, 262f),
 )
+
+/**
+ * De costas só se vê a volta do pescoço: a ponta do lenço e a do cachecol caem no peito. Até que altura da imagem vai
+ * a volta, nos lados e no meio.
+ */
+private val VOLTA = mapOf("bandana-azul" to (.22f to .345f), "bandana-roxa" to (.22f to .345f), "cachecol" to (.45f to .53f))
+
+private fun soAVolta(item: String, imagem: Bitmap): Path? {
+    val (lados, meio) = VOLTA[item] ?: return null
+    val largura = imagem.width.toFloat()
+    val altura = imagem.height
+    return Path().apply {
+        lineTo(largura, 0f)
+        lineTo(largura, altura * lados)
+        quadTo(largura / 2, altura * (2 * meio - lados), 0f, altura * lados)
+        close()
+    }
+}
 
 private val imagens = HashMap<String, Bitmap>()
 
@@ -213,9 +241,16 @@ private fun imagemDe(contexto: Context, item: String) = synchronized(imagens) {
 }
 
 private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, String>, segurando: String?): List<RoupaPosta> = buildList {
+    val deCostas = corpo == Corpo.COSTAS
     for ((lugar, item) in vestindo) {
-        val c = if (lugar == Lugar.PESCOCO) NO_PESCOCO.getValue(corpo) else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
-        add(RoupaPosta(imagemDe(contexto, item), if (lugar == Lugar.PESCOCO) "tronco" else "cabeca", c.x, c.y, c.largura, c.graus))
+        if (deCostas && item in SO_DE_FRENTE) continue
+        val imagem = imagemDe(contexto, item)
+        if (lugar == Lugar.PESCOCO) {
+            NO_PESCOCO.getValue(corpo).run { add(RoupaPosta(imagem, "tronco", x, y, largura, graus, if (deCostas) soAVolta(item, imagem) else null)) }
+            continue
+        }
+        val c = NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
+        add(RoupaPosta(imagem, "cabeca", if (deCostas) 2 * MEIO_DA_CABECA - c.x else c.x, c.y, c.largura, if (deCostas) -c.graus else c.graus))
     }
-    if (segurando != null) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
+    if (segurando != null && !deCostas) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
 }

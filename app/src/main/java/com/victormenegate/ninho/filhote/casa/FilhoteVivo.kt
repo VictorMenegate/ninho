@@ -53,6 +53,7 @@ import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
@@ -179,18 +180,7 @@ fun FilhoteVivo(
     // ---- desenho ----
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            val aperto = 1 - .28f * pulo.value
-            val sombra = Size(size.width * .74f * aperto, size.width * .12f * aperto)
-            val meio = Offset(size.width / 2, size.height * (CHAO - .008f))
-            scale(1f, sombra.height / sombra.width, meio) {
-                drawCircle(
-                    Brush.radialGradient(
-                        0f to Color.Black.copy(alpha = .4f), .65f to Color.Black.copy(alpha = .24f), 1f to Color.Transparent,
-                        center = meio, radius = sombra.width / 2,
-                    ),
-                    sombra.width / 2, meio,
-                )
-            }
+            sombra(Offset(size.width / 2, size.height * (CHAO - .008f)), size.width * .62f * (1 - .28f * pulo.value))
         },
     )
 

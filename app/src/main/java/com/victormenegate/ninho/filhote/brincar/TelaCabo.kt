@@ -79,6 +79,7 @@ import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -188,9 +189,7 @@ fun CaboConteudo(
         if (vencedor == Vencedor.PESSOA) ConfeteNoFundo()
         Spacer(
             Modifier.fillMaxSize().drawBehind {
-                val pe = peDele()
-                val largura = size.width * CAO * .72f
-                drawOval(Color.Black.copy(alpha = .18f), pe - Offset(largura / 2, largura * .09f), Size(largura, largura * .18f))
+                sombra(peDele() - Offset(0f, size.width * CAO * .008f), size.width * CAO * .66f)
             },
         )
 

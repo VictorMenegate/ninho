@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,8 +51,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
-import kotlin.math.abs
-import kotlin.math.sin
+import com.victormenegate.ninho.tela.pecas.sombra
 
 @Composable
 fun TelaBolinha(s: Sessao.Juntos, nav: Navegador) =
@@ -144,16 +144,31 @@ fun BolinhaConteudo(
         // ---- sombras ----
         Spacer(
             Modifier.fillMaxSize().drawBehind {
-                fun sombra(centro: Offset, largura: Float, forca: Float) =
-                    drawOval(Color.Black.copy(alpha = forca), centro - Offset(largura / 2, largura * .11f), Size(largura, largura * .22f))
-                sombra(size.projetar(jogo.caoX, jogo.caoZ), size.width * CAO * .62f * escalaEm(jogo.caoZ), .18f)
+                sombra(size.projetar(jogo.caoX, jogo.caoZ, .006f), size.width * CAO * .56f * escalaEm(jogo.caoZ))
                 if (jogo.fase != Fase.VOLTANDO) {
                     val b = jogo.bola
                     val onde = if (jogo.podeLancar) Offset(naMao().x, size.projetar(0f, 0f).y) else size.projetar(b.x, b.z)
-                    sombra(onde, size.width * BOLA * escalaEm(if (jogo.podeLancar) 0f else b.z) * (1 - b.h * .5f).coerceAtLeast(.4f), .24f)
+                    sombra(onde, size.width * BOLA * .8f * escalaEm(if (jogo.podeLancar) 0f else b.z) * (1 - b.h * .5f).coerceAtLeast(.4f))
                 }
             },
         )
+
+        // ---- a bola: por trás dele quando está mais longe, e quando ele está de costas para nós ----
+        fun DrawScope.desenharBola() {
+            val b = jogo.bola
+            val e = if (jogo.podeLancar) 1f else escalaEm(b.z)
+            val chao = if (jogo.podeLancar) naMao() else size.projetar(b.x, b.z, b.h)
+            val (sx, sy) = if (jogo.podeLancar) 1f to 1f else deformacao(b)
+            val l = size.width * BOLA * e
+            // Encosta no chão pela base, para o amasso não flutuar.
+            val centro = chao - Offset(0f, l * sy / 2)
+            drawContext.canvas.save()
+            drawContext.transform.scale(sx, sy, centro)
+            desenharFigura(bola, centro, l, if (jogo.podeLancar) 0f else (b.z + b.x) * 900)
+            drawContext.canvas.restore()
+        }
+        fun longe() = jogo.fase == Fase.BUSCANDO && (jogo.bola.z > jogo.caoZ || jogo.vista == Vista.COSTAS)
+        Spacer(Modifier.fillMaxSize().drawBehind { if (longe()) desenharBola() })
 
         // ---- ele ----
         CamadaDe(patio.atras, Modifier.fillMaxSize())
@@ -162,8 +177,12 @@ fun BolinhaConteudo(
                 when (jogo.fase) {
                     Fase.NA_MAO -> Animacao.FELIZ
                     Fase.FESTEJANDO -> Animacao.PULO
-                    Fase.BUSCANDO -> if (jogo.tempo < .2f) Animacao.PARADO else Animacao.CORRENDO
-                    Fase.VOLTANDO -> Animacao.CORRENDO
+                    Fase.BUSCANDO, Fase.VOLTANDO -> when (jogo.aparencia.vista) {
+                        null -> Animacao.PARADO
+                        Vista.COSTAS -> Animacao.INDO
+                        Vista.LADO -> Animacao.CORRENDO
+                        Vista.FRENTE -> Animacao.VINDO
+                    }
                 }
             }
         }
@@ -175,38 +194,24 @@ fun BolinhaConteudo(
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(lado).graphicsLayer {
                 val pe = tela.projetar(jogo.caoX, jogo.caoZ)
                 val e = escalaEm(jogo.caoZ)
+                val (vista, largura) = jogo.aparencia
                 transformOrigin = TransformOrigin(.5f, CHAO)
                 translationX = pe.x - size.width / 2
-                translationY = pe.y - size.height * CHAO
-                // Galope em quadros parados não anima: o sacolejo vem daqui.
-                if (animacao == Animacao.CORRENDO) translationY -= abs(sin(jogo.tempo * 13f)) * size.height * .05f * e
-                scaleX = if (animacao == Animacao.CORRENDO && !jogo.paraDireita) -e else e
+                // Na meia-volta ele dá um pulinho.
+                translationY = pe.y - size.height * CHAO - (1 - largura) * size.height * .16f * e
+                scaleX = if (vista == Vista.LADO && !jogo.paraDireita) -e * largura else e * largura
                 scaleY = e
+                if (vista == Vista.COSTAS || vista == Vista.FRENTE) rotationZ = 7 * jogo.rumo
             },
             filhote.vestindo,
             buscas,
+            // Correndo ele olha para onde vai, e abaixa a cabeça para morder a bola.
+            olhar = { Offset(jogo.rumo * 1.4f, if (jogo.mordendo) 1f else 0f) },
             segurando = if (naBoca) "bolinha" else null,
         )
 
-        // ---- bola ----
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                val b = jogo.bola
-                val raio = size.width * BOLA / 2
-                // Na volta quem leva é ele, na boca.
-                if (jogo.fase == Fase.VOLTANDO) return@drawBehind
-                val e = if (jogo.podeLancar) 1f else escalaEm(b.z)
-                val chao = if (jogo.podeLancar) naMao() else size.projetar(b.x, b.z, b.h)
-                val (sx, sy) = if (jogo.podeLancar) 1f to 1f else deformacao(b)
-                val l = raio * 2 * e
-                // Encosta no chão pela base, para o amasso não flutuar.
-                val centro = chao - Offset(0f, l * sy / 2)
-                drawContext.canvas.save()
-                drawContext.transform.scale(sx, sy, centro)
-                desenharFigura(bola, centro, l, if (jogo.podeLancar) 0f else (b.z + b.x) * 900)
-                drawContext.canvas.restore()
-            },
-        )
+        // Na volta quem leva a bola é ele, na boca.
+        Spacer(Modifier.fillMaxSize().drawBehind { if (!longe() && jogo.fase != Fase.VOLTANDO) desenharBola() })
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
         // ---- dica ----

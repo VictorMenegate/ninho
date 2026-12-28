@@ -42,8 +42,9 @@ class FilhoteFotos {
             listOf("bandana-azul", "bandana-roxa", "gravata", "cachecol").map { Lugar.PESCOCO to it }
         folha("roupas", itens.chunked(5).map { l -> l.map { retratoDoFilhote(app, Animacao.PARADO, mapOf(it), 360) } })
         val tudo = mapOf(Lugar.CABECA to "gorro", Lugar.ROSTO to "oculos", Lugar.PESCOCO to "cachecol")
-        folha("vestido", listOf(listOf(Animacao.CORRENDO, Animacao.DORMINDO, Animacao.PUXAR).map { retratoDoFilhote(app, it, tudo, 360) }))
-        folha("segurando", listOf(listOf(Animacao.CORRENDO, Animacao.PARADO, Animacao.PUXAR).map { retratoDoFilhote(app, it, emptyMap(), 360, .1f, "bolinha") }))
+        folha("vestido", listOf(listOf(Animacao.CORRENDO, Animacao.DORMINDO, Animacao.PUXAR, Animacao.INDO, Animacao.VINDO).map { retratoDoFilhote(app, it, tudo, 360) }))
+        folha("de-costas", itens.chunked(5).map { l -> l.map { retratoDoFilhote(app, Animacao.INDO, mapOf(it), 360) } })
+        folha("segurando", listOf(listOf(Animacao.CORRENDO, Animacao.PARADO, Animacao.PUXAR, Animacao.VINDO).map { retratoDoFilhote(app, it, emptyMap(), 360, .1f, "bolinha") }))
     }
 
     @Test fun `o que nao se repete termina onde o parado comeca`() {
