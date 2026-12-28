@@ -73,6 +73,16 @@ describe('convites', () => {
     expect((await db.doc('convites/111111').get()).get('dono')).toBe('beto');
   });
 
+  it('quem aceita não apaga o código vencido que outra pessoa pegou', async () => {
+    const t0 = 1_000_000_000_000;
+    await criarConvite(db, beto, t0, () => '111111');
+    const depois = t0 + VALIDADE_MS;
+    await criarConvite(db, caio, depois, () => '111111');
+    await criarConvite(db, ana, depois, () => '222222');
+    await aceitarConvite(db, beto, '222222', undefined, depois);
+    expect((await db.doc('convites/111111').get()).get('dono')).toBe('caio');
+  });
+
   it('não toma o código ativo de outra pessoa', async () => {
     const codigos = ['111111', '111111', '333333'];
     const gerar = () => codigos.shift()!;

@@ -72,7 +72,8 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
     if (o.get('casalId')) return { motivo: 'codigo-invalido' };
 
     const casal = db.collection('casais').doc();
-    const meuConvite = u!.get('convite') as string | undefined;
+    const ultimo = u!.get('convite') as string | undefined;
+    const meuConvite = ultimo ? await tx.get(db.doc(`convites/${ultimo}`)) : undefined;
     tx.create(casal, {
       membros: [dono, eu.uid],
       nomes: { [dono]: c!.get('nome'), [eu.uid]: eu.nome },
@@ -87,7 +88,8 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
     tx.set(outro, { casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
     tx.set(meu, { nome: eu.nome, casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
     tx.delete(convite);
-    if (meuConvite) tx.delete(db.doc(`convites/${meuConvite}`));
+    // Vencido, o código pode já ser de outra pessoa.
+    if (meuConvite?.get('dono') === eu.uid) tx.delete(meuConvite!.ref);
     tx.delete(minhasTentativas);
     return { casalId: casal.id };
   });

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,7 +103,8 @@ fun TelaConectar() {
     LaunchedEffect(venceEm) {
         agora = SystemClock.elapsedRealtime()
         while (agora < venceEm) {
-            delay(min(venceEm - agora, 60_000))
+            // De segundo em segundo: com o celular dormindo a espera para, e quem volta no dia seguinte veria valendo um código vencido.
+            delay(min(venceEm - agora, 1_000))
             agora = SystemClock.elapsedRealtime()
         }
     }
@@ -252,7 +254,7 @@ private fun ColumnScope.Mandar(
         val lado = min(min(maxWidth, maxHeight - 40.dp), 320.dp).coerceAtLeast(0.dp)
         Box(Modifier.padding(top = 40.dp).size(lado)) {
             FilhoteAnimado(Animacao.PARADO, Modifier.fillMaxSize())
-            if (codigo != null) Espera(Modifier.align(Alignment.TopCenter).offset(y = (-34).dp))
+            if (codigo != null) Espera(Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = (-34).dp))
         }
     }
     if (codigo != null || ocupado) BotaoGordo("Compartilhar", aoCompartilhar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar, ligado = codigo != null)
