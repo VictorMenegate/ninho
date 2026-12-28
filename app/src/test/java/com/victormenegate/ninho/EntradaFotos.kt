@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.victormenegate.ninho.ajustes.AjustesConteudo
+import com.victormenegate.ninho.ajustes.Avisos
+import com.victormenegate.ninho.ajustes.BateriaConteudo
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.WidgetsConteudo
 import com.victormenegate.ninho.desenho.Carimbo
@@ -142,7 +144,7 @@ class EntradaFotos : Fotos() {
         var ligados by mutableStateOf(true)
         foto("ajustes-sons", Paleta.ROXO) {
             AjustesConteudo(
-                beto, "Paçoca", emptyMap(), 3, true, false, null, {}, {}, {}, {}, {}, {},
+                beto, "Paçoca", emptyMap(), 3, Avisos.NA_HORA, false, null, {}, {}, {}, {}, {}, {},
                 sons = ligados, mudo = true, aoLigarSons = { ligados = it },
             )
         }
@@ -155,6 +157,10 @@ class EntradaFotos : Fotos() {
 
     @Test fun widgets() = foto("ajustes-widgets") {
         Surface { ConteudoDaFolha("Na tela inicial") { WidgetsConteudo(setOf(WidgetDoApp.DESENHO), true) {} } }
+    }
+
+    @Test fun bateria() = foto("ajustes-bateria", Paleta.ROXO) {
+        Surface { ConteudoDaFolha("Para chegar na hora") { BateriaConteudo {} } }
     }
 
     @Test fun esperando() = foto("esperando") { Esperando("Saindo…") }

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.ajustes.Avisos
+import com.victormenegate.ninho.ajustes.FolhaDaBateria
 import com.victormenegate.ninho.ajustes.FolhaDosWidgets
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.lembrarAparelho
@@ -89,11 +91,12 @@ fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador, chegou: Boolean = false) {
     val aparelho = lembrarAparelho()
     var pondoWidget by rememberSaveable { mutableStateOf(false) }
     if (pondoWidget) FolhaDosWidgets(aparelho) { pondoWidget = false }
+    FolhaDaBateria(aparelho)
     DesenhosConteudo(
         s = s,
         desenhos = recentes,
         semWidget = WidgetDoApp.DESENHO !in aparelho.postos,
-        podeAtrasar = !aparelho.avisaNaHora,
+        avisos = aparelho.avisos,
         aoVoltar = nav::voltar,
         aoDesenhar = { nav.abrir(Rota.DESENHAR) },
         aoPorWidget = { pondoWidget = true },
@@ -109,7 +112,7 @@ fun DesenhosConteudo(
     s: Sessao.Juntos,
     desenhos: List<DesenhoGuardado>?,
     semWidget: Boolean,
-    podeAtrasar: Boolean,
+    avisos: Avisos,
     aoVoltar: () -> Unit,
     aoDesenhar: () -> Unit,
     aoPorWidget: () -> Unit,
@@ -150,8 +153,9 @@ fun DesenhosConteudo(
                 if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {
                     Dica(R.drawable.obj_moldura, "Na tela inicial", "Pôr", aoPorWidget)
                 }
-                if (podeAtrasar) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Dica(R.drawable.obj_envelope, "Avisos na hora", "Ligar", aoLigarAvisos)
+                if (avisos != Avisos.NA_HORA) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (avisos == Avisos.DESLIGADOS) Dica(R.drawable.obj_envelope, "Avisos", "Ligar", aoLigarAvisos)
+                    else Dica(R.drawable.obj_envelope, "Avisos mais rápidos", "Quero", aoLigarAvisos)
                 }
                 itemsIndexed(resto, key = { _, d -> d.id }) { i, d ->
                     Foto(s, d, INCLINACOES[i % INCLINACOES.size]) { aberto = d.id }
