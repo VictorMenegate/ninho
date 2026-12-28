@@ -15,8 +15,10 @@ osso("coxa_e", (192, 610), "tudo")
 osso("coxa_d", (2 * EIXO - 192, 610), "tudo")
 osso("braco_e", (278, 450), "tronco")
 osso("braco_d", (2 * EIXO - 278, 450), "tronco")
-osso("patinha", (250, 470), "tronco")
-osso("sombra_da_pata", (262, 536), "patinha")
+osso("patinha_e", (250, 470), "tronco")
+osso("sombra_da_pata_e", (262, 536), "patinha_e")
+osso("patinha_d", (2 * EIXO - 250, 470), "tronco")
+osso("sombra_da_pata_d", (2 * EIXO - 262, 536), "patinha_d")
 
 # ---- rabo: uma pluma erguida ----
 rabo = [(180, 584), (136, 574), (100, 548), (72, 510), (44, 474), (16, 470), (0, 500), (0, 544), (20, 588), (58, 622), (108, 640), (170, 642)]
@@ -41,16 +43,18 @@ d.peca("tronco", "tronco", tronco, PELO, [(1.2, 7.6)], guias=[(216, 320, 118), (
 
 pernas(d, [(271, 424), (305, 440), (329, 470), (339, 512), (335, 548), (323, 584), (317, 614), (271, 628), (221, 624), (200, 606), (211, 580), (220, 540), (228, 498), (241, 454)], "braco_e")
 
-# ---- a pata oferecida, no lugar do braço esquerdo ----
-f("sombra_da_pata", elipse(262, 536, 92, 92), roda(262, 536, 92, (0, "#A5602CCC"), (.5, "#BE723677"), (1, "#C9864500")))
+# ---- a pata oferecida, no lugar do braço ----
+f("sombra_da_pata_e", elipse(262, 536, 92, 92), roda(262, 536, 92, (0, "#A5602CCC"), (.5, "#BE723677"), (1, "#C9864500")))
 erguido = [(300, 414), (252, 410), (204, 422), (166, 436), (140, 462), (146, 500), (178, 516), (212, 534), (250, 548), (290, 540), (312, 508), (320, 456)]
-d.peca("patinha", "patinha", erguido, linha(140, 440, 330, 470, (0, CLARO), (.34, "#F8CF95"), (.66, "#EDB46F"), (1, "#E2A15900")),
+d.peca("patinha_e", "patinha_e", erguido, linha(140, 440, 330, 470, (0, CLARO), (.34, "#F8CF95"), (.66, "#EDB46F"), (1, "#E2A15900")),
        junto=[(9.6, 5.4)], guias=[(280, 440, 170), (200, 480, 160)], semente=2)
-f("patinha", forma([(186, 420), (158, 402), (122, 404), (98, 430), (96, 466), (114, 498), (148, 510), (184, 500), (204, 464)]),
+f("patinha_e", forma([(186, 420), (158, 402), (122, 404), (98, 430), (96, 466), (114, 498), (148, 510), (184, 500), (204, 464)]),
   linha(98, 400, 194, 510, (0, BORDA), (.5, "#FFE6BC"), (1, "#F6C684")))
-f("patinha", elipse(156, 468, 22, 18, -10), ALMOFADA)
+f("patinha_e", elipse(156, 468, 22, 18, -10), ALMOFADA)
 for x, y in ((118, 462), (125, 437), (148, 425), (173, 431)):
-    f("patinha", elipse(x, y, 9.5, 8.6), ALMOFADA)
+    f("patinha_e", elipse(x, y, 9.5, 8.6), ALMOFADA)
+for parte in ("sombra_da_pata", "patinha"):
+    d.espelhar(f"{parte}_e", f"{parte}_d", EIXO)
 
 peito(d)
 cabeca(d, "tronco", [EIXO - MEIO, 12, 0, MEIO, 290, CABECA / CORPO], de_frente=True)

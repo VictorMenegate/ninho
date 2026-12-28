@@ -47,6 +47,8 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   encenação move a cabeça e o tronco; o atraso, o balanço que passa do ponto e o assentar saem da conta, então não
   desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
   peito e da cabeça não têm osso próprio e não balançam.
+- **Pata erguida é outro desenho** (`patinha_e` e `patinha_d`, iguais), de sola para cá: girada, a perna sumiria atrás da coxa.
+  `erguerPata` e `abanarPata` trocam o `braco` por ela com a pata ainda embaixo, onde os dois se parecem.
 - **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
   patas da frente no mesmo ponto do chão, o meio da cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
   animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula. Para o de

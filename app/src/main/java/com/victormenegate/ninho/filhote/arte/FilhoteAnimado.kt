@@ -48,7 +48,7 @@ enum class Animacao(val id: String) {
 private const val PASSO_NS = 10_000_000L
 
 /** Em quantos segundos a pose antiga vira a nova quando a animação muda. Sem isso a cabeça pularia de lugar. */
-private const val PASSAGEM = .24f
+internal const val PASSAGEM = .24f
 
 /** Do carinho ele volta devagar: a mão foi embora, mas ainda está bom. */
 private const val PASSAGEM_DO_CARINHO = .55f

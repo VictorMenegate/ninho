@@ -30,38 +30,35 @@ internal val dancar = Encenacao(2f, true) { t ->
     if (t !in .62f..<.94f) olhos("contente")
 }
 
-/** A pata da esquerda, no alto e para fora, à altura em que a outra fica quando gira. */
-internal fun Pose.abanarPata(f: Float) {
-    erguerPata(f, -30 * f)
-    with(this["patinha"]) {
-        x = -30 * f
-        y = -74 * f
+/** Uma pata no alto e para fora. */
+internal fun Pose.abanarPata(l: Lado, f: Float) {
+    erguerPata(l, f, -30 * f)
+    val subiu = rampa(f, VIRA_PATINHA, 1f)
+    with(this[l.patinha]) {
+        x += 30 * l.s * subiu
+        y = -74 * subiu
         sx *= 1.12f
         sy *= 1.12f
     }
 }
 
-/** Uma pata para o alto, para o lado dela: -1 é a esquerda do desenho. */
-private fun passo(lado: Int) = Encenacao(.5f, false) { t ->
+/** Uma pata para o alto, e ele vai para o lado dela. */
+private fun passo(l: Lado) = Encenacao(.5f, false) { t ->
     val f = janela(t, 0f, 1f, .3f)
-    this["tudo"].x = 34f * lado * f
+    this["tudo"].x = 34f * l.s * f
     this["tudo"].y = -30 * arco(t, .05f, .8f)
     esmagar(.07f * janela(t, .72f, 1f, .1f) - .03f * f)
-    this["tronco"].graus = 9f * lado * f
-    this["cabeca"].graus = -13f * lado * f
+    this["tronco"].graus = 9f * l.s * f
+    this["cabeca"].graus = -13f * l.s * f
     this["cabeca"].y = -8 * f
-    if (lado < 0) abanarPata(f)
-    else with(this["braco_d"]) {
-        graus = -66 * f
-        y = -34 * f
-    }
+    abanarPata(l, f)
     this["rabo"].graus = 30 * onda(t, 2)
     orelhas(20 * f)
     olhos("contente")
 }
 
-internal val passoE = passo(-1)
-internal val passoD = passo(1)
+internal val passoE = passo(ESQUERDA)
+internal val passoD = passo(DIREITA)
 
 /** As duas patas para o alto, no pulo. */
 internal val passoAlto = Encenacao(.5f, false) { t ->
@@ -69,9 +66,7 @@ internal val passoAlto = Encenacao(.5f, false) { t ->
     this["tudo"].y = -76 * arco(t, .04f, .82f)
     esmagar(.1f * janela(t, .74f, 1f, .1f) - .06f * f)
     this["cabeca"].y = -10 * f
-    abanarPata(f)
-    this["braco_d"].graus = -62 * f
-    this["braco_d"].y = -26 * f
+    for (l in LADOS) abanarPata(l, f)
     this["rabo"].graus = 34 * onda(t, 2)
     orelhas(26 * f)
     olhos("contente")

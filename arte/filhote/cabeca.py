@@ -103,7 +103,7 @@ class Desenho:
     def pronto(self, **repouso):
         nomes = [o["id"] for o in self.ossos]
         escondidos = {f"{n}_{l}": {"alfa": 0} for n in OLHARES[1:] for l in "ed"}
-        escondidos |= {n: {"alfa": 0} for n in ("boca_triste", "patinha", "lambida") if n in nomes}
+        escondidos |= {n: {"alfa": 0} for n in ("boca_triste", "patinha_e", "patinha_d", "lambida") if n in nomes}
         escondidos |= {f"palpebra_{l}": {"sy": 0} for l in "ed"}
         return {"quadro": [-70, -68, 800], "ossos": self.ossos, "formas": self.formas, "repouso": {**escondidos, **repouso}}
 

@@ -20,7 +20,7 @@ FECHADA = {"queixo": {"y": -34, "sy": .55}, "lingua": {"alfa": 0}}
 poses = [
     (frente, {}),
     (frente, {"cabeca": {"graus": 12, "y": 24}, "queixo": {"alfa": 0}, "palpebra_e": {"sy": .5, "graus": -16}, "palpebra_d": {"sy": .5, "graus": 16}, "testa_e": {"graus": -18, "y": -4}, "testa_d": {"graus": 18, "y": -4}, "orelha_e": {"graus": -10}, "orelha_d": {"graus": 12}}),
-    (frente, {"braco_e": {"alfa": 0}, "patinha": {"alfa": 1}, "cabeca": {"graus": 5}}),
+    (frente, {"braco_e": {"alfa": 0}, "patinha_e": {"alfa": 1}, "cabeca": {"graus": 5}}),
     (perfil, {}),
     (perfil, {"frente": {"graus": -58}, "frente_canela": {"graus": 20}, "frente_longe": {"graus": -40}, "tras": {"graus": 48}, "tras_canela": {"graus": 26}, "tras_longe": {"graus": 34}, "tronco": {"y": -34, "graus": -4}, "rabo": {"graus": -14}, "orelha_e": {"graus": 26}, "orelha_d": {"graus": 20}}),
     (deitado, {}),

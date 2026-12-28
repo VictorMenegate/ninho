@@ -14,12 +14,6 @@ private val NUMA_VOLTA = arrayOf(Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo
 private fun Pose.darAVolta(corpo: Corpo, graus: Float, empe: Float) =
     girar(corpo, graus, graus - quarto(graus) * 90, quarto(graus) % 4 == 3, empe)
 
-/** Uma pata para o alto, a da direita do desenho. A da esquerda é [abanarPata]. */
-private fun Pose.abanarADireita(f: Float) = with(this["braco_d"]) {
-    graus = -64 * f
-    y = -32 * f
-}
-
 // ---- nível novo ----
 
 /** Quando ele sai do chão e quando cai, em segundos: a música do nível é acertada pelo salto, e o confete, pela queda. */
@@ -76,8 +70,8 @@ internal val festa = Encenacao(FESTA, true, corpoNaFesta, refrao = FESTA_SENTOU 
         graus = -26f * l.s * voa - 4f * l.s * esta
         y = -18 * voa - 44 * esta
     }
-    if (esquerda > 0) abanarPata(esquerda)
-    if (direita > 0) abanarADireita(direita)
+    if (esquerda > 0) abanarPata(ESQUERDA, esquerda)
+    if (direita > 0) abanarPata(DIREITA, direita)
     for (l in LADOS) this[l.coxa].y = -10 * voa
     this["frente"].graus = -44 * voa
     this["frente_longe"].graus = -30 * voa
@@ -112,8 +106,7 @@ internal val vitoria = Encenacao(VITORIA, false, parada = .97f / VITORIA) { t ->
     this["tronco"].graus = 1.5f * vaivem(s, .03f, .26f, 2, .06f)
     this["cabeca"].y = vitoriaCabeca.em(s)
     this["cabeca"].graus = -6 * patas + 5 * vaivem(s, .3f, 1.1f, 2, .15f)
-    abanarPata(patas)
-    abanarADireita(patas)
+    for (l in LADOS) abanarPata(l, patas)
     for (l in LADOS) this[l.coxa].y = -9 * janela(s, .26f, .8f, .1f)
     this["rabo"].graus = 28 * vaivem(s, 0f, VITORIA, 5, .15f)
     this["queixo"].sy = 1 + .12f * patas

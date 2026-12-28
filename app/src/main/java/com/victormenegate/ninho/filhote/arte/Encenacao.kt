@@ -128,15 +128,21 @@ internal class Lado(val s: Int, l: String) {
     val coxa = "coxa_$l"
     val pe = "pe_$l"
     val mao = "mao_$l"
+    val patinha = "patinha_$l"
     val tras = "tras_$l"
     val orelha = "orelha_$l"
     val aberto = "aberto_$l"
     val pupila = "pupila_$l"
     val palpebra = "palpebra_$l"
     val testa = "testa_$l"
+
+    /** A patinha apontada para baixo, onde está a pata do braço: é dali que ela sobe, e é ali que ela some. */
+    val pataNoChao = Junta(x = -22f * s, graus = 82f * s, sx = .94f, sy = .94f, alfa = 0f)
 }
 
-internal val LADOS = arrayOf(Lado(-1, "e"), Lado(1, "d"))
+internal val ESQUERDA = Lado(-1, "e")
+internal val DIREITA = Lado(1, "d")
+internal val LADOS = arrayOf(ESQUERDA, DIREITA)
 
 private val DESENHOS_DE_OLHO = arrayOf("aberto", "contente", "fechado", "coracao")
 internal val OLHOS_E = Array(DESENHOS_DE_OLHO.size) { "${DESENHOS_DE_OLHO[it]}_e" }
@@ -636,19 +642,24 @@ private fun sentando(corpos: Corpos) = Encenacao(1.2f, false, corpos) { t ->
 private val sentar = sentando(Corpos(Corpo.FRENTE, .13f to Corpo.PERFIL, .5f to Corpo.FRENTE))
 private val sentarDePe = sentando(Corpos(Corpo.PERFIL, .5f to Corpo.FRENTE))
 
-/** A pata da esquerda do desenho, de sola para cá. Só girada, a perna sumiria atrás da coxa. */
-internal fun Pose.erguerPata(quanto: Float, graus: Float) {
+/** Com a pata erguida até aqui, o braço dá lugar à patinha. */
+internal const val VIRA_PATINHA = .35f
+
+/** Uma pata de sola para cá, com [graus] a mais para fora. Só girada, a perna sumiria atrás da coxa. */
+internal fun Pose.erguerPata(l: Lado, quanto: Float, graus: Float) {
     // O braço encolhe na nossa direção até caber na patinha, e só aí um dá lugar ao outro.
-    this["braco_e"].sy *= 1 - 1.1f * quanto.coerceIn(0f, .35f)
-    this["braco_e"].graus += 34 * quanto.coerceIn(0f, .35f)
-    if (quanto > .35f) {
-        this["braco_e"].alfa = 0f
-        this["patinha"].alfa = 1f
+    this[l.braco].sy *= 1 - 1.1f * quanto.coerceIn(0f, VIRA_PATINHA)
+    this[l.braco].graus -= 34 * l.s * quanto.coerceIn(0f, VIRA_PATINHA)
+    if (quanto > VIRA_PATINHA) {
+        this[l.braco].alfa = 0f
+        this[l.patinha].alfa = 1f
     }
-    val k = .6f + .4f * quanto
-    this["patinha"].sx = k
-    this["patinha"].sy = k
-    this["patinha"].graus = graus
+    with(this[l.patinha]) {
+        sx = max(1f, quanto)
+        sy = sx
+        this.graus = -graus * l.s
+        ir(l.pataNoChao, 1 - rampa(quanto, VIRA_PATINHA - .1f, .95f))
+    }
 }
 
 private val pataErgue = Trilha(.06f, 0f, .12f, -.03f, .24f, 1.1f, .32f, .97f, .40f, 1f, .80f, 1f, .84f, 1.05f, .96f, 0f)
@@ -660,9 +671,9 @@ private val pata = Encenacao(2f, false) { t ->
     val braco = onda((t - .34f) / .46f, 3)
     val punho = onda((t - .34f) / .46f, 3, .2f)
     respirar(t, 1)
-    erguerPata(ergue.coerceIn(0f, 1.1f), -24 * (1 - ergue) + 15 * punho * acena)
-    with(this["patinha"]) {
-        x = 8 * braco * acena
+    erguerPata(ESQUERDA, ergue.coerceIn(0f, 1.1f), -24 * (1 - ergue) + 15 * punho * acena)
+    with(this["patinha_e"]) {
+        x += 8 * braco * acena
         y = -11 * braco * acena
         // Na ponta do aceno a sola vira um pouco para baixo.
         sy *= 1 - .1f * (.5f + .5f * punho) * acena

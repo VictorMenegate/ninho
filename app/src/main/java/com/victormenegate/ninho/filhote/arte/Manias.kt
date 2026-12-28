@@ -2,6 +2,7 @@ package com.victormenegate.ninho.filhote.arte
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
@@ -125,21 +126,22 @@ internal val cocar = Encenacao(3f, false) { t ->
     val vai = janela(t, .05f, .95f, .13f)
     val coca = janela(t, .18f, .51f, .05f) + janela(t, .59f, .83f, .05f)
     aToa(t, 1, 5, 9 + 6 * coca)
+    val braco = min(vai, .3f)
+    this["braco_e"].y = -40 * braco
+    this["braco_e"].sy = 1 - .8f * braco
+    this["braco_e"].graus = 40 * braco
     if (vai > .3f) {
         this["braco_e"].alfa = 0f
-        this["patinha"].alfa = 1f
-        this["sombra_da_pata"].alfa = 0f
-    } else {
-        this["braco_e"].y = -40 * vai
-        this["braco_e"].sy = 1 - .8f * vai
-        this["braco_e"].graus = 40 * vai
+        this["patinha_e"].alfa = 1f
+        this["sombra_da_pata_e"].alfa = 0f
     }
     // Vai depressa e volta depressa, sempre encostando: 19 patadas em 3 segundos.
     val patada = onda(t, 19)
-    with(this["patinha"]) {
+    with(this["patinha_e"]) {
         x = -64 * vai + 5 * onda(t, 19, .25f) * coca
         y = -84 * vai + 13 * patada * coca
         graus = -20 + 42 * vai + 9 * patada * coca
+        ir(ESQUERDA.pataNoChao, 1 - rampa(vai, .2f, .95f))
     }
     this["tronco"].graus = 3f * vai + .5f * patada * coca
     this["cabeca"].graus = cocaCabeca.em(t) + 1.6f * onda(t, 19, .3f) * coca

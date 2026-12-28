@@ -5,9 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.Boneco
 import com.victormenegate.ninho.filhote.arte.Corpo
+import com.victormenegate.ninho.filhote.arte.PASSAGEM
 import com.victormenegate.ninho.filhote.arte.Pose
 import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.arte.encontro
+import com.victormenegate.ninho.filhote.arte.rampa
 import com.victormenegate.ninho.filhote.arte.virar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,6 +63,36 @@ class ViradaTest {
             val entra = pose(b, 0f).also { it.encontrar(pose(a, .3f), encontro(0f)); it.virar(para, de, 0f) }
             assertTrue("$a para $b: ${pulo(de to sai, para to entra)}", pulo(de to sai, para to entra) < .04f)
         }
+    }
+
+    /** Onde está a pata que se vê, a do braço ou a patinha, contada do ombro, em fração do quadro. */
+    private fun pata(pose: Pose) = Boneco.de(app, Corpo.FRENTE).run {
+        val pata = if (pose["patinha_e"].alfa > .5f) ponto(pose, "patinha_e", 148f, 455f) else ponto(pose, "braco_e", 265f, 634f)
+        pata - ponto(pose, "tronco", 255f, 450f)
+    }
+
+    /** O que a pata anda entre um quadro e o seguinte: na hora em que o braço vira patinha, ou o contrário, e no pior quadro. */
+    private fun andou(poses: List<Pose>): Pair<Float, Float> {
+        val passos = poses.zipWithNext { a, b -> (a["patinha_e"].alfa != b["patinha_e"].alfa) to (pata(a) - pata(b)).getDistance() }
+        assertTrue("nenhuma troca", passos.any { it.first })
+        return passos.filter { it.first }.maxOf { it.second } to passos.maxOf { it.second }
+    }
+
+    @Test fun `o braco vira patinha com a pata ainda embaixo`() {
+        val parado = pose(Animacao.PARADO, 0f)
+        val fora = listOf(Animacao.PATA, Animacao.COCAR, Animacao.PASSO_E, Animacao.PASSO_ALTO, Animacao.VITORIA).flatMap { a ->
+            val quadros = (encenar(a).segundos * 60).toInt()
+            fun em(i: Int) = pose(a, i / quadros.toFloat())
+            val sobe = (0 until quadros).map { i -> em(i).also { it.vir(parado, rampa(i / 60f, 0f, PASSAGEM)) } }
+            // Outra animação o pega de pata erguida.
+            val alto = (0 until quadros).map(::em).first { it["patinha_e"].alfa > .5f && it["patinha_e"].graus > -40 }
+            val desce = (0..15).map { i -> pose(Animacao.PARADO, 0f).also { it.vir(alto, rampa(i / 60f, 0f, PASSAGEM)) } }
+            listOf("sobe" to sobe, "desce" to desce).mapNotNull { (como, poses) ->
+                val (troca, pior) = andou(poses)
+                "$a $como: troca $troca, pior $pior".takeIf { troca > .06f || pior > .09f }
+            }
+        }
+        assertEquals(emptyList<String>(), fora)
     }
 
     @Test fun `o olho troca de desenho com a palpebra quase fechada`() {
