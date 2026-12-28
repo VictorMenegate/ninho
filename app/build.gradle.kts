@@ -32,7 +32,7 @@ android {
         versionCode = commits
         versionName = "1.$commits"
         buildConfigField("boolean", "EMULADOR", "${!temFirebase}")
-        // A pasta na internet onde `scripts/lancar.sh` publica. Vazio, o app não procura versão nova.
+        // De onde o app baixa a versão nova que `scripts/lancar.sh` publicou. Vazio, ele não procura.
         buildConfigField("String", "VERSOES", "\"${chave.getProperty("versoes").orEmpty()}\"")
     }
 

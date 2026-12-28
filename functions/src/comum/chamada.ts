@@ -7,8 +7,15 @@ export interface Pessoa {
   nome: string;
 }
 
+/** O app é baixado por qualquer um; o servidor é só de quem está em `PESSOAS`, no `functions/.env`. Sem a lista, vale todo mundo. */
+export function daLista(lista: string | undefined, conta: { email?: string; email_verified?: boolean }): boolean {
+  const pessoas = (lista ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return !pessoas.length || (conta.email_verified === true && pessoas.includes((conta.email ?? '').toLowerCase()));
+}
+
 function quemChama(req: CallableRequest): Pessoa {
   if (!req.auth) throw new HttpsError('unauthenticated', 'entre primeiro');
+  if (!daLista(process.env.PESSOAS, req.auth.token)) throw new ErroDeRegra('fora-da-lista');
   const nome = String(req.auth.token.name ?? '').trim().split(/\s+/)[0] || 'Amor';
   return { uid: req.auth.uid, nome: nome.slice(0, 40) };
 }
@@ -16,9 +23,8 @@ function quemChama(req: CallableRequest): Pessoa {
 /** Função chamável com quem chamou já conferido e `ErroDeRegra` traduzido para o aparelho. */
 export function chamavel<T>(acao: (eu: Pessoa, dados: Record<string, unknown>) => Promise<T>) {
   return onCall(async (req) => {
-    const eu = quemChama(req);
     try {
-      return await acao(eu, (req.data ?? {}) as Record<string, unknown>);
+      return await acao(quemChama(req), (req.data ?? {}) as Record<string, unknown>);
     } catch (e) {
       if (e instanceof ErroDeRegra) throw new HttpsError('failed-precondition', e.motivo, { motivo: e.motivo });
       throw e;

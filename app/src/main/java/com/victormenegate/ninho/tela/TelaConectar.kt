@@ -122,6 +122,7 @@ fun TelaConectar() {
                 "proprio-codigo" -> "Esse código é o seu."
                 "muitas-tentativas" -> "Muitas tentativas. Espere 1 hora."
                 "ja-tem-casal" -> "Você já tem par."
+                "fora-da-lista" -> "Este Ninho é de outro casal."
                 else -> "Código errado ou vencido."
             }
         } catch (e: Exception) {
