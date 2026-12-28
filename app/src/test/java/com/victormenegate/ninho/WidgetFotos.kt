@@ -56,7 +56,7 @@ import org.robolectric.annotation.GraphicsMode
 class WidgetFotos {
     private val contexto = ApplicationProvider.getApplicationContext<Context>()
     private val densidade get() = contexto.resources.displayMetrics.density
-    private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
+    private val agora = ZonedDateTime.parse("2026-12-16T15:00:00-03:00").toInstant().toEpochMilli()
 
     private fun retrato(
         barriga: Int = 82, energia: Int = 90, banho: Int = 75, cor: Paleta = Paleta.AZUL, nome: String = "Beto", acharam: Boolean = true,
@@ -68,9 +68,9 @@ class WidgetFotos {
             mapOf(Necessidade.BARRIGA to barriga, Necessidade.ENERGIA to energia, Necessidade.CARINHO to 80, Necessidade.BANHO to banho)
                 .mapValues { Filhote.Medida(it.value.toDouble(), agora) },
             vestindo = mapOf(Lugar.PESCOCO to "bandana-azul"),
-            tesouro = Tesouro("2026-12-23", "beto", 5, null).takeIf { acharam },
+            tesouro = Tesouro("2026-12-16", "beto", 5, null).takeIf { acharam },
         ),
-        humor = Humor.FELIZ, humorDia = LocalDate.of(2026, 12, 23),
+        humor = Humor.FELIZ, humorDia = LocalDate.of(2026, 12, 16),
         datas = listOf(Data("d", "Natal", LocalDate.of(2020, 12, 25), true, "presente", "")),
     )
 
@@ -161,6 +161,19 @@ class WidgetFotos {
         ),
         listOf(widget(360, 300) { ConteudoFilhote(retrato(), agora) }),
     )
+
+    /** Na semana de uma festa o enfeite dela fica ao lado dele. */
+    @Test fun festa() {
+        val natal = agora + 5 * 86_400_000L
+        tela(
+            "widget-festa",
+            listOf(
+                widget(180, 200) { ConteudoFilhote(retrato(energia = 5), natal) },
+                widget(130, 130) { ConteudoFilhote(retrato(barriga = 10, cor = Paleta.ROXO), natal) },
+            ),
+            listOf(widget(360, 220) { ConteudoFilhote(retrato(banho = 5), natal) }),
+        )
+    }
 
     @Test fun nosso() = tela(
         "widget-nosso",

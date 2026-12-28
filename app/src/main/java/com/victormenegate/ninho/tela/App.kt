@@ -42,6 +42,8 @@ import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
 import com.victormenegate.ninho.aviso.prenderPedidos
 import com.victormenegate.ninho.aviso.recolherAvisos
 import com.victormenegate.ninho.datas.agendarLembretes
+import com.victormenegate.ninho.datas.datasDe
+import com.victormenegate.ninho.datas.epocaEm
 import com.victormenegate.ninho.desenho.TelaDesenhar
 import com.victormenegate.ninho.desenho.TelaDesenhos
 import com.victormenegate.ninho.filhote.brincar.TelaBanho
@@ -59,6 +61,7 @@ import com.victormenegate.ninho.filhote.brincar.TelaTruques
 import com.victormenegate.ninho.filhote.casa.TelaCasa
 import com.victormenegate.ninho.foto.TelaFoto
 import com.victormenegate.ninho.humor.TelaHumor
+import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.loja.TelaLoja
 import com.victormenegate.ninho.mandar.MANDAR
 import com.victormenegate.ninho.nosso.TelaNosso
@@ -116,6 +119,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     val contexto = LocalContext.current
     val esperando by aoVivo<List<Espera>?>(s, "esperando", null) { oQueEspera(s) }
     LaunchedEffect(esperando) { esperando?.let { prenderPedidos(contexto, it) } }
+    val datas by aoVivo(s, "datas", emptyList()) { datasDe(s) }
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
     LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
@@ -126,7 +130,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         nav.atual.temBarra, Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(spring(dampingRatio = .8f, stiffness = 500f)) { it },
         exit = slideOutVertically(tween(120)) { it },
-    ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = esperando.orEmpty().size) }
+    ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = esperando.orEmpty().size, epoca = epocaEm(hoje(s), datas)) }
     FaixaDeNovidade(
         novidade?.takeIf { !nav.atual.mostra(it.rota) }, s.corDoOutro.forte,
         abrir = { nav.abrir(it.rota); Novidades.vista(it) },

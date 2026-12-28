@@ -57,7 +57,9 @@ import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.album.lembrarAlbum
 import com.victormenegate.ninho.datas.Data
+import com.victormenegate.ninho.datas.Epoca
 import com.victormenegate.ninho.datas.datasDe
+import com.victormenegate.ninho.datas.epocaEm
 import com.victormenegate.ninho.datas.porPerto
 import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.filhote.Acao
@@ -149,6 +151,7 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
         recado = bilhetes.orEmpty().fechados(s, abertos.ids).lastOrNull(),
         aoLerRecado = abertos::abrir,
         esperando = humoresDeHoje == null || bilhetes == null,
+        epoca = epocaEm(hoje, datas),
     )
 }
 
@@ -189,6 +192,7 @@ fun CasaConteudo(
     figurinhaNova: Boolean = false,
     /** Ainda não se sabe se há recado ou humor novo: o balão não aparece. */
     esperando: Boolean = false,
+    epoca: Epoca? = null,
     vistas: Vistas = lembrarVistas(),
     olhar: Olhar = lembrarOlhar(),
 ) = BoxWithConstraints(modifier.fillMaxSize().preferredFrameRate(CALMO).chamarOlhar(olhar)) {
@@ -225,6 +229,13 @@ fun CasaConteudo(
         if (s.cuidados.ultimoDia == diaVisto) return@LaunchedEffect
         diaVisto = s.cuidados.ultimoDia
         if (diaVisto == hoje.toString()) contando = Legenda(contar(s.cuidados.total, "dia cuidado!", "dias cuidados!"), R.drawable.obj_pata)
+    }
+    // No próprio dia, uma vez a cada vez que se abre o app.
+    var deuParabens by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(epoca) {
+        if (epoca?.faltam(hoje) != 0 || deuParabens) return@LaunchedEffect
+        deuParabens = true
+        contando = Legenda(epoca.parabens, epoca.varal.first())
     }
     LaunchedEffect(ensinando) {
         if (ensinando) {
@@ -318,7 +329,13 @@ fun CasaConteudo(
     if (dormindo) MusicaDaqui(Faixa.DORMIR)
 
     Cenario(cenario, pe, Modifier.matchParentSize().sangrar())
-    VidaNoCenario(filhote.cenario, cenario, pe, Modifier.matchParentSize().sangrar())
+    VidaNoCenario(filhote.cenario, cenario, pe, Modifier.matchParentSize().sangrar(), epoca)
+    if (epoca != null) {
+        Varal(epoca, alturaDoTopo, Modifier.matchParentSize())
+        val enfeite = cheio * .32f
+        // Acima do rabo dele, que senão taparia a cara da abóbora e da fogueira.
+        EnfeiteNoChao(epoca, enfeite, Modifier.offset(maxWidth * .14f - enfeite / 2, pe - cheio * .1f - enfeite))
+    }
     Pendurado(barbante, peca, 2_900, Modifier.align(Alignment.TopStart).padding(start = if (apertado) 14.dp else 18.dp)) {
         PortaRetrato(desenho, s.outroNome, s.corDoOutro, { abrir(if (desenho == null) Rota.DESENHAR else Rota.DESENHOS) })
     }

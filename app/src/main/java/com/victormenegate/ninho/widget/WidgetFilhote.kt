@@ -28,6 +28,7 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.datas.epocaEm
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.arte.Animacao
@@ -63,6 +64,7 @@ internal fun ConteudoFilhote(retrato: Retrato?, agora: Long) {
         tamanho.width.value, tamanho.height.value,
         emCima = if (baixo) 6f else 14f,
         embaixo = botao.value + 14,
+        epoca = retrato?.let { epocaEm(it.hojeEm(agora)) },
     )
 
     Box(GlanceModifier.fillMaxSize().clickable(abre(Rota.CASA))) {

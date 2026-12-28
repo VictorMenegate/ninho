@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.datas.Epoca
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
@@ -55,6 +56,7 @@ internal fun cena(
     alturaDp: Float,
     emCima: Float,
     embaixo: Float,
+    epoca: Epoca? = null,
 ): Bitmap {
     val k = min(MAIOR_LADO / max(larguraDp, alturaDp), contexto.resources.displayMetrics.density)
     val largura = (larguraDp * k).roundToInt().coerceAtLeast(1)
@@ -86,6 +88,12 @@ internal fun cena(
     // Deitado ele ocupa só a metade de baixo do quadro: o balão não precisa de folga.
     val folga = if (animacao == Animacao.DORMINDO) 0f else emCima * k
     val lado = min(largura * 1f, (pe - folga) / (CHAO - altoDele(vestindo))).roundToInt().coerceIn(1, MAIOR_LADO)
+    if (epoca != null) {
+        val enfeite = lado * .36f
+        val aoLado = max(0f, largura / 2f - lado * .5f)
+        val figura = BitmapFactory.decodeResource(contexto.resources, epoca.noChao, BitmapFactory.Options().apply { inScaled = false })
+        tela.drawBitmap(figura, null, RectF(aoLado, pe - 5 * k - enfeite, aoLado + enfeite, pe - 5 * k), Paint(Paint.FILTER_BITMAP_FLAG))
+    }
     val filhote = retratoDoFilhote(contexto, animacao, vestindo, lado, sombra = true)
     tela.drawBitmap(filhote, (largura - lado) / 2f, pe - lado * CHAO, null)
     return saida

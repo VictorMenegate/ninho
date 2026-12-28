@@ -20,7 +20,7 @@ class VidaNoCenarioTest {
 
     @Test fun `cada vida e de um cenario que existe`() {
         val lugares = Contrato.de(RuntimeEnvironment.getApplication()).itens.filter { it.tipo == TipoDeItem.CENARIO }.map { it.id }
-        assertEquals(emptyList<String>(), Vida.entries.map { it.cenario } - lugares.toSet())
+        assertEquals(emptyList<String>(), Vida.entries.mapNotNull { it.cenario } - lugares.toSet())
     }
 
     @Test fun `sao poucos pontos, pequenos e dentro da imagem`() {
@@ -39,8 +39,8 @@ class VidaNoCenarioTest {
         }
     }
 
-    @Test fun `petala e folha caem pelos lados, longe do rosto dele`() {
-        for (v in listOf(Vida.PETALAS, Vida.FOLHAS)) for (t in quadros) for (i in 0 until v.pontos) {
+    @Test fun `o que cai ou sobe perto dele fica dos lados, longe do rosto`() {
+        for (v in listOf(Vida.PETALAS, Vida.FOLHAS, Vida.CORACOES, Vida.BALOES, Vida.BRASAS)) for (t in quadros) for (i in 0 until v.pontos) {
             val x = v.ponto(i, t).x
             assertTrue("$v $i em $t: $x", x < .3f || x > .7f)
         }

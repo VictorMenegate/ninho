@@ -3,12 +3,13 @@
 set -euo pipefail
 destino=$(git rev-parse --show-toplevel)/app/src/main/res/drawable-nodpi
 for png in "$1"/*.png; do
-  nome=$(basename "$png" .png)
+  nome=$(basename "$png" .png) pe=
   case $nome in
     arvore | balde | bau | bau_aberto | buraco | casinha | correio_azul | correio_roxo | moita) lado=480 ;; # Aparecem grandes no jogo.
+    abobora | cesta | fogueira | foguetes | pinheiro | rosas | tambor | urso) lado=480 pe=1 ;; # E estas no chão da casa: o pé delas encosta embaixo.
     *) lado=320 ;;
   esac
-  magick "$png" -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \
+  magick "$png" ${pe:+-trim +repage -background none -gravity south -extent 640x640} -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \
     "$destino/obj_$nome.webp"
 done
 # O cartão do esconde-esconde: a cara dele saindo de trás da moita.

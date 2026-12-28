@@ -8,13 +8,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import palco  # noqa: E402
 import comidas  # noqa: E402
 import cuidados  # noqa: E402
+import datas  # noqa: E402
 import icones  # noqa: E402
 import jardim  # noqa: E402
 import jogos  # noqa: E402
 import roupas  # noqa: E402
 
-TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS
-DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha"}
+TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS | datas.OBJETOS
+DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha", "mascara", "pipa"} | {f"bandeirinha_{cor}" for cor in ("azul", "mel", "coral")}
 NO_CHAO = {"buraco", "xis", "livro"}
 
 a = argparse.ArgumentParser()

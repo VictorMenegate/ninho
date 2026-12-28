@@ -1,16 +1,19 @@
 package com.victormenegate.ninho.filhote.casa
 
 import android.animation.ValueAnimator
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -24,15 +27,19 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
+import com.victormenegate.ninho.R
+import com.victormenegate.ninho.datas.Epoca
+import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/** O que se mexe em cada cenário. Os que não estão aqui ficam parados. */
-internal enum class Vida(val cenario: String, val pontos: Int, val cores: List<Color>) {
+/** O que se mexe em cada [cenario], ou em qualquer um numa semana de festa. Os que não estão aqui ficam parados. */
+internal enum class Vida(val cenario: String?, val pontos: Int, val cores: List<Color> = emptyList(), @param:DrawableRes val figura: Int? = null) {
     PETALAS("cerejeiras", 10, listOf(Color(0xFFFFB3CF), Color(0xFFFFD3E3), Color(0xFFFF9FC2))),
     FOLHAS("outono", 8, listOf(Color(0xFFD9483C), Color(0xFFFFC545), Color(0xFFA33350), Color(0xFFF58A2E))),
     NEVE("neve", 14, listOf(Color.White)),
@@ -41,10 +48,28 @@ internal enum class Vida(val cenario: String, val pontos: Int, val cores: List<C
     FAISCAS("arraial", 10, listOf(Color(0xFFFFD36B), Color(0xFFFF9A4A))),
     CHUVA("quarto", VIDRO.size, listOf(Color(0xFFBFDCFF))),
     CADENTE("lua", 1, listOf(Color(0xFFFFF6D6))),
+    CONFETE(null, 14, listOf(Color(0xFFFF6B5E), Color(0xFFFFC23D), Color(0xFF2FB36A), Color(0xFF4C7DFF), Color(0xFFFF7FAE))),
+    CORACOES(null, 6, figura = R.drawable.obj_coracao),
+    BRASAS(null, 8, listOf(Color(0xFFFFC23D), Color(0xFFFF8A34))),
+    BALOES(null, 4, figura = R.drawable.obj_balao),
+    MORCEGOS(null, 3, figura = R.drawable.obj_morcego),
+    FOGOS(null, 3, listOf(Color(0xFFFF6B5E), Color(0xFFFFB21F), Color(0xFF4C7DFF))),
 }
 
-/** Um ponto num instante: lugar em fração da imagem, tamanho em fração da largura dela, giro em graus. */
-internal class Ponto(val x: Float, val y: Float, val tamanho: Float, val giro: Float = 0f, val alfa: Float = 1f)
+private val Epoca.vida: Vida
+    get() = when (this) {
+        Epoca.ANO_NOVO -> Vida.FOGOS
+        Epoca.CARNAVAL -> Vida.CONFETE
+        Epoca.PASCOA -> Vida.PETALAS
+        Epoca.NAMORADOS -> Vida.CORACOES
+        Epoca.SAO_JOAO -> Vida.BRASAS
+        Epoca.CRIANCAS -> Vida.BALOES
+        Epoca.HALLOWEEN -> Vida.MORCEGOS
+        Epoca.NATAL -> Vida.NEVE
+    }
+
+/** Um ponto num instante: lugar em fração da imagem, tamanho em fração da largura dela, giro em graus, e o quanto está [aberto] de lado. */
+internal class Ponto(val x: Float, val y: Float, val tamanho: Float, val giro: Float = 0f, val alfa: Float = 1f, val aberto: Float = 1f)
 
 /** Por onde a chuva corre sem passar na frente do caixilho, da caneca e do vaso: x onde acaba, y de onde sai e onde acaba. */
 private val VIDRO = listOf(
@@ -63,9 +88,12 @@ private fun beiras(k: Float) = minOf(1f, k * 10, (1 - k) * 10)
 
 /** Onde está o ponto [i] em [t] segundos. */
 internal fun Vida.ponto(i: Int, t: Float): Ponto = when (this) {
-    Vida.PETALAS -> caindo(i, t, 9f, .0105f, .16f..<.8f)
-    Vida.FOLHAS -> caindo(i, t, 8f, .019f, .24f..<.82f)
-    Vida.NEVE -> caindo(i, t, 10f, .005f + .004f * sorte(i, 4), .04f..<.78f, meio = true)
+    Vida.PETALAS -> caindo(i, t, 9f, .0105f, .16f, .8f)
+    Vida.FOLHAS -> caindo(i, t, 8f, .019f, .24f, .82f)
+    Vida.NEVE -> caindo(i, t, 10f, .005f + .004f * sorte(i, 4), .04f, .78f, meio = true)
+    Vida.CONFETE -> caindo(i, t, 7f, .012f, .04f, .78f, meio = true)
+    Vida.CORACOES -> subindo(i, t, 9f, .026f + .012f * sorte(i, 4))
+    Vida.BALOES -> subindo(i, t, 14f, .06f)
     Vida.VAGALUMES -> {
         val (x, y) = TOCAS[i]
         val a = t * (.35f + .25f * sorte(i, 1)) + i * 2
@@ -91,6 +119,27 @@ internal fun Vida.ponto(i: Int, t: Float): Ponto = when (this) {
         val y = de + (ate - de) * k
         Ponto((x + (ate - y) * .28f) / 1080, y / 2160, .019f, 105.6f, .75f * minOf(1f, k * 5, (1 - k) * 5))
     }
+    // Saem da fogueira que fica no chão, ao lado dele.
+    Vida.BRASAS -> {
+        val passo = t / (2.4f + 1.4f * sorte(i, 1)) + sorte(i, 2)
+        val k = passo.mod(1f)
+        val lado = sorte(i + floor(passo).toInt() * 17, 3) - .5f
+        Ponto(.176f + lado * (.06f + .15f * k) + .01f * sin(k * 14 + i), .6f - .2f * k, .0055f * (1 - .5f * k), alfa = beiras(k) * (1 - k * .6f))
+    }
+    // Atravessam o alto batendo as asas, uns para cada lado.
+    Vida.MORCEGOS -> {
+        val k = (t / (8f + 3 * sorte(i, 1)) + sorte(i, 2)).mod(1f)
+        val y = .17f + .07f * i + .022f * sin(k * 19 + i * 2)
+        Ponto(if (i % 2 == 0) k else 1 - k, y, .042f, 9 * cos(k * 19 + i * 2), beiras(k), .62f + .38f * abs(sin(t * 7 + i)))
+    }
+    // Cada ponto é um estouro inteiro: abre depressa, para no ar e apaga.
+    Vida.FOGOS -> {
+        val passo = t / 3.3f + i / 3f
+        val k = passo.mod(1f) / .55f
+        val vez = i + floor(passo).toInt() * 3
+        if (k >= 1) Ponto(0f, 0f, 0f, alfa = 0f)
+        else Ponto(.12f + .76f * sorte(vez, 3), .15f + .2f * sorte(vez, 4), (.07f + .035f * sorte(vez, 5)) * (1 - (1 - k) * (1 - k) * (1 - k)), vez * 11f, minOf(1f, (1 - k) * 2.2f))
+    }
     Vida.CADENTE -> {
         val k = ((t + 12) % 17) / .9f
         if (k >= 1) Ponto(0f, 0f, 0f, alfa = 0f)
@@ -98,23 +147,28 @@ internal fun Vida.ponto(i: Int, t: Float): Ponto = when (this) {
     }
 }
 
-/** Cai balançando. Fora a neve, só pelos lados: no meio está ele. */
-private fun caindo(i: Int, t: Float, segundos: Float, tamanho: Float, altura: OpenEndRange<Float>, meio: Boolean = false): Ponto {
+/** Cai balançando. Fora a neve e o confete, só pelos lados: no meio está ele. */
+private fun caindo(i: Int, t: Float, segundos: Float, tamanho: Float, de: Float, ate: Float, meio: Boolean = false): Ponto {
     val passo = t / (segundos * (.8f + .5f * sorte(i, 1))) + sorte(i, 2)
     val k = passo.mod(1f)
     val faixa = sorte(i + floor(passo).toInt() * 17, 3)
     val x = if (meio) faixa else if (i % 2 == 0) .02f + .24f * faixa else .74f + .24f * faixa
-    return Ponto(
-        x + .022f * sin(t * (.7f + .5f * sorte(i, 4)) + i), altura.start + (altura.endExclusive - altura.start) * k,
-        tamanho, (t * (if (i % 3 == 0) -34 else 34) + i * 67) % 360, beiras(k),
-    )
+    return Ponto(x + .022f * sin(t * (.7f + .5f * sorte(i, 4)) + i), de + (ate - de) * k, tamanho, (t * (if (i % 3 == 0) -34 else 34) + i * 67) % 360, beiras(k))
 }
+
+/** Sobe pelos lados, do chão até o teto, pendendo para lá e para cá. */
+private fun subindo(i: Int, t: Float, segundos: Float, tamanho: Float): Ponto =
+    caindo(i, t, segundos, tamanho, .72f, .1f).let { Ponto(it.x, it.y, tamanho, 11 * sin(t * 1.1f + i * 2), it.alfa) }
 
 /** Um movimento discreto em cima do cenário e atrás de todo o resto. Com as animações do celular desligadas, nada. */
 @Composable
-internal fun VidaNoCenario(cenario: String, imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier) {
-    val vida = Vida.entries.find { it.cenario == cenario }
-    if (vida == null || !ValueAnimator.areAnimatorsEnabled()) return
+internal fun VidaNoCenario(cenario: String, imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier, epoca: Epoca? = null) {
+    if (!ValueAnimator.areAnimatorsEnabled()) return
+    for (vida in setOfNotNull(Vida.entries.find { it.cenario == cenario }, epoca?.vida)) key(vida) { NoAr(vida, imagem, pe, modifier) }
+}
+
+@Composable
+private fun NoAr(vida: Vida, imagem: ImageBitmap, pe: Dp, modifier: Modifier) {
     var t by remember(vida) { mutableFloatStateOf(0f) }
     // Com a tela apagada ou o app por trás de outro não vêm quadros, e isto para sozinho.
     LaunchedEffect(vida) {
@@ -123,11 +177,25 @@ internal fun VidaNoCenario(cenario: String, imagem: ImageBitmap, pe: Dp, modifie
     }
     val folha = remember { folhaDePlatano() }
     val luzes = remember(vida) { vida.cores.map(::luz) }
+    val figura = vida.figura?.let { pintura(it) }
     // Camada própria: a cada quadro só isto se redesenha.
     Spacer(modifier.graphicsLayer().drawBehind {
         val onde = ondeCai(imagem, pe)
-        for (i in 0 until vida.pontos) (i % vida.cores.size).let { desenhar(vida, vida.ponto(i, t), vida.cores[it], luzes[it], folha, onde) }
+        for (i in 0 until vida.pontos) {
+            if (figura != null) desenhar(figura, vida.ponto(i, t), onde)
+            else (i % vida.cores.size).let { desenhar(vida, vida.ponto(i, t), vida.cores[it], luzes[it], folha, onde) }
+        }
     })
+}
+
+private fun DrawScope.desenhar(figura: Painter, p: Ponto, onde: Rect) {
+    val r = p.tamanho * onde.width
+    withTransform({
+        translate(onde.left + p.x * onde.width, onde.top + p.y * onde.height)
+        rotate(p.giro, Offset.Zero)
+        scale(p.aberto, 1f, Offset.Zero)
+        translate(-r, -r)
+    }) { with(figura) { draw(Size(2 * r, 2 * r), p.alfa) } }
 }
 
 private fun DrawScope.desenhar(vida: Vida, p: Ponto, cor: Color, luz: Brush, folha: Path, onde: Rect) {
@@ -150,7 +218,17 @@ private fun DrawScope.desenhar(vida: Vida, p: Ponto, cor: Color, luz: Brush, fol
             drawPath(folha, cor, p.alfa)
             scale(.55f, Offset.Zero) { drawPath(folha, Color.White, p.alfa * .16f) }
         }
-        Vida.VAGALUMES, Vida.LAMPADAS, Vida.FAISCAS -> withTransform({
+        Vida.CONFETE -> {
+            val fina = r * (.2f + .5f * abs(cos(p.giro / 360 * VOLTA * 2)))
+            rotate(p.giro, centro) { drawRoundRect(cor, centro - Offset(r, fina), Size(2 * r, 2 * fina), CornerRadius(r * .3f), alpha = p.alfa) }
+        }
+        Vida.FOGOS -> for (n in 0 until 12) {
+            val a = (n / 12f + p.giro / 360) * VOLTA
+            val raio = Offset(cos(a), sin(a)) * r * if (n % 2 == 0) 1f else .72f
+            drawLine(cor, centro + raio * .5f, centro + raio, onde.width * .006f, StrokeCap.Round, alpha = p.alfa * .7f)
+            drawCircle(cor, onde.width * .0075f, centro + raio * 1.16f, p.alfa)
+        }
+        Vida.VAGALUMES, Vida.LAMPADAS, Vida.FAISCAS, Vida.BRASAS -> withTransform({
             translate(centro.x, centro.y)
             scale(r * 4, r * 4, Offset.Zero)
         }) { drawCircle(luz, 1f, Offset.Zero, p.alfa) }
@@ -161,6 +239,7 @@ private fun DrawScope.desenhar(vida: Vida, p: Ponto, cor: Color, luz: Brush, fol
             val grossura = onde.width * .0032f
             for (n in 1..3) drawLine(cor, centro, centro + rastro * (n / 3f), grossura, StrokeCap.Round, alpha = p.alfa * .4f)
         }
+        Vida.CORACOES, Vida.BALOES, Vida.MORCEGOS -> {}
     }
 }
 

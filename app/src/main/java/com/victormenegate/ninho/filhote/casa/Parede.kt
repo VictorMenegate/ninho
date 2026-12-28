@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +42,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.datas.Data
@@ -144,19 +148,17 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                             Titulo(data.titulo, linhas)
                         }
                         else -> {
-                            Row {
-                                Text(
-                                    "$faltam", Modifier.alignByBaseline(),
-                                    style = if (apertado) MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp)
-                                    else MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp),
-                                    color = paleta.tinta, maxLines = 1,
-                                )
-                                Text(
-                                    dias(faltam),
-                                    Modifier.alignByBaseline().padding(start = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca, maxLines = 1,
-                                )
-                            }
+                            val numero = if (apertado) MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp)
+                            else MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp)
+                            // Um texto só: com três algarismos e letra grande, o número e a palavra encolhem juntos.
+                            Text(
+                                buildAnnotatedString {
+                                    append("$faltam ")
+                                    withStyle(MaterialTheme.typography.labelMedium.toSpanStyle().copy(paleta.tintaFraca, .5.em)) { append(dias(faltam)) }
+                                },
+                                style = numero, color = paleta.tinta, maxLines = 1, softWrap = false,
+                                autoSize = TextAutoSize.StepBased(12.sp, numero.fontSize),
+                            )
                             Titulo(data.titulo, linhas)
                         }
                     }
@@ -177,4 +179,5 @@ private fun Titulo(texto: String, linhas: Int) = Text(
     texto,
     style = MaterialTheme.typography.labelMedium, color = paleta.tinta,
     textAlign = TextAlign.Center, maxLines = linhas, overflow = TextOverflow.Ellipsis,
+    autoSize = TextAutoSize.StepBased(9.sp, MaterialTheme.typography.labelMedium.fontSize),
 )
