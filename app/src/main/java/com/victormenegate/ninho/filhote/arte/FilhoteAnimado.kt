@@ -37,6 +37,7 @@ enum class Animacao(val id: String) {
     ESPIAR("espiar"), INCLINAR("inclinar"), BOCEJAR("bocejar"), COCAR("cocar"), LAMBER("lamber"), LINGUINHA("linguinha"),
     FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
+    CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -66,7 +67,8 @@ class PontoDaBoca {
  * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
  * eixo, e [rabo] quantos graus somar ao rabo: os dois são lidos a cada quadro. [segurando] é o objeto que ele
  * carrega na boca ("bolinha", "corda"). Com [trecho] ele fica indo e vindo só naquele pedaço da animação, sem
- * acabar: é como segura uma pose.
+ * acabar: é como segura uma pose. Com [tempo] quem diz o ponto da volta, de 0 a 1, é quem chama: é como dança no passo
+ * de uma música.
  */
 @Composable
 fun FilhoteAnimado(
@@ -79,12 +81,14 @@ fun FilhoteAnimado(
     boca: PontoDaBoca? = null,
     rabo: () -> Float = { 0f },
     trecho: ClosedFloatingPointRange<Float>? = null,
+    tempo: (() -> Float)? = null,
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val cena = encenar(animacao)
     var t by remember(animacao, vez) { mutableFloatStateOf(trecho.em(0f)) }
     val acabou by rememberUpdatedState(aoAcabar)
+    val compasso by rememberUpdatedState(tempo)
     val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
     // O corpo que está na tela, e como ele estava quando a animação mudou: é daí que a nova sai.
     val naTela = remember { arrayOfNulls<Corpo>(1) }
@@ -124,7 +128,7 @@ fun FilhoteAnimado(
             ultimo = agora
             val voltas = (agora - inicio) / 1e9f / cena.segundos
             if (trecho == null && !cena.volta && voltas >= 1f) break
-            t = if (trecho == null) voltas % 1f else trecho.em(voltas)
+            t = compasso?.invoke()?.mod(1f) ?: if (trecho == null) voltas % 1f else trecho.em(voltas)
             if (passou < PASSAGEM) passou = (agora - inicio) / 1e9f
             acharBoca()
         }

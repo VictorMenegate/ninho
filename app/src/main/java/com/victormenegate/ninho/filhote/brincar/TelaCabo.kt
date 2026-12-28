@@ -11,15 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +70,6 @@ import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -315,17 +310,7 @@ fun CaboConteudo(
         )
 
         val acabou by remember { derivedStateOf { cabo.vencedor != null && cabo.desdeOFim > 1.2f } }
-        if (acabou) {
-            val entra = remember { Animatable(.97f) }
-            LaunchedEffect(Unit) { entra.animateTo(1f, spring(dampingRatio = .4f, stiffness = 400f)) }
-            BotaoGordo(
-                "De novo",
-                { cabo = Cabo(); rodada++ },
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 36.dp).widthIn(min = 220.dp)
-                    .graphicsLayer { scaleX = entra.value; scaleY = entra.value },
-                Mel, R.drawable.obj_corda,
-            )
-        }
+        DeNovo(acabou, R.drawable.obj_corda) { cabo = Cabo(); rodada++ }
     }
 }
 

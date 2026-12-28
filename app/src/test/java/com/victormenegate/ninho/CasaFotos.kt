@@ -178,7 +178,7 @@ class CasaFotos : Fotos() {
         }
     }
 
-    /** Num celular baixo as seis cabem sem rolar, e o tesouro já achado para de chamar. */
+    /** Num celular baixo as dez cabem sem rolar, e o tesouro já achado para de chamar. */
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun brincarBaixo() {
         foto("casa-brincar-baixa", Paleta.ROXO) {

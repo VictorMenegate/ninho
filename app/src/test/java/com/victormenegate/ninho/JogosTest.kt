@@ -1,0 +1,321 @@
+package com.victormenegate.ninho
+
+import com.victormenegate.ninho.filhote.brincar.Acerto
+import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
+import com.victormenegate.ninho.filhote.brincar.Bolhas
+import com.victormenegate.ninho.filhote.brincar.COPOS
+import com.victormenegate.ninho.filhote.brincar.Caindo
+import com.victormenegate.ninho.filhote.brincar.Copinhos
+import com.victormenegate.ninho.filhote.brincar.Danca
+import com.victormenegate.ninho.filhote.brincar.FOLGA_S
+import com.victormenegate.ninho.filhote.brincar.Lado
+import com.victormenegate.ninho.filhote.brincar.MAIOR_SALTO
+import com.victormenegate.ninho.filhote.brincar.NOTAS
+import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
+import com.victormenegate.ninho.filhote.brincar.Petisco
+import com.victormenegate.ninho.filhote.brincar.Petiscos
+import com.victormenegate.ninho.filhote.brincar.RODADAS_DOS_COPINHOS
+import com.victormenegate.ninho.filhote.brincar.RelogioDaDanca
+import com.victormenegate.ninho.filhote.brincar.VezDosCopos
+import com.victormenegate.ninho.filhote.brincar.Voadora
+import com.victormenegate.ninho.filhote.brincar.avancar
+import com.victormenegate.ninho.filhote.brincar.bolhaEm
+import com.victormenegate.ninho.filhote.brincar.escolher
+import com.victormenegate.ninho.filhote.brincar.ir
+import com.victormenegate.ninho.filhote.brincar.pular
+import com.victormenegate.ninho.filhote.brincar.seguir
+import com.victormenegate.ninho.filhote.brincar.tocar
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** As regras das quatro brincadeiras novas, sem tela. */
+class JogosTest {
+    private val quadro = 1f / 60
+
+    // ---- petiscos ----
+
+    /** Joga a partida inteira levando ele, a cada quadro, para onde [aonde] disser. Devolve o fim e tudo que ele mordeu. */
+    private fun partida(semente: Int, aonde: (Petiscos) -> Float): Pair<Petiscos, List<Petisco>> {
+        var j = Petiscos(semente, alto = 1.8f)
+        val mordeu = mutableListOf<Petisco>()
+        var quadros = 0
+        while (!j.acabou && quadros++ < 60 * 60) {
+            val passo = avancar(ir(j, aonde(j)), quadro, j.x, .3f)
+            j = passo.jogo
+            mordeu += passo.pegou.map { it.o.qual }
+        }
+        assertTrue("a partida acaba", j.acabou)
+        return j to mordeu
+    }
+
+    @Test fun `antes do primeiro toque nada cai`() {
+        var j = Petiscos(1, alto = 1.8f)
+        repeat(300) { j = avancar(j, quadro, .5f, .3f).jogo }
+        assertEquals(1f, j.resta)
+        assertEquals(emptyList<Caindo>(), j.caindo)
+    }
+
+    /** O sorteio nunca pede o impossível: quem vai sempre atrás do próximo pega quase tudo, sem ter de morder limão. */
+    @Test fun `da para pegar quase tudo`() {
+        for (semente in 1..12) {
+            val (fim, mordeu) = partida(semente) { it.proximo?.x ?: it.x }
+            val limoes = mordeu.count { it == Petisco.LIMAO }
+            assertTrue("$semente: ${mordeu.size} de ${fim.soltos}", mordeu.size - limoes >= (fim.soltos * .6f))
+            assertTrue("$semente: $limoes limões", limoes <= 4)
+            assertTrue("$semente: ${fim.pontos}", fim.pontos in 30..110)
+        }
+    }
+
+    @Test fun `limao tira pontos, para a sequencia e nunca deixa devendo`() {
+        val limao = Caindo(0, Petisco.LIMAO, .5f, 2f, andou = .85f)
+        val j = Petiscos(1, alto = 1.8f, comecou = true, caindo = listOf(limao), pontos = 1, seguidos = 4, proximoEm = 99f)
+        var passo = avancar(j, quadro, .5f, .3f)
+        repeat(30) { if (passo.pegou.isEmpty()) passo = avancar(passo.jogo, quadro, .5f, .3f) }
+        assertEquals(listOf(-2), passo.pegou.map { it.pontos })
+        assertEquals(0, passo.jogo.pontos)
+        assertEquals(0, passo.jogo.seguidos)
+        // Fazendo careta ele não anda.
+        val parado = avancar(ir(passo.jogo, .9f), quadro, .5f, .3f).jogo
+        assertEquals(passo.jogo.x, parado.x)
+        assertFalse(parado.correndo)
+    }
+
+    @Test fun `depois de cinco em seguida cada um vale mais, e deixar cair recomeca`() {
+        fun comUm(seguidos: Int, x: Float) = Petiscos(
+            1, alto = 1.8f, comecou = true, caindo = listOf(Caindo(0, Petisco.BISCOITO, x, 2f, andou = .85f)), seguidos = seguidos, proximoEm = 99f,
+        )
+        fun ate(j: Petiscos): Pair<Int?, Petiscos> {
+            var atual = j
+            repeat(60) {
+                val p = avancar(atual, quadro, .5f, .3f)
+                atual = p.jogo
+                p.pegou.firstOrNull()?.let { return it.pontos to atual }
+            }
+            return null to atual
+        }
+        assertEquals(1, ate(comUm(4, .5f)).first)
+        assertEquals(2, ate(comUm(5, .5f)).first)
+        val (nada, caiu) = ate(comUm(5, .9f))
+        assertNull(nada)
+        assertEquals(0, caiu.seguidos)
+    }
+
+    @Test fun `o tempo acaba mas o que esta no ar ainda vale`() {
+        var j = Petiscos(3, alto = 1.8f, comecou = true)
+        while (j.tempo < PETISCOS_S) j = avancar(j, quadro, 9f, .3f).jogo
+        assertTrue(j.caindo.any { it.andou < 1f })
+        assertFalse(j.acabou)
+        val soltos = j.soltos
+        repeat(180) { j = avancar(j, quadro, 9f, .3f).jogo }
+        assertTrue(j.acabou)
+        assertEquals("nada de novo depois do fim", soltos, j.soltos)
+    }
+
+    // ---- copinhos ----
+
+    private fun ate(j: Copinhos, vez: VezDosCopos): Copinhos {
+        var atual = j
+        var quadros = 0
+        while (atual.vez != vez && quadros++ < 60 * 60) atual = avancar(atual, quadro)
+        assertEquals(vez, atual.vez)
+        return atual
+    }
+
+    @Test fun `quem segue o copo certo acerta todas`() {
+        for (semente in 1..20) {
+            var j = Copinhos(semente)
+            repeat(RODADAS_DOS_COPINHOS) {
+                j = ate(j, VezDosCopos.ESCOLHENDO)
+                assertEquals((0..<COPOS).toList(), j.ordem.sorted())
+                j = escolher(j, j.certo)
+                assertTrue(j.acertou)
+                j = avancar(j, quadro)
+            }
+            j = ate(j, VezDosCopos.FIM)
+            assertEquals(RODADAS_DOS_COPINHOS, j.acertos)
+        }
+    }
+
+    /** No meio da troca os copos se cruzam sem pular: de um quadro para o outro ninguém anda mais que um pedacinho. */
+    @Test fun `os copos nunca pulam de lugar`() {
+        for (semente in 1..8) {
+            var j = Copinhos(semente)
+            var trocou = 0
+            while (j.vez != VezDosCopos.ESCOLHENDO || j.rodada < RODADAS_DOS_COPINHOS - 1) {
+                val novo = if (j.vez == VezDosCopos.ESCOLHENDO) escolher(j, 0) else avancar(j, quadro)
+                if (novo.feitas != j.feitas && novo.feitas > 0) trocou++
+                for (copo in 0..<COPOS) {
+                    val andou = abs(novo.onde(copo).lugar - j.onde(copo).lugar)
+                    assertTrue("$semente: o copo $copo andou $andou", andou < .25f)
+                }
+                j = novo
+            }
+            assertEquals(3 + 4 + 5 + 6 + 8, trocou)
+        }
+    }
+
+    @Test fun `errar mostra o vazio, depois o certo, e a partida segue`() {
+        var j = ate(Copinhos(5), VezDosCopos.ESCOLHENDO)
+        val errado = (0..<COPOS).first { it != j.certo }
+        j = escolher(j, errado)
+        repeat(24) { j = avancar(j, quadro) }
+        assertEquals(1f, j.levantado(errado), .01f)
+        assertEquals(0f, j.levantado(j.certo))
+        repeat(54) { j = avancar(j, quadro) }
+        assertEquals(1f, j.levantado(j.certo), .01f)
+        // Mudar de ideia não vale.
+        assertEquals(j, escolher(j, j.certo))
+        j = ate(j, VezDosCopos.MOSTRANDO)
+        assertEquals(1, j.rodada)
+        assertEquals(0, j.acertos)
+    }
+
+    @Test fun `nas primeiras os olhos dele entregam`() {
+        val j = ate(Copinhos(9), VezDosCopos.ESCOLHENDO)
+        assertEquals(j.ordem.indexOf(j.certo).toFloat(), j.palpite)
+        val dificil = ate(Copinhos(9, rodada = 3), VezDosCopos.ESCOLHENDO)
+        val palpites = generateSequence(dificil) { avancar(it, quadro) }.take(240).map { it.palpite }.toList()
+        assertTrue("na quarta ele procura nos três", palpites.min() < .3f && palpites.max() > 1.7f)
+    }
+
+    // ---- bolhas ----
+
+    @Test fun `sem tocar o tempo nao corre, mas ja ha bolha para tocar`() {
+        var j = Bolhas(1, alto = 1.8f)
+        repeat(120) { j = avancar(j, quadro).jogo }
+        assertEquals(1f, j.resta)
+        assertTrue(j.bolhas.any { it.h in .2f..1.5f })
+    }
+
+    @Test fun `de bolha em bolha sem pousar cada uma vale mais`() {
+        var j = Bolhas(2, alto = 1.8f)
+        val ganhou = mutableListOf<Int>()
+        var quadros = 0
+        while (ganhou.size < 5 && quadros++ < 2_000) {
+            // Espera começar a cair para mirar a próxima, como quem joga bem.
+            if (j.alvo == null && j.vh <= 0) j.bolhas.filter { it.h in .45f..1.5f }.minByOrNull { abs(it.h - j.h) }?.let { j = pular(j, it) }
+            val passo = avancar(j, quadro)
+            j = passo.jogo
+            passo.estouro?.let { ganhou += it.pontos - if (it.bolha.comPetisco) 3 else 0 }
+        }
+        assertEquals(listOf(1, 2, 3, 4, 5), ganhou)
+        // Dali em diante todas valem o mesmo.
+        val perto = Voadora(99, .7f, .8f, .1f, 0f, 0f)
+        var passo = avancar(pular(Bolhas(1, alto = 1.8f, x = .5f, h = .5f, noAr = 8, bolhas = listOf(perto)), perto), quadro)
+        while (passo.estouro == null) passo = avancar(passo.jogo, quadro)
+        assertEquals(MAIOR_SALTO, passo.estouro.pontos)
+        assertEquals(9, passo.jogo.noAr)
+    }
+
+    @Test fun `quando ele pousa a conta recomeca`() {
+        var j = Bolhas(2, alto = 1.8f)
+        repeat(30) { j = avancar(j, quadro).jogo }
+        j = pular(j, j.bolhas.first { it.h > .4f })
+        var pousos = 0
+        repeat(240) {
+            val passo = avancar(j, quadro)
+            if (passo.estouro != null) assertEquals(1, passo.estouro.noAr)
+            if (passo.pousou) pousos++
+            j = passo.jogo
+        }
+        assertEquals(1, pousos)
+        assertEquals(0f, j.h)
+        assertEquals(0, j.noAr)
+    }
+
+    @Test fun `o dedo do lado da bolha ainda vale, e no vazio nao`() {
+        var j = Bolhas(4, alto = 1.8f)
+        repeat(20) { j = avancar(j, quadro).jogo }
+        val b = j.bolhas.first()
+        assertEquals(b, bolhaEm(j, b.ondeX + b.raio + .04f, b.h))
+        assertNull(bolhaEm(j, b.ondeX, 9f))
+    }
+
+    @Test fun `ele acaba de voar antes de a partida acabar`() {
+        var j = Bolhas(6, alto = 1.8f)
+        var quadros = 0
+        while (!j.acabou && quadros++ < 60 * 60) {
+            if (j.alvo == null) j.maisPerto?.let { j = pular(j, it) }
+            j = avancar(j, quadro).jogo
+            assertTrue("dentro da tela", j.x in .05f..0.95f && j.h in -.25f..2.1f)
+        }
+        assertTrue(j.acabou)
+        assertEquals(0f, j.h)
+        assertTrue("${j.tempo}", j.tempo >= BOLHAS_S)
+        assertTrue("${j.pontos}", j.pontos > 60)
+    }
+
+    // ---- dança ----
+
+    @Test fun `as notas caem no tempo da musica, da entrada ao fim`() {
+        assertEquals(63, NOTAS.size)
+        assertEquals(4f, NOTAS.first().em)
+        // As três batidas que fecham a música.
+        assertEquals(listOf(36f, 36.75f, 37.5f), NOTAS.takeLast(3).map { it.em })
+        // Quatro palmas chamam o refrão.
+        assertEquals(listOf(27f, 27.25f, 27.5f, 27.75f), NOTAS.filter { it.em in 27f..<28f }.map { it.em })
+        assertTrue(NOTAS.zipWithNext().all { (a, b) -> b.em - a.em >= .25f })
+    }
+
+    @Test fun `na hora e perfeito, perto e bom, longe nao acontece nada`() {
+        val nota = NOTAS.first()
+        fun em(t: Float) = Danca().seguir(t).tocar(nota.lado).second
+        assertEquals(Acerto.PERFEITO, em(nota.em + .05f))
+        assertEquals(Acerto.BOM, em(nota.em - .15f))
+        assertNull(em(nota.em - .4f))
+        val outro = Lado.entries.first { it != nota.lado }
+        assertNull(Danca().seguir(nota.em).tocar(outro).second)
+        // A mesma nota não paga duas vezes.
+        val (uma, _) = Danca().seguir(nota.em).tocar(nota.lado)
+        assertNull(uma.tocar(nota.lado).second)
+        assertEquals(2, uma.pontos)
+    }
+
+    @Test fun `deixar passar zera as seguidas mas nao tira ponto`() {
+        var d = Danca()
+        for (n in NOTAS.take(4)) d = d.seguir(n.em).tocar(n.lado).first
+        assertEquals(4, d.seguidas)
+        d = d.seguir(NOTAS[4].em + FOLGA_S + .02f)
+        assertEquals(0, d.seguidas)
+        assertEquals(8, d.pontos)
+        assertTrue(d.perdida(NOTAS[4]))
+    }
+
+    @Test fun `quem danca ate o fim ja tem estrela, e quem acerta tudo tem tres`() {
+        assertEquals(1, Danca().seguir(39f).estrelas)
+        var d = Danca()
+        for (n in NOTAS) d = d.seguir(n.em).tocar(n.lado).first
+        assertEquals(3, d.estrelas)
+        assertEquals(126, d.pontos)
+        assertFalse(d.acabou)
+        assertTrue(d.seguir(39f).acabou)
+    }
+
+    @Test fun `o relogio segue a musica, e sem ela anda sozinho`() {
+        val mudo = RelogioDaDanca()
+        repeat(90) { mudo.andar(quadro, null) }
+        assertEquals(1f, mudo.tempo, .05f)
+
+        // A música demora a sair e o aparelho só conta de 40 em 40 ms: ele não treme nem se perde.
+        val r = RelogioDaDanca()
+        repeat(12) { r.andar(quadro, null) }
+        assertEquals(0f, r.tempo)
+        var antes = 0f
+        for (i in 0..600) {
+            val musica = i * quadro
+            val t = r.andar(quadro, (musica * 1000 / 40).toInt() * 40)
+            assertTrue("não volta", t >= antes)
+            assertEquals(musica, t, .06f)
+            antes = t
+        }
+        // Se a música se atrasou de verdade, ele vai aonde ela está.
+        assertEquals(5f, r.andar(quadro, 5_000), .001f)
+    }
+
+    @Test fun `todo lado tem nota`() = Lado.entries.forEach { l -> assertNotNull(NOTAS.firstOrNull { it.lado == l }) }
+}

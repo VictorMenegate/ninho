@@ -8,14 +8,14 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 
 ## O que faz
 
-- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre. Se o dia passa sem ninguém cuidar, ele chama uma vez, no começo da noite.
-- **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, e truques ensinados por gestos.
+- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre. Quando ninguém mexe com ele, ele se vira: boceja, se coça, espia um barulho, corre atrás do rabo. Ele não fala: o que quer aparece em figuras. Se o dia passa sem ninguém cuidar, ele chama uma vez, no começo da noite.
+- **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, chuva de petiscos, copinhos, bolhas de sabão, dança no ritmo da música e truques ensinados por gestos.
 - **Tesouro do dia**: ele fareja, você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
 - **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
 - **Foto**: escolha a pose, a moldura e a legenda. Ele leva a polaroide na boca até a outra pessoa, e dá para guardar na galeria ou mandar por outro app.
 - **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
 - **Recado**: um bilhete que o filhote entrega na boca.
-- **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme").
+- **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, com o botão que resolve.
 - **Nosso**: humor do dia dos dois, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
@@ -50,7 +50,7 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 
 ## Decisões técnicas
 
-**O filhote é um boneco, não um vídeo.** Cada corpo (de frente, de perfil, deitado) é um desenho vetorial com ossos, gerado por scripts em `arte/filhote`. Uma animação é uma função do tempo que gira e estica ossos. Por isso ela sai lisa em qualquer tamanho, as roupas acompanham a cabeça e o pescoço, os olhos seguem o dedo e ele carrega na boca o que for preciso, em 170 KB de JSON no lugar de centenas de imagens. Cada peça é pintada uma vez ao abrir o app, e a cada quadro a tela só gira umas 30 figuras: refazer mais de cem traços com degradê e recorte pesaria num celular simples.
+**O filhote é um boneco, não um vídeo.** Cada corpo (de frente, de perfil, deitado, indo e vindo) é um desenho vetorial com ossos, gerado por scripts em `arte/filhote`. Uma animação é uma função do tempo que gira e estica ossos. Por isso ela sai lisa em qualquer tamanho, as roupas acompanham a cabeça e o pescoço, os olhos seguem o dedo e ele carrega na boca o que for preciso, em 170 KB de JSON no lugar de centenas de imagens. Cada peça é pintada uma vez ao abrir o app, e a cada quadro a tela só gira umas 30 figuras: refazer mais de cem traços com degradê e recorte pesaria num celular simples.
 
 **Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
 
@@ -65,6 +65,8 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 **Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender (`arte/objetos/render.py` e `arte/cenarios/render.py`), sem arquivo de modelo no repositório. Os comandos que refazem cada imagem estão em [arte/CONTRATO.md](arte/CONTRATO.md).
 
 **Sons por script, com regra de quando calar.** Os efeitos são síntese pura (`arte/sons/gerar.py`): nenhum arquivo gravado. No app eles só confirmam o que a mão fez. O que se repete tem intervalo mínimo e muda um pouco de tom, o quique da bolinha segue a força da batida, e nada toca com o app atrás, na abertura ou pelo que a outra pessoa fez. Os testes mexem nas telas e conferem a lista do que tocaria.
+
+**Música também por script, e a dança segue a música.** As cinco faixas são compostas em `arte/sons/musicas.py`, nota por nota, e emendam o fim no começo sem buraco. Elas se calam no silencioso e quando já há outra música tocando. No jogo de dança o relógio é o ponto em que a faixa está, e não o tempo da tela: se o som atrasa, as notas esperam por ele, e sem som o jogo anda sozinho.
 
 O que não há: versão para iPhone, mais de duas pessoas por ninho, e um jeito de separar o casal pelo app.
 

@@ -321,16 +321,21 @@ private fun sentando(levantaAntes: Boolean) = Encenacao(
 private val sentar = sentando(levantaAntes = true)
 private val sentarDePe = sentando(levantaAntes = false)
 
-private val pata = Encenacao(2f, false) { t ->
-    val ergue = janela(t, .08f, .9f, .13f)
-    if (ergue > .35f) {
+/** A pata da esquerda do desenho, de sola para cá. Só girada, a perna sumiria atrás da coxa. */
+internal fun Pose.erguerPata(quanto: Float, graus: Float) {
+    if (quanto > .35f) {
         this["braco_e"].alfa = 0f
         this["patinha"].alfa = 1f
     }
-    val k = .6f + .4f * ergue
+    val k = .6f + .4f * quanto
     this["patinha"].sx = k
     this["patinha"].sy = k
-    this["patinha"].graus = -26 * (1 - ergue) + 7 * onda(t, 4) * janela(t, .28f, .78f, .1f)
+    this["patinha"].graus = graus
+}
+
+private val pata = Encenacao(2f, false) { t ->
+    val ergue = janela(t, .08f, .9f, .13f)
+    erguerPata(ergue, -26 * (1 - ergue) + 7 * onda(t, 4) * janela(t, .28f, .78f, .1f))
     this["braco_e"].y = -12 * ergue
     this["cabeca"].graus = 9 * ergue
     this["tronco"].graus = 1.5f * ergue
@@ -504,4 +509,9 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.DESCANSAR -> descansar
     Animacao.OFEGAR -> ofegar
     Animacao.SAPATEAR -> sapatear
+    Animacao.CARETA -> careta
+    Animacao.DANCAR -> dancar
+    Animacao.PASSO_E -> passoE
+    Animacao.PASSO_D -> passoD
+    Animacao.PASSO_ALTO -> passoAlto
 }

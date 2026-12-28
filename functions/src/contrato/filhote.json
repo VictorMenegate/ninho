@@ -10,6 +10,10 @@
     "passeio": { "esperaMin": 60, "xp": 15, "ossinhos": 5, "efeito": { "carinho": 20, "energia": -18, "barriga": -10, "banho": -15 } },
     "truque": { "esperaMin": 1, "xp": 4, "ossinhos": 0, "efeito": { "carinho": 5, "energia": -2 } },
     "esconde": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 14, "energia": -6 } },
+    "petiscos": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 12, "energia": -6, "barriga": 4 } },
+    "copinhos": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 14, "energia": -4 } },
+    "bolhas": { "esperaMin": 10, "xp": 6, "ossinhos": 2, "efeito": { "carinho": 14, "energia": -8 } },
+    "danca": { "esperaMin": 10, "xp": 8, "ossinhos": 2, "efeito": { "carinho": 16, "energia": -10, "barriga": -4 } },
     "tesouro": { "esperaMin": 0, "xp": 10, "ossinhos": 0, "efeito": { "carinho": 10, "energia": -4 } }
   },
   "truques": [

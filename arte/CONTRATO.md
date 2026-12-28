@@ -81,6 +81,17 @@ poucos segundos, sem repetir as três últimas, e em casa a chance muda com o qu
 | ofegar | língua para fora e fôlego curto |
 | sapatear | uma pata, a outra, uma pata, a outra |
 
+As dos jogos, em `Danca.kt`:
+
+| Animação | Volta? | O que acontece |
+| --- | --- | --- |
+| dancar | sim | um compasso de quatro tempos: pisa e joga o corpo para o outro lado a cada um |
+| passo-e, passo-d | não | uma pata para o alto, para o lado dela |
+| passo-alto | não | pula com as duas |
+| careta | não | azedo: olhos apertados, língua para fora, cabeça sacudindo |
+
+Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
+
 Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), então ele pode ser
 interrompido em qualquer ponto.
 

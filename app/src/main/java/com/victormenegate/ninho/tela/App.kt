@@ -44,11 +44,15 @@ import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.desenho.TelaDesenhar
 import com.victormenegate.ninho.desenho.TelaDesenhos
 import com.victormenegate.ninho.filhote.brincar.TelaBanho
+import com.victormenegate.ninho.filhote.brincar.TelaBolhas
 import com.victormenegate.ninho.filhote.brincar.TelaBolinha
 import com.victormenegate.ninho.filhote.brincar.TelaCabo
 import com.victormenegate.ninho.filhote.brincar.TelaComer
+import com.victormenegate.ninho.filhote.brincar.TelaCopinhos
+import com.victormenegate.ninho.filhote.brincar.TelaDanca
 import com.victormenegate.ninho.filhote.brincar.TelaEsconde
 import com.victormenegate.ninho.filhote.brincar.TelaPasseio
+import com.victormenegate.ninho.filhote.brincar.TelaPetiscos
 import com.victormenegate.ninho.filhote.brincar.TelaTesouro
 import com.victormenegate.ninho.filhote.brincar.TelaTruques
 import com.victormenegate.ninho.filhote.casa.TelaCasa
@@ -164,6 +168,10 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.PASSEIO -> TelaPasseio(s, nav)
     Rota.TRUQUES -> TelaTruques(s, nav)
     Rota.ESCONDE -> TelaEsconde(s, nav)
+    Rota.PETISCOS -> TelaPetiscos(s, nav)
+    Rota.COPINHOS -> TelaCopinhos(s, nav)
+    Rota.BOLHAS -> TelaBolhas(s, nav)
+    Rota.DANCA -> TelaDanca(s, nav)
     Rota.TESOURO -> TelaTesouro(s, nav)
     Rota.ALBUM -> TelaAlbum(s, nav)
     Rota.FOTO -> TelaFoto(s, nav)
@@ -172,8 +180,10 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
 /** A música é dele: toca em casa, na loja e nos jogos. Onde se escreve, se desenha ou se lê, silêncio. */
 internal fun musicaDe(rota: Rota): Faixa? = when (rota) {
     Rota.CASA, Rota.LOJA, Rota.ALBUM, Rota.AJUSTES, Rota.COMER, Rota.BANHO -> Faixa.CASA
-    Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO -> Faixa.BRINCAR
+    Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO, Rota.PETISCOS, Rota.COPINHOS, Rota.BOLHAS -> Faixa.BRINCAR
     Rota.PASSEIO -> Faixa.PASSEIO
+    // Quem põe a música da dança é a própria tela, na hora em que ela começa.
+    Rota.DANCA -> null
     Rota.DESENHAR, Rota.DESENHOS, Rota.DESENHO, Rota.PEDIDOS, Rota.NOSSO, Rota.HUMOR, Rota.RECADO, Rota.FOTO -> null
 }
 

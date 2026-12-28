@@ -1,24 +1,18 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,10 +79,8 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Baloo
-import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -361,12 +353,7 @@ fun EscondeConteudo(
 
         // ---- fim ----
         val acabou by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo > 1.1f } }
-        AnimatedVisibility(
-            acabou, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
-            enter = fadeIn() + scaleIn(spring(dampingRatio = .4f, stiffness = 400f), .97f), exit = fadeOut(),
-        ) {
-            BotaoGordo("De novo", { jogo = Esconde(Random.nextInt(100_000)) }, Modifier.widthIn(min = 220.dp), Mel, R.drawable.obj_esconde)
-        }
+        DeNovo(acabou, R.drawable.obj_esconde) { jogo = Esconde(Random.nextInt(100_000)) }
     }
 }
 

@@ -16,7 +16,7 @@ enum class Necessidade(val id: String, val nome: String, @DrawableRes val figura
 enum class Acao(val id: String) {
     CARINHO("carinho"), COMER("comer"), BANHO("banho"), DORMIR("dormir"),
     BOLINHA("bolinha"), CABO("cabo"), PASSEIO("passeio"), TRUQUE("truque"),
-    ESCONDE("esconde"), TESOURO("tesouro"),
+    ESCONDE("esconde"), PETISCOS("petiscos"), COPINHOS("copinhos"), BOLHAS("bolhas"), DANCA("danca"), TESOURO("tesouro"),
 }
 
 enum class Lugar(val id: String) { CABECA("cabeca"), ROSTO("rosto"), PESCOCO("pescoco") }

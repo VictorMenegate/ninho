@@ -84,7 +84,6 @@ import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -103,8 +102,6 @@ fun TelaComer(s: Sessao.Juntos, nav: Navegador) {
         )
     }
 }
-
-private val MIGALHAS = listOf(Color(0xFFC98A3D), Color(0xFFE8B765), Color(0xFF9C6428))
 
 @Composable
 fun ComerConteudo(
@@ -161,17 +158,6 @@ fun ComerConteudo(
         }
     }
 
-    fun soltarMigalhas(boca: Offset) {
-        val pedacos = List(9) { Triple(Random.nextFloat() * 2 - 1, Random.nextFloat(), MIGALHAS[it % MIGALHAS.size]) }
-        migalhas.soltar(700) { t ->
-            for ((lado, forca, cor) in pedacos) {
-                val x = lado * 80.dp.toPx() * t
-                val y = (-50 - 60 * forca).dp.toPx() * t + 220.dp.toPx() * t * t
-                drawCircle(cor, (3 + 3 * forca).dp.toPx() * (1 - t * .5f), boca + Offset(x, y), alpha = 1 - t * t)
-            }
-        }
-    }
-
     /** [de] é onde a comida está agora; [boca], onde ela é mordida. */
     fun dar(item: Item, de: Offset, boca: Offset) {
         if (tarefa.ocupada) return
@@ -199,7 +185,7 @@ fun ComerConteudo(
                         tamanho = resta
                         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
                         Sons.tocar(Som.MORDIDA)
-                        soltarMigalhas(boca)
+                        migalhas.migalhas(boca)
                     }
                     previsto = barrigaDepois(barriga, item.efeito[Necessidade.BARRIGA] ?: 0)
                     delay(450)

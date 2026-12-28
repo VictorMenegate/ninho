@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -11,11 +12,15 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -25,14 +30,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,10 +57,22 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.victormenegate.ninho.R
@@ -60,6 +82,7 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
@@ -74,7 +97,9 @@ import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Creme
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
@@ -335,8 +360,97 @@ internal fun Particulas.explosao(onde: Offset, raio: Float, vararg figuras: Pain
     }
 }
 
+private val MIGALHAS = listOf(Color(0xFFC98A3D), Color(0xFFE8B765), Color(0xFF9C6428))
+
+/** O que cai da [boca] quando ele morde. */
+internal fun Particulas.migalhas(boca: Offset) {
+    val pedacos = List(9) { Triple(Random.nextFloat() * 2 - 1, Random.nextFloat(), MIGALHAS[it % MIGALHAS.size]) }
+    soltar(700) { t ->
+        for ((lado, forca, cor) in pedacos) {
+            val x = lado * 80.dp.toPx() * t
+            val y = (-50 - 60 * forca).dp.toPx() * t + 220.dp.toPx() * t * t
+            drawCircle(cor, (3 + 3 * forca).dp.toPx() * (1 - t * .5f), boca + Offset(x, y), alpha = 1 - t * t)
+        }
+    }
+}
+
+/** "+2" que sobe de [onde] e some. O contorno é o que o faz ler sobre qualquer coisa. */
+internal fun Particulas.numero(onde: Offset, texto: TextLayoutResult, contorno: Color) = soltar(800) { t ->
+    val sobe = 54.dp.toPx() * (1 - (1 - t) * (1 - t))
+    val canto = onde - Offset(texto.size.width / 2f, texto.size.height / 2f + sobe)
+    val alfa = ((1 - t) * 3).coerceAtMost(1f)
+    drawText(texto, contorno, canto, alfa, drawStyle = Stroke(7.dp.toPx(), join = StrokeJoin.Round))
+    // Sem o estilo escrito de novo, o branco sairia vazado como o contorno.
+    drawText(texto, Color.White, canto, alfa, drawStyle = Fill)
+}
+
 /** Confete entre o cenário e o que vier depois. A caixa é para ele não passar também para trás do cenário. */
 @Composable
 internal fun ConfeteNoFundo() = Box(Modifier.fillMaxSize()) { Confete(Modifier.fillMaxSize()) }
+
+/** Um quadro dele de [lado], com o ponto em que pisa em [pe]. O que mais mexer nele vai em [mais]. */
+internal fun Modifier.pisando(lado: Dp, pe: () -> Offset, mais: GraphicsLayerScope.() -> Unit = {}): Modifier =
+    wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(lado).graphicsLayer {
+        val onde = pe()
+        transformOrigin = TransformOrigin(.5f, CHAO)
+        translationX = onde.x - size.width / 2
+        translationY = onde.y - size.height * CHAO
+        mais()
+    }
+
+/** Os pontos, com o tempo que [resta], de 1 a 0, se gastando em volta da [figura]. */
+@Composable
+internal fun RowScope.PontosNoTempo(patio: Patio, @DrawableRes figura: Int, pontos: Int, resta: () -> Float) = Box(Modifier.weight(1f), Alignment.Center) {
+    val quanto by rememberUpdatedState(resta)
+    val acabando by remember { derivedStateOf { quanto() < ACABANDO } }
+    val gasto = paleta.macio
+    val sobra = if (acabando) Coral.face else paleta.forte.face
+    val pulo = remember { Animatable(1f) }
+    LaunchedEffect(pontos) {
+        if (pontos == 0) return@LaunchedEffect
+        pulo.snapTo(1.35f)
+        pulo.animateTo(1f, spring(dampingRatio = .45f, stiffness = 500f))
+    }
+    Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL).clearAndSetSemantics { contentDescription = pontosPor(pontos) }) {
+        Box(
+            Modifier.size(38.dp).drawBehind {
+                val traco = Stroke(5.dp.toPx(), cap = StrokeCap.Round)
+                val folga = traco.width / 2
+                fun arco(cor: Color, graus: Float) =
+                    drawArc(cor, -90f, graus, false, Offset(folga, folga), Size(size.width - traco.width, size.height - traco.width), style = traco)
+                arco(gasto, 360f)
+                if (quanto() > 0) arco(sobra, 360 * quanto())
+            },
+            Alignment.Center,
+        ) { Image(pintura(figura), null, Modifier.size(24.dp)) }
+        Text(
+            "$pontos", Modifier.widthIn(min = 26.dp).graphicsLayer { scaleX = pulo.value; scaleY = pulo.value },
+            style = MaterialTheme.typography.headlineSmall, color = paleta.tinta, textAlign = TextAlign.Center, maxLines = 1,
+        )
+    }
+}
+
+/** Daqui para baixo o tempo fica vermelho. */
+private const val ACABANDO = .2f
+
+internal fun pontosPor(pontos: Int) = if (pontos == 1) "1 ponto" else "$pontos pontos"
+
+/** Quanto deu e, sem bater o [recorde], quanto falta para a próxima. */
+@Composable
+internal fun Resultado(pontos: Int, bateu: Boolean, recorde: Int, modifier: Modifier = Modifier) = Column(
+    modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    Letreiro(if (bateu) "Recorde! $pontos" else pontosPor(pontos))
+    if (!bateu) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_estrela)
+}
+
+/** Embaixo, à mão, quando a partida [acabou]. */
+@Composable
+internal fun BoxScope.DeNovo(acabou: Boolean, @DrawableRes figura: Int, aoTocar: () -> Unit) = AnimatedVisibility(
+    acabou, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp),
+    enter = fadeIn() + scaleIn(spring(dampingRatio = .4f, stiffness = 400f), .97f), exit = fadeOut(),
+) { BotaoGordo("De novo", aoTocar, Modifier.widthIn(min = 220.dp), Mel, figura) }
 
 internal fun Size.ponto(x: Float, y: Float) = Offset(width * x, height * y)
