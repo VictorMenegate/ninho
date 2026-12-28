@@ -44,7 +44,7 @@ import com.victormenegate.ninho.tela.paleta
 private val ABAS = listOf(
     Triple(Rota.CASA, "Casa", R.drawable.obj_pata),
     Triple(Rota.DESENHAR, "Desenhar", R.drawable.obj_lapis),
-    Triple(Rota.PEDIDOS, "Pedidos", R.drawable.obj_ossinho),
+    Triple(Rota.PEDIDOS, "Pedidos", R.drawable.obj_lista),
     Triple(Rota.NOSSO, "Nosso", R.drawable.obj_calendario),
 )
 

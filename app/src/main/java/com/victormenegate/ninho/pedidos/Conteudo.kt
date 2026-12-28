@@ -267,7 +267,7 @@ fun PedidosConteudo(
                 if (parte == Parte.PEDIDOS) "Pedir" else "Criar vale",
                 { abrir(if (parte == Parte.PEDIDOS) Assunto.PEDIR else Assunto.OFERECER) },
                 Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp).widthIn(min = 220.dp),
-                icone = R.drawable.obj_ossinho.takeIf { parte == Parte.PEDIDOS } ?: R.drawable.obj_presente,
+                icone = parte.figura,
             )
         }
 

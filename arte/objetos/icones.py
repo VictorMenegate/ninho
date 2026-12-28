@@ -84,15 +84,13 @@ def engrenagem():
 
 
 def lista():
-    prancheta = placa(retangulo(1.62, 2.1, .3), .24, .1, MADEIRA)
-    papel = mover(placa(retangulo(1.34, 1.74, .16), .1, .04, BRANCO), (0, -.13, -.06))
-    clipe = mover(placa(retangulo(.78, .32, .14), .3, .1, AZUL), (0, -.12, .94))
-    clipe += tubo([(.17 * math.cos(t), -.1, 1.06 + .2 * math.sin(t)) for t in np.linspace(0, pi, 20)], .07, AZUL)
-    linhas = []
-    for z in (.45, -.08, -.61):
-        linhas += tubo([(-.47, -.22, z), (-.35, -.22, z - .13), (-.13, -.22, z + .15)], .07, VERDE)
-        linhas += tubo([(.12, -.19, z), (.47, -.19, z)], .06, PRATA)
-    return prancheta + papel + clipe + linhas
+    """O que um pediu ao outro. Só duas linhas, grossas: na barra ela aparece com 30 px."""
+    prancheta = placa(retangulo(2.0, 2.2, .42), .3, .13, MADEIRA)
+    papel = mover(placa(retangulo(1.64, 1.72, .26), .12, .05, BRANCO), (0, -.17, -.12))
+    clipe = mover(placa(retangulo(1.0, .4, .19), .36, .13, AZUL), (0, -.15, .98)) + mover(esfera((0, 0, 0), (.3, .17, .26), AZUL), (0, -.15, 1.17))
+    visto = tubo([(-.6, -.3, .3), (-.42, -.3, .11), (-.1, -.3, .52)], .125, VERDE)
+    linhas = tubo([(.2, -.27, .3), (.56, -.27, .3)], .1, PRATA) + tubo([(.2, -.27, -.46), (.56, -.27, -.46)], .1, PRATA)
+    return prancheta + papel + clipe + visto + linhas + coracao((-.36, -.27, -.44), .36, CORAL)
 
 
 def fogo():

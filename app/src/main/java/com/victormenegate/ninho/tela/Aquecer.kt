@@ -9,7 +9,7 @@ import com.victormenegate.ninho.tela.pecas.abrirImagem
 
 /** O que a casa vai desenhar, na ordem em que aparece. */
 private val DA_CASA = listOf(
-    R.drawable.cenario_sala, R.drawable.obj_pata, R.drawable.obj_lapis, R.drawable.obj_ossinho, R.drawable.obj_calendario,
+    R.drawable.cenario_sala, R.drawable.obj_pata, R.drawable.obj_lapis, R.drawable.obj_ossinho, R.drawable.obj_lista, R.drawable.obj_calendario,
     R.drawable.obj_fogo, R.drawable.obj_engrenagem, R.drawable.obj_sacola, R.drawable.obj_bolinha, R.drawable.obj_envelope,
 )
 
