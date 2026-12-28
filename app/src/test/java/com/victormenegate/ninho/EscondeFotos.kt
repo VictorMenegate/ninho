@@ -85,7 +85,7 @@ class EscondeFotos : Fotos() {
         tela.onNodeWithText("Achou!").assertExists()
     }
 
-    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun inteiro() {
         foto("esconde-baixa", Paleta.ROXO, depoisMs = 900) { Esconder(12, beto, filhote.copy(vestindo = mapOf(Lugar.CABECA to "festa"))) }
         var jogo = Esconde(12)

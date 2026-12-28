@@ -201,7 +201,7 @@ class BolinhaFotos : Fotos() {
         tela.onNodeWithText("Nível 3!").assertExists()
     }
 
-    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun baixa() {
         foto("bolinha-baixa", depoisMs = 700) { Bolinha(vestido, ensinar = true) }
         partida()
