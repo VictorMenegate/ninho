@@ -169,4 +169,6 @@ private val RABO = mapOf(
     Corpo.DEITADO to floatArrayOf(-190f, -10f),
     Corpo.COSTAS to floatArrayOf(100f, -170f),
     Corpo.VINDO to floatArrayOf(20f, -240f),
+    Corpo.RASTRO to floatArrayOf(-118f, -180f),
+    Corpo.BARRIGA to floatArrayOf(-170f, -40f),
 )

@@ -5,19 +5,29 @@ modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta p
 
 ## O filhote
 
-`arte/filhote/` desenha cinco corpos que dividem a mesma cabeça: sentado de frente, de perfil, deitado,
-correndo para cá (`vindo`) e de costas, que só tem a nuca e as orelhas.
+`arte/filhote/` desenha sete corpos. Seis dividem a mesma cabeça, a de `cabeca.py`: sentado de frente, de perfil, deitado, de
+pé vindo para cá (`vindo`), com o focinho no chão (`rastro`) e de barriga para cima, visto de lado (`barriga`). De costas só há a
+nuca e as orelhas. **A cara é uma só:** corpo novo usa `cabeca()` e nunca desenha outro rosto, senão parece outro cachorro.
+De frente ela olha reto e tudo nela e no corpo é espelhado: desenhe um lado e use `par`, `espelhar` ou `inteiro`. No perfil e
+no `rastro` ela está em três quartos; no `rastro`, abaixada: `rosto` e `nariz` descem no desenho e o queixo some. O `nariz` tem
+osso próprio, para cheirar sem levar a cara junto.
+As pernas e o peito do sentado e do de pé estão em `corpo.py`; as pernas de duas partes, o rabo e as tintas dos de lado, em
+`de_lado.py`.
 `python3 arte/filhote/publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
 
 - `ossos`: nome, eixo de giro e osso de cima. Girar o `tronco` leva junto `cabeca`, `orelha_e`, `rabo`…
   A `base` é um deslocamento, giro e escala fixos: o corpo encolhe em volta das patas e a cabeça cresce
   um pouco, porque filhote é cabeçudo.
+  `base` gira também o deslocamento: para pôr uma cabeça girada num lugar, prenda-a a um osso `apoio` que só anda.
 - `formas`: caminhos SVG na ordem de pintura, cada um preso a um osso, com cor, gradiente ou traço.
+- `solas`: osso, meio e largura do que encosta no chão. É daí que sai a sombra: uma larga e fraca do corpo e uma escura
+  colada em cada pata, que some quando ela sobe. Pata sem sola parece solta no ar.
 
 O pelo segue três regras, todas em `cabeca.py`:
 
 1. **Um degradê só por corpo** (`pelagem`): caramelo no meio, creme nas pontas. Nenhuma parte tem tinta
-   própria, então perna, peito e tronco não emendam.
+   própria, então perna, peito e tronco não emendam. No corpo, `SOMBRA` escurece só os tons que já são sombra, até a
+   cor das orelhas: a luz fica como está.
 2. **Luz e sombra são véus**: um degradê recortado na peça, nunca linhas umas sobre as outras.
 3. **Mecha só no contorno**, deitada para fora, do mesmo tamanho na tela em qualquer parte, com outra
    quase branca atrás. Por dentro ele é liso, com poucos riscos no rumo do pelo.
@@ -38,8 +48,10 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
   peito e da cabeça não têm osso próprio e não balançam.
 - **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
-  patas da frente no mesmo ponto do chão, a cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
-  animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula.
+  patas da frente no mesmo ponto do chão, o meio da cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
+  animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula. Para o de
+  barriga para cima ele tomba, e de lá para o de lado sai agachado. Corpo novo precisa das medidas dele em `porte`, em
+  `RABO` (`Molas.kt`) e em `NO_PESCOCO`.
 - **Olho que muda de desenho passa pela pálpebra**: use `olhos(qual, quanto)`, que fecha e abre. Pálpebra parada a meio
   caminho deixa ele bravo; se for de sono, ela pende para fora.
 - `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
@@ -61,12 +73,12 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 | sentar | não | levanta e senta: primeiro o traseiro, depois o resto, e abana esperando o elogio |
 | pata | não | passa o peso para o outro lado, ergue a pata e acena com o punho |
 | deitar | não | deita de barriga e volta |
-| rolar | não | rola no chão e volta |
+| rolar | não | deita, procura o chão com a bochecha e tomba; de costas, se esfrega de um lado para o outro, para olhando para nós, rola por cima, sai agachado, estica as pernas, se sacode e senta |
 | latir | não | dois latidos: enche o peito, e a cabeça sobe e a boca abre no latido |
 | puxar | sim | de perfil para a direita, patas fincadas: puxa de uma vez, segura sacudindo a cabeça e cede devagar |
 | em-pe | sim | de pé, esperando a ordem no treino: abana, para, abana de novo |
 | sentar-de-pe | não | de pé, senta e fica sentado |
-| farejando | sim | de perfil para a direita, anda com o focinho no chão: três fungadas, uma pausa, mais três |
+| farejando | sim | anda para a direita com o nariz rente ao chão, de um lado ao outro do rastro: puxa o ar em rajadas, para e puxa de novo |
 | indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
 | vindo | sim | galope visto de frente |
 
@@ -126,8 +138,9 @@ Prova em poucos segundos com `--parte 0.35 --amostras 12 <nome>`; o `publicar.sh
 
 O que cada tela mostra, em fração da imagem (u para a direita, v para baixo):
 
-- Casa: o alto some até v .08, e até .32 em tela de 360 x 640. O desenho cobre u .04 a .33 e o calendário u .67 a .96, os dois de v .19 a
-  .33. Ele cobre u .22 a .78 e v .47 a .75: atrás da cabeça, nada laranja nem caramelo. Livre de verdade é u .35 a .66, v .15 a .45.
+- Casa: o alto some até v .06, e até .22 em tela de 360 x 640. O desenho cobre u .10 a .36 e o calendário u .68 a .95, os dois de v .15 a
+  .31 (.32 a .43 na tela baixa). Ele cobre u .17 a .80 e v .43 a .75: atrás da cabeça, nada laranja nem caramelo. Livre de verdade é
+  u .38 a .66, v .07 a .40. No chão, à frente das patas, ficam a pá do tesouro (à esquerda) e o álbum (à direita).
 - Loja: o palco mostra v .40 a .77, e a miniatura só v .56 a .79. É ali que o lugar precisa ser reconhecido.
 - Widget: v .40 a .80. Foto do casal: v .27 a .82. Figurinha: v .32 a .82.
 

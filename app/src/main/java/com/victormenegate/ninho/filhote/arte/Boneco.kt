@@ -415,7 +415,13 @@ class Boneco(json: JSONObject) {
 
 /** [maior] é o maior tamanho em que ele aparece assim, em fração da largura da tela. */
 enum class Corpo(val id: String, val maior: Float = 1f) {
-    FRENTE("frente"), PERFIL("perfil"), DEITADO("deitado"), COSTAS("costas", .7f), VINDO("vindo", .7f)
+    FRENTE("frente"), PERFIL("perfil"), DEITADO("deitado"), COSTAS("costas", .7f), VINDO("vindo", .7f),
+
+    /** De perfil, com o focinho no chão. */
+    RASTRO("rastro", .7f),
+
+    /** De costas no chão, de lado para nós. */
+    BARRIGA("barriga"),
 }
 
 /** Uma roupa já posicionada: centro, largura e giro nas medidas do desenho, no espaço de [osso]. [recorte] é nos pontos da imagem. */

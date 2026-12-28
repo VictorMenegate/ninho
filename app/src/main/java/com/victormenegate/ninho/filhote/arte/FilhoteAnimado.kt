@@ -283,7 +283,7 @@ private class Caimento(val x: Float, val y: Float, val largura: Float, val graus
 
 /** Entre os dentes, na cabeça em pé: de lado o focinho sai para a direita. */
 private const val ALTURA_DA_BOCA = 274f
-private fun meioDaBoca(corpo: Corpo) = if (corpo == Corpo.PERFIL) 384f else MEIO_DA_CABECA
+private fun meioDaBoca(corpo: Corpo) = if (corpo == Corpo.PERFIL || corpo == Corpo.RASTRO) 384f else MEIO_DA_CABECA
 
 private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f)
 
@@ -296,6 +296,9 @@ private val NA_CABECA = mapOf(
     "coroa" to Caimento(361f, 40f, 170f),
     "oculos" to Caimento(361f, 172f, 200f),
 )
+
+/** Farejando a cara desce na cabeça, e os óculos vão com ela. */
+private val OCULOS_NO_RASTRO = Caimento(367f, 216f, 194f)
 
 private val ALTOS = setOf("festa", "gorro", "coroa")
 
@@ -312,11 +315,16 @@ private val NO_PESCOCO = mapOf(
     Corpo.DEITADO to Caimento(350f, 578f, 290f),
     Corpo.COSTAS to Caimento(335f, 409f, 268f),
     Corpo.VINDO to Caimento(347f, 354f, 290f),
+    Corpo.RASTRO to Caimento(414f, 446f, 226f, 104f),
+    Corpo.BARRIGA to Caimento(432f, 506f, 236f, 98f),
 )
 
+/** A volta do lenço fica mais perto da beira da imagem que a do cachecol, e aqui a cabeça a cobriria. */
+private val LENCO_NO_RASTRO = Caimento(384f, 446f, 226f, 104f)
+
 /**
- * De costas só se vê a volta do pescoço: a ponta do lenço e a do cachecol caem no peito. Até que altura da imagem vai
- * a volta, nos lados e no meio.
+ * De costas ou farejando só se vê a volta do pescoço: a ponta do lenço e a do cachecol caem no peito. Até que altura da
+ * imagem vai a volta, nos lados e no meio.
  */
 private val VOLTA = mapOf("bandana-azul" to (.22f to .345f), "bandana-roxa" to (.22f to .345f), "cachecol" to (.45f to .53f))
 
@@ -347,14 +355,16 @@ private fun imagemDe(contexto: Context, item: String) = synchronized(imagens) {
 
 private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, String>, segurando: String?): List<RoupaPosta> = buildList {
     val deCostas = corpo == Corpo.COSTAS
+    val semPeito = deCostas || corpo == Corpo.RASTRO
     for ((lugar, item) in vestindo) {
         if (deCostas && item in SO_DE_FRENTE) continue
         val imagem = imagemDe(contexto, item)
         if (lugar == Lugar.PESCOCO) {
-            NO_PESCOCO.getValue(corpo).run { add(RoupaPosta(imagem, "tronco", x, y, largura, graus, if (deCostas) soAVolta(item, imagem) else null)) }
+            val c = if (corpo == Corpo.RASTRO && item.startsWith("bandana")) LENCO_NO_RASTRO else NO_PESCOCO.getValue(corpo)
+            with(c) { add(RoupaPosta(imagem, "tronco", x, y, largura, graus, if (semPeito) soAVolta(item, imagem) else null)) }
             continue
         }
-        val c = NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
+        val c = if (corpo == Corpo.RASTRO && item == "oculos") OCULOS_NO_RASTRO else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
         add(RoupaPosta(imagem, "cabeca", if (deCostas) 2 * MEIO_DA_CABECA - c.x else c.x, c.y, c.largura, if (deCostas) -c.graus else c.graus))
     }
     if (segurando != null && !deCostas) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", meioDaBoca(corpo), ALTURA_DA_BOCA, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))

@@ -148,7 +148,8 @@ private const val NO_BALDE_S = .5f
 const val PULO_S = 1.1f
 const val PEGA_NO_AR_S = .54f
 private const val FUGA_S = 4.5f
-private const val FUGA_X = .5f
+/** Até onde ele vai para cada lado: pego na ponta, deita de costas sem sair da tela. */
+private const val FUGA_X = .42f
 private const val FUGA_Z = .3f
 private const val PEGO_S = 1.1f
 

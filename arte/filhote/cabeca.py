@@ -162,6 +162,7 @@ def cabeca(d, pai, base, de_frente=False):
     osso("queixo", (MEIO if de_frente else 375, 262), "cabeca")
     osso("lingua", (MEIO if de_frente else 380, 268), "queixo")
     osso("rosto", (MEIO if de_frente else 365, 200), "cabeca")
+    osso("nariz", (focinho_x, 204), "rosto")
     for lado, olho in (("e", olho_e), ("d", olho_d)):
         osso(f"olho_{lado}", olho, "rosto")
     for nome in OLHARES:
@@ -314,12 +315,12 @@ def nariz_de_lado(f):
     # ---- nariz: em três quartos, largo em cima e afinando para o lábio ----
     nariz = [(356, 194), (358.5, 188.5), (364, 183.5), (372, 180), (382, 178.5), (392.5, 179), (401.5, 182), (408.5, 187), (411.5, 193.5), (411, 202), (408, 210.5), (402, 219), (395, 225.5), (389.5, 228.5), (383.5, 223.5),
              (378, 217.5), (372.5, 211.5), (366, 207), (359.5, 202.5)]
-    f("rosto", forma(nariz), linha(372, 178, 392, 228, (0, "#5A4850"), (.3, "#33262D"), (.6, "#1D141A"), (1, "#120A0E")), id="nariz")
-    f("rosto", forma([(363, 199.5), (370, 197.5), (378, 201), (380, 206.5), (374, 208), (367, 204.5)]), "#080406", dentro="nariz")
-    f("rosto", forma([(397, 208), (403, 203.5), (407, 205), (404, 212), (398, 215)]), "#080406", dentro="nariz")
-    f("rosto", fios([((370, 210.5), (377, 210.5), (384, 206), 3.4)]), "#C9B4AC", dentro="nariz", alfa=.75)
-    f("rosto", forma([(367, 190), (373, 186), (383, 184), (391, 185), (386, 189), (376, 191.5)]), "#FFFFFF", alfa=.42)
-    f("rosto", elipse(373, 188, 4.4, 2, -16), "#FFFFFF", alfa=.8)
+    f("nariz", forma(nariz), linha(372, 178, 392, 228, (0, "#5A4850"), (.3, "#33262D"), (.6, "#1D141A"), (1, "#120A0E")), id="nariz")
+    f("nariz", forma([(363, 199.5), (370, 197.5), (378, 201), (380, 206.5), (374, 208), (367, 204.5)]), "#080406", dentro="nariz")
+    f("nariz", forma([(397, 208), (403, 203.5), (407, 205), (404, 212), (398, 215)]), "#080406", dentro="nariz")
+    f("nariz", fios([((370, 210.5), (377, 210.5), (384, 206), 3.4)]), "#C9B4AC", dentro="nariz", alfa=.75)
+    f("nariz", forma([(367, 190), (373, 186), (383, 184), (391, 185), (386, 189), (376, 191.5)]), "#FFFFFF", alfa=.42)
+    f("nariz", elipse(373, 188, 4.4, 2, -16), "#FFFFFF", alfa=.8)
 
     # ---- a língua para fora, com a boca fechada: em pé ela lambe o nariz, de cabeça para baixo fica pendurada ----
     lambida = [(364, 251), (362, 236), (364, 218), (370, 203), (380, 194), (392, 192), (403, 198), (410, 211), (412, 228), (409, 248), (386, 243)]
@@ -364,13 +365,13 @@ def boca_de_frente(desenho, pele, luz):
 
 def nariz_de_frente(f):
     # ---- nariz: largo em cima e afinando para o lábio ----
-    f("rosto", forma(inteiro([(MEIO, 178.5), (350, 179.5), (340.5, 183), (334.5, 188.5), (332.5, 195.5), (335, 204), (341.5, 212.5), (350.5, 221), (MEIO, 227.5)])),
+    f("nariz", forma(inteiro([(MEIO, 178.5), (350, 179.5), (340.5, 183), (334.5, 188.5), (332.5, 195.5), (335, 204), (341.5, 212.5), (350.5, 221), (MEIO, 227.5)])),
       linha(MEIO - 6, 178, MEIO + 4, 228, (0, "#5A4850"), (.3, "#33262D"), (.6, "#1D141A"), (1, "#120A0E")), id="nariz")
     narina = forma([(339.5, 200.5), (346, 198), (353, 201.5), (354.5, 207), (349, 209.5), (343, 206)])
-    f("rosto", narina, "#080406", dentro="nariz")
-    f("rosto", espelhar(narina, "", MEIO)[0], "#080406", dentro="nariz")
-    f("rosto", forma([(343, 189.5), (349.5, 185.5), (359, 183.8), (367, 184.8), (362, 188.6), (352, 191)]), "#FFFFFF", alfa=.42)
-    f("rosto", elipse(349.5, 187.6, 4.4, 2, -16), "#FFFFFF", alfa=.8)
+    f("nariz", narina, "#080406", dentro="nariz")
+    f("nariz", espelhar(narina, "", MEIO)[0], "#080406", dentro="nariz")
+    f("nariz", forma([(343, 189.5), (349.5, 185.5), (359, 183.8), (367, 184.8), (362, 188.6), (352, 191)]), "#FFFFFF", alfa=.42)
+    f("nariz", elipse(349.5, 187.6, 4.4, 2, -16), "#FFFFFF", alfa=.8)
 
     # ---- a língua para fora, com a boca fechada: em pé ela lambe o nariz, de cabeça para baixo fica pendurada ----
     lambida = [(338, 251), (336, 234), (338, 216), (345, 202), (355, 195), (367, 195), (377, 202), (384, 216), (386, 234), (384, 251), (MEIO, 244)]
