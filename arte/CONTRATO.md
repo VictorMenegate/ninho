@@ -49,12 +49,12 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 
 | Animação | Volta | O que acontece |
 | --- | --- | --- |
-| parado | sim | sentado de frente, respira, pisca, mexe o rabo |
-| feliz | sim | rabo rápido, língua de fora, corpo balança |
-| triste | sim | cabeça baixa, orelhas caídas, olha para cima |
-| dormindo | sim | deitado, respiração lenta |
-| comendo | sim | cabeça baixa mastigando, orelhas balançam |
-| carinho | sim | olhos fechados, cabeça empurra para cima, uma pata treme |
+| parado | sim | dez segundos: respira, passa o peso de um lado para o outro, o rabo varre e para, às vezes pisca duas vezes. Entre uma coisa e outra ele retoma de onde estava |
+| feliz | sim | dois pulinhos por volta, um para cada lado, a cabeça chega depois |
+| triste | sim | cabeça baixa; um suspiro levanta os ombros e o deixa mais murcho; pede com os olhos, o rabo tenta e desiste |
+| dormindo | sim | três fôlegos fundos por volta; uma vez a orelha espanta o nada, outra as patas correm no sonho |
+| comendo | sim | morde três vezes, mastiga de um lado e do outro, engole levantando a cabeça |
+| carinho | sim | empurra a cabeça na mão, escorrega para o outro lado e empurra de novo; a perna de trás treme sozinha |
 | correndo | sim | galope de perfil, virado para a direita |
 | pulo | não | agacha, pula de frente com as quatro patas, cai |
 | sacudir | não | sacode a água, orelhas voando |
