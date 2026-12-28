@@ -53,14 +53,17 @@ private const val MAIOR = 2.6f
 /** Mais alto que isto na janela é parede, e ele flutuaria. */
 private const val FUNDO_DO_CHAO = .73f
 
-/** Do meio da cabeça ao alto do chapéu, em fração do quadro dele. */
-private const val CHAPEU = .3f
+/** Do meio da cabeça ao alto do que ele usa nela, em fração do quadro dele, na pose em que mais sobe. */
+private val ALTURAS = mapOf("flor" to .23f, "laco" to .26f, "coroa" to .34f, "festa" to .37f, "gorro" to .4f)
+
+/** O espaço que a foto guarda acima da cabeça dele. Um chapéu ainda sem medida ganha o do mais alto. */
+fun alturaDoChapeu(vestindo: Map<Lugar, String>): Float = vestindo[Lugar.CABECA]?.let { ALTURAS[it] ?: ALTURAS.values.max() } ?: 0f
 
 /** Onde ele pisa, em fração da janela da foto, e quanto foi aproximado. */
 data class Enquadre(val x: Float = .5f, val y: Float = .87f, val zoom: Float = 1f) : Serializable
 
 /** Um gesto: [arrasto] e [centro] dos dedos em fração da janela. O que está debaixo dos dedos fica debaixo deles. */
-fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: PoseDaFoto, chapeu: Boolean = false): Enquadre {
+fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: PoseDaFoto, chapeu: Float = 0f): Enquadre {
     val zoom = (e.zoom * aumento).coerceIn(MENOR, MAIOR)
     val k = zoom / e.zoom
     return Enquadre(
@@ -70,12 +73,12 @@ fun mexer(e: Enquadre, centro: Offset, arrasto: Offset, aumento: Float, pose: Po
     ).dentro(pose, chapeu)
 }
 
-/** Puxa de volta o que deixaria a cabeça dele fora da foto, com o [chapeu] se houver, ou as patas na parede. */
-fun Enquadre.dentro(pose: PoseDaFoto, chapeu: Boolean = false): Enquadre {
+/** Puxa de volta o que deixaria a cabeça dele fora da foto, com a altura do [chapeu], ou as patas na parede. */
+fun Enquadre.dentro(pose: PoseDaFoto, chapeu: Float = 0f): Enquadre {
     // Tudo em alturas da janela: um quadro dele e, das patas, até onde vai a cabeça.
     val quadro = LADO * FORMATO * zoom
     val alto = (CHAO - pose.cabeca) * quadro
-    val teto = maxOf(FUNDO_DO_CHAO, alto + maxOf(.22f, if (chapeu) CHAPEU * quadro else 0f))
+    val teto = maxOf(FUNDO_DO_CHAO, alto + maxOf(.22f, chapeu * quadro))
     return copy(x = x.coerceIn(.1f, .9f), y = y.coerceIn(teto, maxOf(teto, .78f + alto)))
 }
 

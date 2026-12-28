@@ -108,9 +108,15 @@ class FotoFotos : Fotos() {
         }
         tocar("Tirar foto")
         tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Guardar").performClick()
+        tela.mainClock.advanceTimeBy(300)
         estado.agora()
         tela.mainClock.advanceTimeBy(600)
         tela.onNodeWithText("Compartilhar").assertExists()
+        // Já está na galeria: tocar de novo não põe outra igual lá.
+        tela.onNodeWithText("Guardada").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        assertEquals(1, guardadas)
         assertEquals(2, tiradas.size)
         assertEquals(tiradas[0], tiradas[1])
         assertTrue(tiradas[1].enquadre.zoom > 1.5f)
@@ -121,7 +127,9 @@ class FotoFotos : Fotos() {
         estado.agora()
         tela.mainClock.advanceTimeBy(600)
         assertEquals(2, tiradas.size)
-        tela.onNodeWithContentDescription("Tirar foto").assertExists()
+        tocar("Tirar foto")
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Guardar").assertExists()
     }
 
     @Test fun `tocar nele troca a pose`() {

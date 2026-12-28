@@ -157,7 +157,7 @@ fun FotoConteudo(
     val tremor = LocalHapticFeedback.current
     val escopo = rememberCoroutineScope()
 
-    val chapeu = Lugar.CABECA in filhote.vestindo
+    val chapeu = alturaDoChapeu(filhote.vestindo)
     fun posar(nova: PoseDaFoto) {
         pose = nova
         enquadre = enquadre.dentro(nova, chapeu)
@@ -375,7 +375,7 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
     val cai = remember { Animatable(0f) }
     val revela = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
-    var guardada by remember { mutableStateOf(false) }
+    var guardada by rememberSaveable { mutableStateOf(false) }
     val tremor = LocalHapticFeedback.current
     BackHandler(onBack = aoFechar)
     RelogioClaro()
