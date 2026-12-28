@@ -353,7 +353,8 @@ fun CasaConteudo(
     ) { f ->
         if (f != null) Pensamento(
             f,
-            curto = baixa,
+            // Estreita e com a letra aumentada, a frase subiria por cima do calendário.
+            curto = baixa || maxWidth < 380.dp && densidade.fontScale > 1.15f,
             largura = 104.dp,
             aoTocar = when {
                 f.figura == null -> null

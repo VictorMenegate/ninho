@@ -80,10 +80,10 @@ fun Topo(
             Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL).size(38.dp).clip(CircleShape).background(Mel.face),
             contentAlignment = Alignment.Center,
         ) { Text("$nivel", style = MaterialTheme.typography.titleMedium, color = Mel.texto) }
-        Column(Modifier.weight(1f).padding(end = 9.dp)) {
+        Column(Modifier.weight(1f).padding(end = 6.dp)) {
             val letra = MaterialTheme.typography.labelLarge
             Text(
-                nome, style = letra, color = paleta.tinta, autoSize = TextAutoSize.StepBased(10.sp, letra.fontSize),
+                nome, style = letra, color = paleta.tinta, autoSize = TextAutoSize.StepBased(8.sp, letra.fontSize),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))

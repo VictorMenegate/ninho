@@ -260,4 +260,12 @@ class CasaFotos : Fotos() {
 
     @Config(qualifiers = "w360dp-h760dp-xhdpi")
     @Test fun estreita() = foto("casa-estreita") { Casa(ana, filhote(energia = 12), contei = false) }
+
+    /** O pior caso do topo: tela estreita, letra em 130% e números de três algarismos. O nome dele encolhe, não some. */
+    @Config(qualifiers = "w360dp-h760dp-xhdpi")
+    @Test fun estreitaComLetraGrande() = foto("casa-estreita-letra-grande") {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+            Casa(ana.copy(ossinhos = 120, sequencia = Sequencia(100, "2026-12-23")), filhote(energia = 12))
+        }
+    }
 }
