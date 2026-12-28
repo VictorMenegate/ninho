@@ -32,7 +32,7 @@ def so_cabeca():
     for x, y, k in ((484, 42, 1), (520, 2, .7)):
         d.f("sono", caminho(suave([(x, y), (x + 34 * k, y)], False), False) + f"L{x},{y + 38 * k}L{x + 36 * k},{y + 38 * k}", "#5B8CFF", traco=10 * k)
     pronto = d.pronto(lagrima={"alfa": 0}, sono={"alfa": 0})
-    pronto["quadro"] = [98, -22, 454]
+    pronto["quadro"] = [94, -27, 476]
     return pronto
 
 
