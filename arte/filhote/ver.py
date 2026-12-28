@@ -8,8 +8,8 @@ import sys
 def matriz(osso, pose):
     p = pose.get(osso["id"], {})
     x, y = osso["pivo"]
-    dx, dy, graus, cx, cy = osso.get("base", [0, 0, 0, 0, 0])
-    base = f"rotate({graus} {cx} {cy}) translate({dx} {dy})"
+    dx, dy, graus, cx, cy, escala = osso.get("base", [0, 0, 0, 0, 0, 1])
+    base = f"rotate({graus} {cx} {cy}) translate({dx + cx} {dy + cy}) scale({escala}) translate({-cx} {-cy})"
     return (f'{base} translate({x + p.get("x", 0)} {y + p.get("y", 0)}) rotate({p.get("graus", 0)}) '
             f'scale({p.get("sx", 1)} {p.get("sy", 1)}) translate({-x} {-y})')
 

@@ -1,6 +1,7 @@
 """Folha de contato de poses, para conferir as articulações: python3 folha.py saida.png."""
 import subprocess
 import sys
+import tempfile
 
 import deitado
 import frente
@@ -14,7 +15,6 @@ def olhos(qual):
 
 
 FECHADA = {"queixo": {"y": -34, "sy": .55}, "lingua": {"alfa": 0}}
-TRISTE = {"queixo": {"y": -40, "sy": .5, "alfa": 0}}
 poses = [
     (frente, {}),
     (frente, {"cabeca": {"graus": 12, "y": 24}, "queixo": {"alfa": 0}, "palpebra_e": {"sy": .5, "graus": -16}, "palpebra_d": {"sy": .5, "graus": 16}, "testa_e": {"graus": -18, "y": -4}, "testa_d": {"graus": 18, "y": -4}, "orelha_e": {"graus": -10}, "orelha_d": {"graus": 12}}),
@@ -25,6 +25,8 @@ poses = [
     (deitado, {**olhos("fechado"), **FECHADA, "cabeca": {"y": 30, "graus": -4}}),
 ]
 if __name__ == "__main__":
-    for i, (m, p) in enumerate(poses):
-        png(m.desenho, p, f"/tmp/gd/p{i}.png", 520)
-    subprocess.run(["magick", "montage", *[f"/tmp/gd/p{i}.png" for i in range(len(poses))], "-tile", "4x", "-geometry", "+4+4", sys.argv[1]], check=True)
+    with tempfile.TemporaryDirectory() as pasta:
+        quadros = [f"{pasta}/{i}.png" for i in range(len(poses))]
+        for quadro, (m, p) in zip(quadros, poses):
+            png(m.desenho, p, quadro, 520)
+        subprocess.run(["magick", "montage", *quadros, "-tile", "4x", "-geometry", "+4+4", sys.argv[1]], check=True)

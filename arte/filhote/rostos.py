@@ -24,7 +24,7 @@ CARAS = {
 def so_cabeca():
     d = Desenho()
     d.osso("tudo", (330, 200))
-    cabeca(d, "tudo", [0, 0, -8, 330, 200])
+    cabeca(d, "tudo", [0, 0, -8, 330, 200, 1])
     d.osso("lagrima", (300, 206), "rosto")
     d.f("lagrima", "M288,196C300,214 302,226 288,230C274,226 276,214 288,196Z", "#6FB6FF")
     d.f("lagrima", elipse(284, 218, 3, 5), "#FFFFFF", alfa=.8)
@@ -47,5 +47,5 @@ if __name__ == "__main__":
     for nome, pose in CARAS.items():
         gravar(rosto, pose, pasta / f"humor_{nome}.webp", 320)
     # A área segura do ícone adaptável é o círculo central de 66 dos 108 pontos.
-    rosto["quadro"] = [330 - 330, 200 - 330, 660]
+    rosto["quadro"] = [330 - 350, 206 - 350, 700]
     gravar(rosto, {}, pasta / "icone_frente.webp", 432)

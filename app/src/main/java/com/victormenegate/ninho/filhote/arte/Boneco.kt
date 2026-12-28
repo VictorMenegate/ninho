@@ -71,6 +71,7 @@ class Boneco(json: JSONObject) {
                 Matrix().apply {
                     setRotate(it.numero(2), it.numero(3), it.numero(4))
                     preTranslate(it.numero(0), it.numero(1))
+                    preScale(it.numero(5), it.numero(5), it.numero(3), it.numero(4))
                 }
             }
             ossos[nome] = Osso(nome, ossos[o.optString("pai")], pivo.numero(0), pivo.numero(1), base)
