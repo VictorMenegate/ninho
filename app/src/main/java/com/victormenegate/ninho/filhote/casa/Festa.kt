@@ -106,6 +106,9 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
     internal var camada = Offset.Zero
     internal var subiuPara by mutableStateOf<Int?>(null)
 
+    /** Enquanto uma partida corre o nível novo espera o fim dela: a festa por cima esconderia o jogo sem pará-lo. */
+    internal var segura by mutableStateOf(false)
+
     /**
      * [nivelAntes] é o nível de antes de chamar o servidor. [de] é o ponto de partida, em
      * coordenadas da raiz (`positionInRoot`); sem ele, sai do meio da camada. [calada] é para o prêmio que
@@ -118,10 +121,7 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
         if (premio.xp > 0) voar(AlvoDaFesta.NIVEL, (premio.xp / 2).coerceIn(1, 5), de, calada || comOssinhos)
         voar(AlvoDaFesta.OSSINHOS, premio.ossinhos.coerceAtMost(12), de, calada)
         // A festa espera as estrelas encherem a barra.
-        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = {
-            subiuPara = nivelAntes + 1
-            Sons.tocar(Som.NIVEL)
-        }) {}
+        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = { subiuPara = nivelAntes + 1 }) {}
     }
 
     private fun voar(alvo: AlvoDaFesta, quantos: Int, de: Offset, calada: Boolean) = repeat(quantos) { i ->
@@ -186,8 +186,10 @@ fun Modifier.alvoDaFesta(festa: Festa, alvo: AlvoDaFesta): Modifier {
 fun CamadaDaFesta(festa: Festa, modifier: Modifier = Modifier, vestindo: Map<Lugar, String> = emptyMap()) =
     Box(modifier.fillMaxSize().onGloballyPositioned { festa.camada = it.positionInRoot() }) {
         CamadaDe(festa.particulas, Modifier.fillMaxSize())
+        val nivelNovo = festa.subiuPara.takeIf { !festa.segura }
+        LaunchedEffect(nivelNovo) { if (nivelNovo != null) Sons.tocar(Som.NIVEL) }
         AnimatedContent(
-            festa.subiuPara,
+            nivelNovo,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(160)) },
             label = "festa",
         ) { nivel -> if (nivel != null) SubiuDeNivel(nivel, vestindo) { festa.subiuPara = null } }

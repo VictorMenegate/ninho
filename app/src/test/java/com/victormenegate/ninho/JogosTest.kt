@@ -10,6 +10,7 @@ import com.victormenegate.ninho.filhote.brincar.Danca
 import com.victormenegate.ninho.filhote.brincar.FOLGA_S
 import com.victormenegate.ninho.filhote.brincar.Lado
 import com.victormenegate.ninho.filhote.brincar.MAIOR_SALTO
+import com.victormenegate.ninho.filhote.brincar.METAS
 import com.victormenegate.ninho.filhote.brincar.NOTAS
 import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.Petisco
@@ -287,10 +288,11 @@ class JogosTest {
     }
 
     @Test fun `quem danca ate o fim ja tem estrela, e quem acerta tudo tem tres`() {
-        assertEquals(1, Danca().seguir(39f).estrelas)
+        val metas = METAS.getValue("danca")
+        assertEquals(1, metas.estrelas(Danca().seguir(39f).pontos))
         var d = Danca()
         for (n in NOTAS) d = d.seguir(n.em).tocar(n.lado).first
-        assertEquals(3, d.estrelas)
+        assertEquals(3, metas.estrelas(d.pontos))
         assertEquals(126, d.pontos)
         assertFalse(d.acabou)
         assertTrue(d.seguir(39f).acabou)

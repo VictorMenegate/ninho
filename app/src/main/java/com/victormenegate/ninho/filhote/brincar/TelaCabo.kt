@@ -249,6 +249,7 @@ fun CaboConteudo(
         )
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
+        Correndo(patio, vencedor == null)
         if (vencedor != null) Box(Modifier.fillMaxWidth().offset(y = maxHeight * PE_Y - maxWidth * CAO - 34.dp), Alignment.Center) {
             Letreiro(if (vencedor == Vencedor.PESSOA) "Você ganhou!" else "Ele ganhou!")
         }

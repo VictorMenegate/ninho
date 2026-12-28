@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,10 +106,13 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.Som
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -435,16 +439,30 @@ private const val ACABANDO = .2f
 
 internal fun pontosPor(pontos: Int) = if (pontos == 1) "1 ponto" else "$pontos pontos"
 
-/** Quanto deu e, sem bater o [recorde], quanto falta para a próxima. */
+/** As estrelas do [jogo], uma por vez, quanto deu e, sem bater o [recorde], quanto falta para a próxima. */
 @Composable
-internal fun Resultado(pontos: Int, bateu: Boolean, recorde: Int, modifier: Modifier = Modifier) = Column(
+internal fun Resultado(jogo: String, pontos: Int, bateu: Boolean, recorde: Int, modifier: Modifier = Modifier) = Column(
     modifier,
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
+    val ganhas = METAS.getValue(jogo).estrelas(pontos)
+    var acesas by remember { mutableIntStateOf(0) }
+    LaunchedEffect(ganhas) {
+        while (acesas < ganhas) {
+            delay(260)
+            Sons.tocar(Som.ESTRELA, tomSubindo(acesas, 3), .6f)
+            acesas++
+        }
+    }
+    Pilula { Estrelas(acesas, 3, 36.dp) }
     Letreiro(if (bateu) "Recorde! $pontos" else pontosPor(pontos))
     if (!bateu) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_estrela)
 }
+
+/** Diz se a partida está correndo, para a festa de nível não abrir por cima dela. */
+@Composable
+internal fun Correndo(patio: Patio, corre: Boolean) = SideEffect { patio.festa.segura = corre }
 
 /** Embaixo, à mão, quando a partida [acabou]. */
 @Composable

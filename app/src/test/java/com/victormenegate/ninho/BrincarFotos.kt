@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -191,6 +192,24 @@ class BrincarFotos : Fotos() {
             lancar(0f)
             passar(5_000)
         }
+        tela.onNodeWithText("Nível 3!").assertExists()
+    }
+
+    @Test fun `subir de nivel espera a bola que esta no ar`() {
+        foto("bolinha-nivel-espera") {
+            BolinhaConteudo(ana, filhote.copy(xp = 75), Contrato.de(LocalContext.current), agora, {}, { premio.copy(subiu = true) })
+        }
+        repeat(2) {
+            lancar(0f)
+            passar(5_000)
+        }
+        lancar(0f)
+        // A terceira entrega paga; já lança de novo antes de a festa abrir.
+        while (tela.onAllNodesWithContentDescription("3 de 3 estrelas").fetchSemanticsNodes().isEmpty()) passar(16)
+        lancar(0f)
+        passar(2_000)
+        tela.onNodeWithText("Nível 3!").assertDoesNotExist()
+        passar(4_000)
         tela.onNodeWithText("Nível 3!").assertExists()
     }
 

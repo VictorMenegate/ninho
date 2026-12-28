@@ -49,14 +49,6 @@ data class Danca(
     val pontos: Int get() = feitas.values.sumOf { it.pontos }
     val acabou: Boolean get() = tempo >= DANCA_S
 
-    /** De uma a três: quem dançou até o fim já tem a primeira. */
-    val estrelas: Int
-        get() = when (feitas.size.toFloat() / NOTAS.size) {
-            in .88f..1f -> 3
-            in .55f..1f -> 2
-            else -> 1
-        }
-
     fun perdida(nota: Nota) = nota.numero !in feitas && tempo > nota.em + FOLGA_S
 }
 

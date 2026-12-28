@@ -322,6 +322,7 @@ fun EscondeConteudo(
         val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .98f else CHAO - ALTO_DELE)
         val errou = engano
         val respiro = Offset(0f, 14f * densidade.density)
+        Correndo(patio, vez != Vez.COMECO && vez != Vez.FIM)
         when {
             vez == Vez.COMECO -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Feche os olhos!") }
             pousou -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Achou!") }

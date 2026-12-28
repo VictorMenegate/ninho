@@ -5,10 +5,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -268,10 +266,8 @@ internal fun DancaConteudo(
         if (dancando && seguidas >= 5) Box(Modifier.apontando(cabeca(PE_Y))) { Etiqueta("$seguidas seguidas", cor = Color.White, icone = R.drawable.obj_estrela) }
 
         val fim = danca?.takeIf { it.acabou }
-        if (fim != null) Column(Modifier.apontando(cabeca(PE_PARADO_Y)), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-            Pilula { Estrelas(fim.estrelas, 3, 36.dp) }
-            Resultado(fim.pontos, bateu, recorde.valor)
-        }
+        if (fim != null) Resultado("danca", fim.pontos, bateu, recorde.valor, Modifier.apontando(cabeca(PE_PARADO_Y)))
+        Correndo(patio, dancando)
         fun dancar() {
             danca = Danca()
             bateu = false

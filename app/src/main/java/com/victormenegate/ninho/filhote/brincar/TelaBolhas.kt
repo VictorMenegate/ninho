@@ -186,6 +186,7 @@ internal fun BolhasConteudo(
         // ---- letreiro e dica ----
         val cabeca = tela.ponto(.5f, .3f)
         val comecou by remember { derivedStateOf { jogo.comecou } }
+        Correndo(patio, comecou && !acabou)
         if (!comecou) Box(Modifier.apontando(cabeca)) { Letreiro("Estoure!") }
         if (ensinar && !comecou) Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -196,7 +197,7 @@ internal fun BolhasConteudo(
                 luva(alvo + Offset(0f, 16.dp.toPx() * batida), apertando = batida < .3f)
             },
         )
-        if (acabou) Resultado(jogo.pontos, bateu, recorde.valor, Modifier.apontando(naTela(jogo.x, CAO)))
+        if (acabou) Resultado("bolhas", jogo.pontos, bateu, recorde.valor, Modifier.apontando(naTela(jogo.x, CAO)))
 
         // ---- dedo ----
         val aprendeu by rememberUpdatedState(aoAprender)

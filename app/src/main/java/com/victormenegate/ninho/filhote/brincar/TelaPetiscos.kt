@@ -228,9 +228,10 @@ internal fun PetiscosConteudo(
         // ---- letreiro e dica ----
         val cabeca = Offset(tela.width / 2, tela.height * PE_Y - tela.width * CAO)
         val comecou by remember { derivedStateOf { jogo.comecou } }
+        Correndo(patio, comecou && !acabou)
         if (!comecou) Box(Modifier.apontando(cabeca)) { Letreiro("Pegue tudo!") }
         if (ensinar && !comecou) DedoDaDica(1_900, de = { ponto(.24f, .84f) }, ate = { ponto(.76f, .84f) })
-        if (acabou) Resultado(jogo.pontos, bateu, recorde.valor, Modifier.apontando(cabeca))
+        if (acabou) Resultado("petiscos", jogo.pontos, bateu, recorde.valor, Modifier.apontando(cabeca))
 
         // ---- dedo: a tela inteira vale ----
         val aprendeu by rememberUpdatedState(aoAprender)

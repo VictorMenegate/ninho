@@ -225,6 +225,7 @@ fun CopinhosConteudo(
 
         // ---- letreiro e dica ----
         val cabeca = pe - Offset(0f, cao * (if (Lugar.CABECA in filhote.vestindo) .98f else CHAO - ALTO_DELE) + 12 * densidade.density)
+        Correndo(patio, !fim)
         if (vez == VezDosCopos.ESCOLHENDO) Box(Modifier.apontando(cabeca)) { Letreiro("Cadê?") }
         if (fim) Box(Modifier.apontando(cabeca)) {
             Letreiro(if (jogo.acertos == RODADAS_DOS_COPINHOS) "Todas!" else "${jogo.acertos} de $RODADAS_DOS_COPINHOS!")
