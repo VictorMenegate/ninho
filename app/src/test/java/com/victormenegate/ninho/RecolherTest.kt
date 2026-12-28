@@ -34,14 +34,28 @@ class RecolherTest {
     private val gaveta get() = shadowOf(contexto.getSystemService(NotificationManager::class.java)).allNotifications
         .map { it.extras.getString("android.title") }
 
-    @Test fun `passar pela casa a caminho da tela pedida nao recolhe o recado`() {
+    private val dono = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+    private var rota by mutableStateOf(Rota.CASA)
+
+    private fun chegaram(vararg tipos: String) {
         criarCanais(contexto)
         shadowOf(contexto).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        for (tipo in listOf("recado", "pedido")) notificar(contexto, "casal", tipo, null, Rota.CASA, tipo = tipo)
-
-        val dono = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
-        var rota by mutableStateOf(Rota.CASA)
+        for (tipo in tipos) notificar(contexto, "casal", tipo, null, Rota.CASA, tipo = tipo)
         tela.setContent { CompositionLocalProvider(LocalLifecycleOwner provides dono) { RecolherAoVer(rota) } }
+    }
+
+    /** Pelo atalho do celular chega-se aos recados sem passar pela casa. */
+    @Test fun `ver os recados recolhe so o recado`() {
+        rota = Rota.RECADO
+        chegaram("recado", "pedido")
+        tela.runOnIdle { dono.lifecycle.currentState = Lifecycle.State.RESUMED }
+        tela.waitForIdle()
+        tela.mainClock.advanceTimeBy(5_000)
+        assertEquals(listOf("pedido"), gaveta)
+    }
+
+    @Test fun `passar pela casa a caminho da tela pedida nao recolhe o recado`() {
+        chegaram("recado", "pedido")
         tela.runOnIdle {
             // Tocar no aviso do pedido traz o app de volta na casa; a tela pedida só abre no quadro seguinte.
             dono.lifecycle.currentState = Lifecycle.State.RESUMED

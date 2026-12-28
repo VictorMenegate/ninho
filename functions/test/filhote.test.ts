@@ -5,6 +5,7 @@ import { ITENS, TRUQUES, novoFilhote, type Filhote } from '../src/filhote/contra
 import { batizar, comprar, cuidar, morarEm, vestir, type Cuidado } from '../src/filhote/filhote.js';
 import * as chamaveis from '../src/filhote/index.js';
 import { acertarWidget } from '../src/filhote/retrato.js';
+import { acharTesouro } from '../src/filhote/tesouro.js';
 import { ana, banco, beto, caio } from './banco.js';
 
 const { db, limpar, fechar, casal } = banco('filhote');
@@ -274,6 +275,13 @@ describe('o widget do outro', () => {
     await preparar({ necessidades: { ...novoFilhote(T0).necessidades, ...baixas }, mochila: { cenoura: 1 } });
     // A cenoura leva a barriga de 5 a 25: ele ainda está triste, só que agora quer banho.
     const [antes, depois] = await mudar(() => cuidar(db, ana, { acao: 'comer', comida: item('cenoura') }, avisar, T0));
+    await acertarWidget(ref, antes, depois, avisar, 0, T0);
+    expect(avisos).toEqual([{ autor: 'ana', aviso: { tipo: 'retrato' } }]);
+  });
+
+  it('para de chamar para o tesouro que alguém já cavou', async () => {
+    await preparar();
+    const [antes, depois] = await mudar(() => acharTesouro(db, ana, avisar, 'cavada', T0, () => 0));
     await acertarWidget(ref, antes, depois, avisar, 0, T0);
     expect(avisos).toEqual([{ autor: 'ana', aviso: { tipo: 'retrato' } }]);
   });

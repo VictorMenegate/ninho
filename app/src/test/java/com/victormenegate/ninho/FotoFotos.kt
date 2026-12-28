@@ -162,6 +162,24 @@ class FotoFotos : Fotos() {
         tela.onNodeWithText("Guardar").assertExists()
     }
 
+    /** Um aviso tocado no meio da entrega leva para outra tela. Na volta é a mesma foto: mandada de novo, não chega em dobro. */
+    @Test fun `quem sai no meio da entrega volta para a mesma foto`() {
+        val estado = SairEVoltar(tela)
+        montar { estado.Guardando { Tela(ana) } }
+        tela.mainClock.advanceTimeBy(100)
+        tocar("Tirar foto")
+        tela.mainClock.advanceTimeBy(3_000)
+        tela.onNodeWithText("Mandar pra Beto").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        estado.agora()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithText("Mandar pra Beto").performClick()
+        tela.mainClock.advanceTimeBy(4_000)
+        tela.onNodeWithText("Entregue").assertExists()
+        assertEquals(2, mandadas.size)
+        assertEquals(mandadas[0], mandadas[1])
+    }
+
     @Test fun `tocar nele troca a pose`() {
         foto("foto-tocou") { Tela(ana) }
         tela.onNodeWithContentDescription("Ele contente. Arraste para mudar de lugar").performTouchInput { click() }

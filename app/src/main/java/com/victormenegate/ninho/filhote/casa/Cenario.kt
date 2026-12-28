@@ -50,9 +50,12 @@ fun Cenario(imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier, zoom: Fl
     },
 )
 
+/** O quanto [sangrar] passa por baixo da barra de abas. */
+internal val SANGRIA = 30.dp
+
 /** Passa por baixo dos cantos arredondados da barra de abas. */
 fun Modifier.sangrar(): Modifier = layout { medivel, limites ->
-    val filho = medivel.measure(Constraints.fixed(limites.maxWidth, limites.maxHeight + 30.dp.roundToPx()))
+    val filho = medivel.measure(Constraints.fixed(limites.maxWidth, limites.maxHeight + SANGRIA.roundToPx()))
     layout(limites.maxWidth, limites.maxHeight) { filho.place(0, 0) }
 }
 

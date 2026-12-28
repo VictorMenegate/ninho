@@ -395,6 +395,7 @@ fun CasaConteudo(
             s, aberto,
             aoResponder = { lendo = null; abrir(Rota.RECADO) },
             aoFechar = { lendo = null },
+            coberto = SANGRIA,
         )
     }
 

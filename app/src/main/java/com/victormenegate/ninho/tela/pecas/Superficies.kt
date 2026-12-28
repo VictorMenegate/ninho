@@ -133,6 +133,9 @@ fun Etiqueta(texto: String, modifier: Modifier = Modifier, cor: Color = paleta.m
     Text(texto, color = corDoTexto, style = MaterialTheme.typography.labelMedium, maxLines = 1)
 }
 
+/** O que cabe em [maximo] letras, sem partir um emoji ao meio. */
+internal fun String.caber(maximo: Int): String = take(maximo).let { if (length > maximo && it.last().isHighSurrogate()) it.dropLast(1) else it }
+
 @Composable
 fun Campo(
     valor: String,
@@ -145,7 +148,8 @@ fun Campo(
     aoConfirmar: (() -> Unit)? = null,
 ) = TextField(
     valor,
-    { aoMudar(it.take(maximo)) },
+    // Colado de outro lugar, o texto traz quebras que uma linha só não mostra e o servidor recusa.
+    { aoMudar((if (linhas == 1) it.replace(Regex("\\s*\n\\s*"), " ") else it).caber(maximo)) },
     modifier.fillMaxWidth(),
     placeholder = { Text(rotulo) },
     singleLine = linhas == 1,

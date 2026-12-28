@@ -143,6 +143,8 @@ fun LojaConteudo(
     inicio: Prova = Prova(),
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
     var prova by rememberSaveable { mutableStateOf(inicio) }
+    // A comida que faltou vale mais que a peça em que a loja tinha ficado.
+    LaunchedEffect(inicio) { if (inicio.item != null) prova = inicio }
     var ganhando by rememberSaveable { mutableStateOf(false) }
     val tarefa = lembrarTarefa()
     var compras by remember { mutableIntStateOf(0) }

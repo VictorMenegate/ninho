@@ -78,6 +78,7 @@ import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.caber
 import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
@@ -166,7 +167,7 @@ fun RecadoConteudo(
         item { Cabecalho("Recado", aoVoltar = aoSair) }
         item {
             Box {
-                Papelzinho(s, texto, { rascunho.escrever(it.copy(it.text.take(MAXIMO))) }, papel, Modifier.padding(top = 96.dp))
+                Papelzinho(s, texto, { rascunho.escrever(it.copy(it.text.caber(MAXIMO))) }, papel, Modifier.padding(top = 96.dp))
                 // Ele espera sentado na beirada do papel.
                 FilhoteAnimado(
                     Animacao.PARADO,

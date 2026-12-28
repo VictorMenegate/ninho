@@ -3,14 +3,17 @@ import type { DocumentReference } from 'firebase-admin/firestore';
 import { HORAS_ATE_ZERO, type Filhote, type Necessidade } from './contrato.js';
 import { caiuAte, type Avisar } from './filhote.js';
 
-/** O que o widget mostra dele. A cara muda em 30 e em 60, e abaixo de 30 o balão pede a necessidade mais baixa. */
+/**
+ * O que o widget mostra dele. A cara muda em 30 e em 60, e abaixo de 30 o balão pede a necessidade mais baixa.
+ * Com ele bem, o balão chama para o tesouro do dia até alguém cavar.
+ */
 function aparencia(f: Filhote, agora: number) {
   const quanto = (Object.keys(HORAS_ATE_ZERO) as Necessidade[]).map((n) => Math.floor(caiuAte(n, f.necessidades[n], agora)));
   const faixas = quanto.map((v) => (v < 30 ? 0 : v < 60 ? 1 : 2));
   const pior = Math.min(...quanto);
   const pede = pior < 30 ? quanto.indexOf(pior) : null;
   const { cabeca, rosto, pescoco } = f.vestindo;
-  return JSON.stringify([f.nome, f.cenario, cabeca, rosto, pescoco, faixas, pede]);
+  return JSON.stringify([f.nome, f.cenario, cabeca, rosto, pescoco, faixas, pede, f.tesouro?.dia]);
 }
 
 /**

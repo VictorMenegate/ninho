@@ -141,6 +141,7 @@ private val DO_OUTRO = setOf(DESENHOS, CASAL)
 fun recolherAvisos(c: Context, rota: Rota) {
     val tipos = when (rota) {
         Rota.CASA -> listOf("recado", "filhote", "humor")
+        Rota.RECADO -> listOf("recado")
         Rota.PEDIDOS -> listOf("pedido", "vale")
         Rota.HUMOR -> listOf("humor")
         Rota.NOSSO -> listOf("humor", LEMBRETES)

@@ -159,7 +159,8 @@ fun FotoConteudo(
     var enquadre by rememberSaveable { mutableStateOf(Enquadre()) }
     var escrevendo by rememberSaveable { mutableStateOf(false) }
     var foto by remember { mutableStateOf<Tirada?>(null) }
-    var tirada by rememberSaveable { mutableStateOf(false) }
+    // Um id por foto: refeita na volta ou mandada de novo depois de uma resposta perdida, ela não chega em dobro.
+    var tirada by rememberSaveable { mutableStateOf<String?>(null) }
     val clarao = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
     val tremor = LocalHapticFeedback.current
@@ -181,13 +182,13 @@ fun FotoConteudo(
     val cena = Cena(
         filhote.cenario, filhote.vestindo, pose, Enquadre(), moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
     )
-    suspend fun tirar() {
+    suspend fun tirar(id: String = UUID.randomUUID().toString()) {
         val nova = cena.copy(enquadre = enquadre)
-        foto = Tirada(nova, aoRevelar(nova))
-        tirada = true
+        foto = Tirada(id, nova, aoRevelar(nova))
+        tirada = id
     }
-    // Se o sistema fechou o app enquanto a foto ia para outro, ela é tirada de novo, igual.
-    LaunchedEffect(Unit) { if (tirada && foto == null) tarefa.fazer { tirar() } }
+    // Quem saiu com a foto pronta, ou teve o app fechado pelo sistema, volta para ela: é tirada de novo, igual.
+    LaunchedEffect(Unit) { tirada?.let { tarefa.fazer { tirar(it) } } }
 
     Column(
         Modifier.fillMaxSize()
@@ -245,7 +246,7 @@ fun FotoConteudo(
         // Guarda a última para ela não sumir antes da tela.
         var ultima by remember { mutableStateOf(foto) }
         if (foto != null) ultima = foto
-        ultima?.let { Pronta(s, it, aoMandar, aoCompartilhar, aoGuardar) { foto = null; tirada = false } }
+        ultima?.let { Pronta(s, it, aoMandar, aoCompartilhar, aoGuardar) { foto = null; tirada = null } }
     }
     Spacer(Modifier.matchParentSize().drawBehind { drawRect(Color.White, alpha = clarao.value) })
 
@@ -377,10 +378,7 @@ private fun Poses(vestindo: Map<Lugar, String>, escolhida: PoseDaFoto, aoEscolhe
     }
 }
 
-/** O [id] é um por foto: mandar de novo depois de uma resposta perdida não manda em dobro. */
-private class Tirada(val cena: Cena, val imagem: Bitmap) {
-    val id = UUID.randomUUID().toString()
-}
+private class Tirada(val id: String, val cena: Cena, val imagem: Bitmap)
 
 /** A foto cai na mesa e vai aparecendo, como a de máquina instantânea. */
 @Composable

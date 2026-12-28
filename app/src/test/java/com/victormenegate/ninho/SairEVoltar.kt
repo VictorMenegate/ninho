@@ -17,8 +17,10 @@ class SairEVoltar(private val tela: ComposeContentTestRule) {
         if (aberta) guardado.SaveableStateProvider("tela") { conteudo() }
     }
 
-    fun agora() {
+    /** [fora] acontece com a tela fechada. */
+    fun agora(fora: () -> Unit = {}) {
         for (estado in listOf(false, true)) {
+            if (estado) fora()
             aberta = estado
             // Sem isto a escrita só chegaria à tela depois de o relógio andar.
             tela.waitForIdle()

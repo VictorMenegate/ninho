@@ -40,6 +40,10 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.casa.Brincadeiras
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
+import com.victormenegate.ninho.foto.Cena
+import com.victormenegate.ninho.foto.Enquadre
+import com.victormenegate.ninho.foto.Moldura
+import com.victormenegate.ninho.foto.PoseDaFoto
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.nuvem.Sequencia
 import com.victormenegate.ninho.nuvem.Sessao
@@ -48,6 +52,7 @@ import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 import java.time.LocalDate
@@ -256,7 +261,24 @@ class CasaFotos : Fotos() {
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    @Test fun baixa() = foto("casa-baixa") { Casa(ana, filhote(banho = 12)) }
+    @Test fun baixa() {
+        foto("casa-baixa") { Casa(ana, filhote(banho = 12)) }
+        tela.onNodeWithText("Natal").assertExists()
+    }
+
+    /** Com a barra de abas embaixo sobra menos ainda para a foto que chegou. */
+    @Config(qualifiers = "w360dp-h592dp-xhdpi")
+    @Test fun fotoEmTelaBaixa() {
+        val foto = Cena("praia", emptyMap(), PoseDaFoto.PATA, Enquadre(), Moldura.CORACOES, "Saudade", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
+        foto("casa-foto-baixa") { Casa(ana, filhote(), recado = recado.copy(texto = "", foto = foto)) }
+        tela.onNodeWithContentDescription("Foto!").performTouchInput { click() }
+        tela.mainClock.advanceTimeBy(600)
+        Thread.sleep(1_200)
+        tela.waitForIdle()
+        denovo("casa-foto-baixa", 900)
+        val barra = tela.onNodeWithText("Pedidos", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        assertTrue(tela.onNodeWithText("Fechar").getUnclippedBoundsInRoot().bottom < barra)
+    }
 
     @Config(qualifiers = "w360dp-h760dp-xhdpi")
     @Test fun estreita() = foto("casa-estreita") { Casa(ana, filhote(energia = 12), contei = false) }

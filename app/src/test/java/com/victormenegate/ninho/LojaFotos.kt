@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
@@ -40,6 +44,7 @@ import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 import java.time.LocalDate
@@ -117,6 +122,19 @@ class LojaFotos : Fotos() {
         tela.mainClock.advanceTimeBy(300)
         tela.onNodeWithText("Ganhar mais").assertExists()
         tela.onNodeWithText("faltam 18").assertExists()
+    }
+
+    /** Saiu da loja para dar o biscoito, faltou bolo, e a loja abre de novo: no bolo, com o preço dele. */
+    @Test fun `aberta atras de uma comida, a loja larga a peca de antes`() {
+        var inicio by mutableStateOf(Prova())
+        val estado = SairEVoltar(tela)
+        montar { estado.Guardando { Loja(ana, inicio) } }
+        tocar("Biscoito")
+        tela.mainClock.advanceTimeBy(300)
+        estado.agora { inicio = Prova(item = "bolo") }
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription("Biscoito").assertIsNotSelected()
+        tela.onNodeWithContentDescription("Bolo").assertIsSelected()
     }
 
     @Test fun ganhar() {
@@ -224,10 +242,11 @@ class LojaFotos : Fotos() {
         assertEquals(1, saidas)
     }
 
+    private fun polaroide(legenda: String, pose: PoseDaFoto, moldura: Moldura, cor: Paleta) = Cena(
+        "praia", mapOf(Lugar.CABECA to "coroa"), pose, Enquadre(), moldura, legenda, hoje, cor, if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
+    )
+
     @Test fun recadoComFoto() {
-        fun polaroide(legenda: String, pose: PoseDaFoto, moldura: Moldura, cor: Paleta) = Cena(
-            "praia", mapOf(Lugar.CABECA to "coroa"), pose, Enquadre(), moldura, legenda, hoje, cor, if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
-        )
         val lista = listOf(
             Recado("7", "beto", "", agora, false, polaroide("Saudade de vocês", PoseDaFoto.PATA, Moldura.CORACOES, Paleta.ROXO)),
             Recado("6", "ana", "", agora - 600_000, true, polaroide("Nosso bebê", PoseDaFoto.CONTENTE, Moldura.METADES, Paleta.AZUL)),
@@ -251,6 +270,18 @@ class LojaFotos : Fotos() {
         revelar("recado-foto-minha")
         tela.onNodeWithText("Para Beto").assertExists()
         tela.onNodeWithText("Responder").assertDoesNotExist()
+    }
+
+    /** O que sobra de um celular pequeno com a barra de três botões: a foto encolhe e os botões ficam inteiros. */
+    @Config(qualifiers = "w360dp-h568dp-xhdpi")
+    @Test fun recadoComFotoEmTelaBaixa() {
+        foto("recado-foto-baixa") { Recados(ana, listOf(Recado("7", "beto", "", agora, false, polaroide("Saudade", PoseDaFoto.PATA, Moldura.CORACOES, Paleta.ROXO)))) }
+        tela.onNodeWithText("Foto nova").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        Thread.sleep(1_200)
+        tela.waitForIdle()
+        denovo("recado-foto-baixa", 900)
+        assertTrue("${tela.onNodeWithText("Fechar").getUnclippedBoundsInRoot()}", tela.onNodeWithText("Fechar").getUnclippedBoundsInRoot().bottom <= 568.dp)
     }
 
     @Test fun recadoVazio() {

@@ -109,10 +109,11 @@ fun PortaRetrato(desenho: Desenho?, nome: String, cor: Paleta, aoTocar: () -> Un
     )
 }
 
-/** Quantos dias faltam para a data mais perto. [apertado] deixa só a conta, para caber em tela baixa. */
+/** Quantos dias faltam para a data mais perto. [apertado] encolhe a conta e deixa o nome em uma linha, para caber em tela baixa. */
 @Composable
 fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modifier = Modifier, apertado: Boolean = false) {
     val faltam = data?.faltam(hoje)
+    val linhas = if (apertado) 1 else 2
     val conta = when (faltam) {
         null -> "Marcar uma data"
         0 -> "${data.titulo}, é hoje"
@@ -140,16 +141,14 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                         }
                         0 -> {
                             Text("É hoje!", style = MaterialTheme.typography.titleMedium, color = paleta.forte.quina)
-                            if (!apertado) Titulo(data.titulo)
+                            Titulo(data.titulo, linhas)
                         }
-                        else -> if (apertado) {
-                            Text("$faltam", style = MaterialTheme.typography.headlineSmall, color = paleta.tinta, maxLines = 1)
-                            Text(dias(faltam), style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca, maxLines = 1)
-                        } else {
+                        else -> {
                             Row {
                                 Text(
                                     "$faltam", Modifier.alignByBaseline(),
-                                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp),
+                                    style = if (apertado) MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp)
+                                    else MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 34.sp),
                                     color = paleta.tinta, maxLines = 1,
                                 )
                                 Text(
@@ -158,7 +157,7 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
                                     style = MaterialTheme.typography.labelMedium, color = paleta.tintaFraca, maxLines = 1,
                                 )
                             }
-                            Titulo(data.titulo)
+                            Titulo(data.titulo, linhas)
                         }
                     }
                 }
@@ -174,8 +173,8 @@ fun Calendario(data: Data?, hoje: LocalDate, aoTocar: () -> Unit, modifier: Modi
 private fun dias(quantos: Int) = if (quantos == 1) "dia" else "dias"
 
 @Composable
-private fun Titulo(texto: String) = Text(
+private fun Titulo(texto: String, linhas: Int) = Text(
     texto,
     style = MaterialTheme.typography.labelMedium, color = paleta.tinta,
-    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    textAlign = TextAlign.Center, maxLines = linhas, overflow = TextOverflow.Ellipsis,
 )
