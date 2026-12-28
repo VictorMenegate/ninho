@@ -81,6 +81,7 @@ import com.victormenegate.ninho.filhote.Truque
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
@@ -287,7 +288,7 @@ fun TruquesConteudo(
         meio = { palco ->
             FilhoteNoPalco(
                 palco, fazendo?.let { animacaoDo(it, estavaEmPe) } ?: if (emPe) Animacao.EM_PE else Animacao.PARADO,
-                filhote.nome, filhote.vestindo, vez = vez,
+                filhote.nome, filhote.vestindo, vez = vez, manias = if (treinando) emptyMap() else Manias.SENTADO,
             ) { fazendo = null }
             CamadaDoGesto(palco, filhote.nome, truque.takeIf { treinando }, { tocando = it }) { entendeu(it, palco) }
             CamadaDe(soltas, Modifier.fillMaxSize())

@@ -34,10 +34,16 @@ enum class Animacao(val id: String) {
     CARINHO("carinho"), CORRENDO("correndo"), PULO("pulo"), SACUDIR("sacudir"), SENTAR("sentar"),
     PATA("pata"), DEITAR("deitar"), ROLAR("rolar"), LATIR("latir"), PUXAR("puxar"), EM_PE("em-pe"), SENTAR_DE_PE("sentar-de-pe"),
     FAREJANDO("farejando"), INDO("indo"), VINDO("vindo"),
+    ESPIAR("espiar"), INCLINAR("inclinar"), BOCEJAR("bocejar"), COCAR("cocar"), LAMBER("lamber"), LINGUINHA("linguinha"),
+    FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
+    DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
 private const val PASSO_NS = 10_000_000L
+
+/** Em quantos segundos a pose antiga vira a nova quando a animação muda. Sem isso a cabeça pularia de lugar. */
+private const val PASSAGEM = .2f
 
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
 const val CHAO = .92f
@@ -80,11 +86,27 @@ fun FilhoteAnimado(
     var t by remember(animacao, vez) { mutableFloatStateOf(trecho.em(0f)) }
     val acabou by rememberUpdatedState(aoAcabar)
     val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
+    // O corpo que está na tela, e como ele estava quando a animação mudou: é daí que a nova sai.
+    val naTela = remember { arrayOfNulls<Corpo>(1) }
+    val saida = remember(animacao, vez) {
+        naTela[0]?.takeIf { ValueAnimator.areAnimatorsEnabled() }
+            ?.let { it to Boneco.de(contexto, it).novaPose().apply { copiar(poses.getValue(it)) } }
+    }
+    var passou by remember(animacao, vez) { mutableFloatStateOf(if (saida == null) PASSAGEM else 0f) }
+    fun posar(corpo: Corpo) = poses.getValue(corpo).apply {
+        montar(cena, t, olhar())
+        this["rabo"].graus += rabo()
+        if (saida != null && passou < PASSAGEM) {
+            if (saida.first == corpo) vir(saida.second, passou / PASSAGEM)
+            // De um corpo para outro ele se encolhe e cresce de volta.
+            else if (corpo == Corpo.FRENTE || corpo == Corpo.DEITADO) esmagar(.16f * (1 - passou / PASSAGEM))
+        }
+        naTela[0] = corpo
+    }
     fun acharBoca() {
         if (boca == null) return
         val corpo = cena.corpo(t)
-        val pose = poses.getValue(corpo).apply { montar(cena, t, olhar()) }
-        boca.onde = Boneco.de(contexto, corpo).ponto(pose, "rosto", NA_BOCA.x, NA_BOCA.y)
+        boca.onde = Boneco.de(contexto, corpo).ponto(posar(corpo), "rosto", NA_BOCA.x, NA_BOCA.y)
     }
     LaunchedEffect(animacao, vez, boca, trecho) {
         if (!ValueAnimator.areAnimatorsEnabled()) {
@@ -103,6 +125,7 @@ fun FilhoteAnimado(
             val voltas = (agora - inicio) / 1e9f / cena.segundos
             if (trecho == null && !cena.volta && voltas >= 1f) break
             t = if (trecho == null) voltas % 1f else trecho.em(voltas)
+            if (passou < PASSAGEM) passou = (agora - inicio) / 1e9f
             acharBoca()
         }
         t = 0f
@@ -113,9 +136,7 @@ fun FilhoteAnimado(
     Spacer(
         modifier.aspectRatio(1f).drawBehind {
             val corpo = cena.corpo(t)
-            val pose = poses.getValue(corpo)
-            pose.montar(cena, t, olhar())
-            pose["rabo"].graus += rabo()
+            val pose = posar(corpo)
             drawIntoCanvas { Boneco.de(contexto, corpo).desenhar(it.nativeCanvas, size.width, pose, roupas.getValue(corpo)) }
         },
     )
@@ -174,7 +195,7 @@ private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
     this["nuca"].y += 36 * y
 }
 
-private val PUPILAS = arrayOf("pupila_e", "pupila_d")
+internal val PUPILAS = arrayOf("pupila_e", "pupila_d")
 
 private class Caimento(val x: Float, val y: Float, val largura: Float, val graus: Float = 0f)
 

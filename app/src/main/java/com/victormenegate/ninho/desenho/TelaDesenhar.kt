@@ -74,9 +74,8 @@ import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.Lugar
-import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
@@ -232,10 +231,10 @@ private fun Prancheta(
                         color = (if (Color(r.papel).luminance() > .5f) Tinta else Color.White).copy(alpha = .3f),
                     )
                     // Ele assiste sentado na beirada da folha. A camada própria poupa a folha de ser repintada com ele.
-                    FilhoteAnimado(
-                        Animacao.PARADO,
+                    FilhoteAToa(
                         Modifier.align(Alignment.TopCenter).offset(y = 5.dp - dele * CHAO).requiredSize(dele).donoDoOlhar(olhar).graphicsLayer {},
                         vestindo,
+                        atento = { dedoNaFolha },
                         olhar = { olhar.onde },
                     )
                 }

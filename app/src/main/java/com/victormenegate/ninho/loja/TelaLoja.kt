@@ -78,6 +78,8 @@ import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.Manias
+import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.brincar.lembrarAgora
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Confete
@@ -287,8 +289,12 @@ private fun Palco(
     }
     var pulando by remember { mutableStateOf(false) }
     LaunchedEffect(compras) { if (compras > 0) pulando = true }
+    // Ele se alegra com cada coisa que prova.
+    val mania by key(prova.item) {
+        lembrarMania(if (comida == null) Manias.SENTADO else Manias.BOCA_CHEIA, livre = !pulando, aoChegar = Animacao.FELIZ)
+    }
     FilhoteAnimado(
-        if (pulando) Animacao.PULO else Animacao.FELIZ,
+        if (pulando) Animacao.PULO else mania ?: Animacao.PARADO,
         Modifier.align(Alignment.TopCenter).offset(y = pe - lado * CHAO).size(lado),
         vestidoNoPalco(prova, filhote, contrato),
         vez = compras,

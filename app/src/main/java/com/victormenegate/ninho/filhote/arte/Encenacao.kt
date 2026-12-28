@@ -20,25 +20,25 @@ class Encenacao(
     val posar: Pose.(t: Float) -> Unit,
 )
 
-private fun onda(t: Float, vezes: Int = 1, atraso: Float = 0f) = sin((t * vezes - atraso) * 2 * PI).toFloat()
+internal fun onda(t: Float, vezes: Int = 1, atraso: Float = 0f) = sin((t * vezes - atraso) * 2 * PI).toFloat()
 
 /** Sobe de 0 a 1 entre [de] e [ate], suave nas pontas. */
-private fun rampa(t: Float, de: Float, ate: Float): Float {
+internal fun rampa(t: Float, de: Float, ate: Float): Float {
     val k = ((t - de) / (ate - de)).coerceIn(0f, 1f)
     return k * k * (3 - 2 * k)
 }
 
 /** Sobe, fica e desce: 0 fora de [de]..[ate], 1 no miolo. */
-private fun janela(t: Float, de: Float, ate: Float, borda: Float) = rampa(t, de, de + borda) * (1 - rampa(t, ate - borda, ate))
+internal fun janela(t: Float, de: Float, ate: Float, borda: Float) = rampa(t, de, de + borda) * (1 - rampa(t, ate - borda, ate))
 
 /** Montinho de 0 a 1 e de volta a 0, como o arco de um pulo. */
-private fun arco(t: Float, de: Float, ate: Float): Float {
+internal fun arco(t: Float, de: Float, ate: Float): Float {
     val k = ((t - de) / (ate - de)).coerceIn(0f, 1f)
     return 4 * k * (1 - k)
 }
 
 /** Pares (quando, quanto), com passagem suave de um para o outro. Antes do primeiro e depois do último, fica parado. */
-private class Trilha(private vararg val pares: Float) {
+internal class Trilha(private vararg val pares: Float) {
     fun em(t: Float): Float {
         for (i in 0..<pares.size - 2 step 2) {
             if (t < pares[i + 2]) return pares[i + 1] + (pares[i + 3] - pares[i + 1]) * rampa(t, pares[i], pares[i + 2])
@@ -53,7 +53,7 @@ private val LADOS = listOf("e" to -1, "d" to 1)
 /** Nomes prontos: isto roda a cada quadro, em toda tela com ele. */
 private val OLHOS = listOf("aberto", "contente", "fechado", "coracao").map { Triple(it, "${it}_e", "${it}_d") }
 
-private fun Pose.olhos(qual: String) {
+internal fun Pose.olhos(qual: String) {
     for ((nome, e, d) in OLHOS) {
         val alfa = if (nome == qual) 1f else 0f
         this[e].alfa = alfa
@@ -62,36 +62,36 @@ private fun Pose.olhos(qual: String) {
 }
 
 /** [quanto] de 0 (aberto) a 1 (fechado). */
-private fun Pose.piscar(quanto: Float) {
+internal fun Pose.piscar(quanto: Float) {
     if (quanto > .8f) return olhos("fechado")
     this["aberto_e"].sy *= 1 - quanto
     this["aberto_d"].sy *= 1 - quanto
 }
 
-private fun Pose.piscarEm(t: Float, vararg quando: Float, dura: Float = .035f) =
+internal fun Pose.piscarEm(t: Float, vararg quando: Float, dura: Float = .035f) =
     piscar(quando.maxOf { max(0f, 1 - abs(t - it) / dura) })
 
 /** De 0 (boca de fábrica, aberta) a 1 (fechada). */
-private fun Pose.fecharBoca(quanto: Float) {
+internal fun Pose.fecharBoca(quanto: Float) {
     this["queixo"].y -= 34 * quanto
     this["queixo"].sy *= 1 - .45f * quanto
     if (quanto > .6f) this["lingua"].alfa = 0f
 }
 
-private fun Pose.respirar(t: Float, vezes: Int = 1, forca: Float = 1f) {
+internal fun Pose.respirar(t: Float, vezes: Int = 1, forca: Float = 1f) {
     val r = onda(t, vezes)
     this["tronco"].sy *= 1 + .012f * r * forca
     this["tronco"].sx *= 1 - .006f * r * forca
     this["cabeca"].y -= 1.5f * r * forca
 }
 
-private fun Pose.orelhas(graus: Float) {
+internal fun Pose.orelhas(graus: Float) {
     this["orelha_e"].graus += graus
     this["orelha_d"].graus -= graus
 }
 
 /** Esmaga (positivo) ou estica (negativo) sem mudar o volume. */
-private fun Pose.esmagar(quanto: Float) {
+internal fun Pose.esmagar(quanto: Float) {
     this["tudo"].sy *= 1 - quanto
     this["tudo"].sx *= 1 + quanto * .7f
 }
@@ -490,4 +490,18 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.FAREJANDO -> farejando
     Animacao.INDO -> indo
     Animacao.VINDO -> vindo
+    Animacao.ESPIAR -> espiar
+    Animacao.INCLINAR -> inclinar
+    Animacao.BOCEJAR -> bocejar
+    Animacao.COCAR -> cocar
+    Animacao.LAMBER -> lamber
+    Animacao.LINGUINHA -> linguinha
+    Animacao.FUNGAR -> fungar
+    Animacao.ESPREGUICAR -> espreguicar
+    Animacao.ESPIRRAR -> espirrar
+    Animacao.RODAR -> rodar
+    Animacao.ORELHA -> orelha
+    Animacao.DESCANSAR -> descansar
+    Animacao.OFEGAR -> ofegar
+    Animacao.SAPATEAR -> sapatear
 }

@@ -38,6 +38,23 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
         nenhum.copiar(NEUTRA)
     }
 
+    fun copiar(outra: Pose) {
+        for ((nome, junta) in juntas) junta.copiar(outra.juntas.getValue(nome))
+    }
+
+    /** Fica no caminho entre [saida] e esta: 0 é lá, 1 é aqui. O que aparece ou some troca de uma vez, no meio. */
+    fun vir(saida: Pose, quanto: Float) {
+        fun entre(a: Float, b: Float) = a + (b - a) * quanto
+        for ((nome, j) in juntas) with(saida.juntas.getValue(nome)) {
+            j.x = entre(x, j.x)
+            j.y = entre(y, j.y)
+            j.graus = entre(graus, j.graus)
+            j.sx = entre(sx, j.sx)
+            j.sy = entre(sy, j.sy)
+            if (quanto < .5f) j.alfa = alfa
+        }
+    }
+
     private companion object {
         val NEUTRA = Junta()
     }

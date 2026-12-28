@@ -22,8 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
-import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
@@ -51,7 +50,7 @@ fun ConviteParaAvisos(outroNome: String) {
 fun ConviteConteudo(outroNome: String, aoQuerer: () -> Unit, aoDeixar: () -> Unit) = Column(
     Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    FilhoteAnimado(Animacao.PARADO, Modifier.size(190.dp), segurando = "envelope")
+    FilhoteAToa(Modifier.size(190.dp), segurando = "envelope")
     Text("Quando $outroNome desenhar ou mandar recado.", textAlign = TextAlign.Center)
     BotaoGordo("Quero avisos", aoQuerer, Modifier.fillMaxWidth().padding(top = 14.dp), Mel)
     BotaoTexto("Agora não", aoDeixar, cor = paleta.tintaFraca)

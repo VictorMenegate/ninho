@@ -130,6 +130,22 @@ def ronco():
     return faixa(ruido(s, 90, 700) * (.5 + .5 * np.sin(2 * np.pi * 24 * t)), 90, 600) * np.sin(np.pi * np.clip(t / s * 1.2, 0, 1)) ** 2
 
 
+def bocejo():
+    """Um uivinho que sobe e desce enquanto a boca abre e fecha."""
+    s = 1.25
+    t = tempo(s)
+    p = t / s
+    hz = 330 + 270 * np.sin(np.pi * p ** .8) ** 1.2 - 90 * p
+    voz = sum(np.sin(fase(hz * k)) / k ** 1.1 for k in range(1, 10)) + .35 * ruido(s, 700, 3500)
+    boca = faixa(voz, 350, 1100) + np.sin(np.pi * p) ** 1.3 * faixa(voz, 1100, 2400)
+    return boca / np.abs(boca).max() * np.sin(np.pi * p) ** .8 * (1 + .12 * np.sin(2 * np.pi * 6 * t) * p)
+
+
+def espirro():
+    """O ar sai de uma vez, e sobra um guincho."""
+    return juntar((0, ruido(.2, 2200, 8500) * env(tempo(.2), .006, .03), 1), (.045, latido(880, .16), .55))
+
+
 def melodia(notas, passo, queda=.1):
     return juntar(*((i * passo, nota(do_re(n), .7, queda), 1) for i, n in enumerate(notas)))
 
@@ -159,6 +175,8 @@ SONS = {
     "ronco": (ronco(), .35),
     "terra": (juntar(*((c, ruido(.07, 300, 2600) * env(tempo(.07), .004, .016), v) for c, v in ((0, 1), (.05, .6), (.09, .8)))), .45),
     "foto": (foto(), .5),
+    "bocejo": (bocejo(), .35),
+    "espirro": (espirro(), .5),
 }
 
 

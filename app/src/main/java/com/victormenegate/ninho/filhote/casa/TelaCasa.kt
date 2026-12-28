@@ -63,6 +63,7 @@ import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
@@ -309,6 +310,7 @@ fun CasaConteudo(
         descricao = filhote.nome + (pior?.let { ". " + pedido(it).descricao } ?: ""),
         Modifier.offset((maxWidth - lado) / 2, alto).size(lado).onGloballyPositioned { meioDele[0] = it.boundsInRoot().center },
         filhote.vestindo,
+        Manias.de(filhote.jeito(contrato, agora)),
         dormindo = dormindo,
         comRecado = recado != null,
         ensinando = ensinando,
@@ -419,9 +421,9 @@ private const val ACORDADO = "Ele está sem sono"
 /** De 86% a 100% até o nível 8: dá para ver que ele cresceu, e ele nunca some na tela. */
 internal fun tamanhoNoNivel(nivel: Int): Float = .86f + .14f * ((nivel - 1) / 7f).coerceIn(0f, 1f)
 
+/** A alegria sai nas manias: pulando sem parar ele cansaria quem olha. */
 private fun animacaoDo(jeito: Jeito) = when (jeito) {
-    Jeito.FELIZ -> Animacao.FELIZ
-    Jeito.BEM -> Animacao.PARADO
+    Jeito.FELIZ, Jeito.BEM -> Animacao.PARADO
     Jeito.FAMINTO, Jeito.SUJO, Jeito.CARENTE, Jeito.COM_SONO -> Animacao.TRISTE
 }
 

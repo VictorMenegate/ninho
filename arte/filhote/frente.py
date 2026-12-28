@@ -12,6 +12,7 @@ osso("coxa", (190, 610), "tudo")
 osso("braco_d", (465, 450), "tronco")
 osso("braco_e", (255, 450), "tronco")
 osso("patinha", (250, 470), "tronco")
+osso("sombra_da_pata", (262, 536), "patinha")
 
 # A luz vem de trás: os dois lados do corpo clareiam por igual, e a perna continua a luz do tronco.
 LADOS = linha(178, 0, 508, 0, (0, CLARO), (.22, CLARO + "00"), (.78, CLARO + "00"), (1, CLARO))
@@ -62,7 +63,7 @@ braco("e", [(236, 420), (212, 456), (203, 500), (206, 544), (214, 584), (220, 61
       [(252, 638, 3), (281, 641, 0), (309, 638, -3)], 204, 336)
 
 # ---- a pata oferecida, no lugar do braço esquerdo ----
-f("patinha", elipse(262, 536, 92, 92), roda(262, 536, 92, (0, "#A5602CCC"), (.5, "#BE723677"), (1, "#C9864500")))
+f("sombra_da_pata", elipse(262, 536, 92, 92), roda(262, 536, 92, (0, "#A5602CCC"), (.5, "#BE723677"), (1, "#C9864500")))
 erguido = [(300, 414), (252, 410), (204, 422), (166, 436), (140, 462), (146, 500), (178, 516), (212, 534), (250, 548), (290, 540), (312, 508), (320, 456)]
 d.peca("patinha", "patinha", erguido, linha(140, 440, 330, 470, (0, CLARO), (.34, "#F8CF95"), (.66, "#EDB46F"), (1, "#E2A15900")),
        junto=[(9.6, 5.4)], guias=[(280, 440, 170), (200, 480, 160)], semente=2)

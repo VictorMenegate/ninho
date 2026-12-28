@@ -73,7 +73,7 @@ class Desenho:
     def pronto(self, **repouso):
         nomes = [o["id"] for o in self.ossos]
         escondidos = {f"{n}_{l}": {"alfa": 0} for n in OLHARES[1:] for l in "ed"}
-        escondidos |= {n: {"alfa": 0} for n in ("boca_triste", "patinha") if n in nomes}
+        escondidos |= {n: {"alfa": 0} for n in ("boca_triste", "patinha", "lambida") if n in nomes}
         escondidos |= {f"palpebra_{l}": {"sy": 0} for l in "ed"}
         return {"quadro": [-70, -68, 800], "ossos": self.ossos, "formas": self.formas, "repouso": {**escondidos, **repouso}}
 
@@ -111,6 +111,7 @@ def cabeca(d, pai, base):
     osso("palpebra_d", (421, 148), "olho_d")
     osso("sorriso", (386, 250), "rosto")
     osso("boca_triste", (386, 250), "rosto")
+    osso("lambida", (386, 249), "rosto")
 
     # ---- orelha esquerda: um triângulo comprido que desce reto do alto da cabeça, abre para fora e acaba abaixo da boca ----
     orelha_e = [(292, 88), (262, 97), (236, 107), (211, 121), (187, 142), (160, 160), (135, 178), (112, 203), (134, 216), (150, 231), (161, 247),
@@ -222,3 +223,10 @@ def cabeca(d, pai, base):
     f("rosto", fios([((370, 210.5), (377, 210.5), (384, 206), 3.4)]), "#C9B4AC", dentro="nariz", alfa=.75)
     f("rosto", forma([(367, 190), (373, 186), (383, 184), (391, 185), (386, 189), (376, 191.5)]), "#FFFFFF", alfa=.42)
     f("rosto", elipse(373, 188, 4.4, 2, -16), "#FFFFFF", alfa=.8)
+
+    # ---- a língua para fora, com a boca fechada: em pé ela lambe o nariz, de cabeça para baixo fica pendurada ----
+    lambida = [(364, 251), (362, 236), (364, 218), (370, 203), (380, 194), (392, 192), (403, 198), (410, 211), (412, 228), (409, 248), (386, 243)]
+    f("lambida", forma(lambida), linha(0, 252, 0, 192, (0, "#B94E54"), (.3, "#E1767A"), (.7, "#F28F8C"), (1, "#F9ABA5")), id="lambida")
+    f("lambida", fios([((387, 246), (388.5, 226), (389, 206), 4)]), "#C4545B", dentro="lambida", alfa=.75)
+    f("lambida", elipse(376, 212, 5, 10, 14), "#FFFFFF", dentro="lambida", alfa=.28)
+    f("lambida", caminho(suave(lambida[:-1], False), False), "#8E3B41", traco=2.6, alfa=.7)

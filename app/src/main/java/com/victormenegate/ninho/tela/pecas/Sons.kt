@@ -24,7 +24,7 @@ enum class Som(@param:RawRes val arquivo: Int, internal val espera: Long = 0) {
     AU(R.raw.som_au, 250), LATIDO(R.raw.som_latido, 700), ROSNADO(R.raw.som_rosnado, 700), RONCO(R.raw.som_ronco, 1_100),
     MORDIDA(R.raw.som_mordida, 150), BOLHA(R.raw.som_bolha, 110), AGUA(R.raw.som_agua), SACODE(R.raw.som_sacode),
     QUIQUE(R.raw.som_quique, 80), PULO(R.raw.som_pulo, 160), MERGULHO(R.raw.som_mergulho, 300), PUXAO(R.raw.som_puxao, 130),
-    TERRA(R.raw.som_terra, 160), FOTO(R.raw.som_foto),
+    TERRA(R.raw.som_terra, 160), FOTO(R.raw.som_foto), BOCEJO(R.raw.som_bocejo), ESPIRRO(R.raw.som_espirro),
 }
 
 /** Quem faz o barulho. À parte, para os testes ouvirem o que tocaria. */

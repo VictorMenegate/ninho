@@ -61,9 +61,8 @@ import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
-import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.filhote.casa.CartaoDoRecado
 import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.foto.Polaroide
@@ -169,8 +168,7 @@ fun RecadoConteudo(
             Box {
                 Papelzinho(s, texto, { rascunho.escrever(it.copy(it.text.caber(MAXIMO))) }, papel, Modifier.padding(top = 96.dp))
                 // Ele espera sentado na beirada do papel.
-                FilhoteAnimado(
-                    Animacao.PARADO,
+                FilhoteAToa(
                     Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = 104.dp - 128.dp * CHAO).size(128.dp),
                     vestindo,
                 )

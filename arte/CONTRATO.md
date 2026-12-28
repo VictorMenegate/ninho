@@ -61,6 +61,29 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 | indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
 | vindo | sim | galope visto de frente |
 
+As manias, em `Manias.kt`, são o que ele faz sozinho quando ninguém mexe com ele. `AToa.kt` sorteia uma a cada
+poucos segundos, sem repetir as três últimas, e em casa a chance muda com o que ele está sentindo. Nenhuma volta:
+
+| Mania | O que acontece |
+| --- | --- |
+| espiar | ouve um barulho: fecha a boca, o rabo para, procura dos dois lados |
+| inclinar | cabeça caída para um lado e depois para o outro |
+| bocejar | boca toda aberta, treme no fim e mastiga o sono |
+| cocar | coça atrás da orelha com a pata |
+| lamber | língua no focinho, de um lado ao outro |
+| linguinha | esquece a língua para fora |
+| fungar | focinho para o alto, seguindo um cheiro |
+| espreguicar | levanta, espicha a frente e depois uma perna de trás |
+| espirrar | ah, ah... e a cabeça desce de uma vez |
+| rodar | duas voltas atrás do rabo |
+| orelha | a orelha espanta uma mosca |
+| descansar | deita, cochila com um olho aberto e volta a sentar |
+| ofegar | língua para fora e fôlego curto |
+| sapatear | uma pata, a outra, uma pata, a outra |
+
+Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), então ele pode ser
+interrompido em qualquer ponto.
+
 ## O resto
 
 - `res/drawable-nodpi/obj_<nome>.webp`: objeto ou ícone, 320 x 320, fundo transparente, o objeto

@@ -47,8 +47,11 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.HORA_DO_ESPIRRO
+import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
+import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -61,10 +64,11 @@ import kotlinx.coroutines.delay
 
 val Noite = Color(0xFF111A45)
 
-private val REACOES = listOf(Animacao.LATIR, Animacao.PULO, Animacao.PATA)
+private val REACOES = listOf(Animacao.LATIR, Animacao.PULO, Animacao.RODAR, Animacao.PATA, Animacao.INCLINAR, Animacao.SAPATEAR)
 
 /**
- * O filhote da casa: sombra, carinho com o dedo, reação ao toque, recado na boca e sono.
+ * O filhote da casa: sombra, carinho com o dedo, reação ao toque, recado na boca, sono e, sem ninguém mexendo com ele,
+ * uma das [manias] de vez em quando.
  * O modificador dá o tamanho do quadro, que é quadrado.
  */
 @Composable
@@ -73,6 +77,7 @@ fun FilhoteVivo(
     descricao: String,
     modifier: Modifier = Modifier,
     vestindo: Map<Lugar, String> = emptyMap(),
+    manias: Map<Animacao, Int> = emptyMap(),
     dormindo: Boolean = false,
     comRecado: Boolean = false,
     /** Mostra um dedo de mentira passando nele. */
@@ -177,6 +182,18 @@ fun FilhoteVivo(
         }
     }
 
+    // ---- à toa ----
+    val mania by lembrarMania(
+        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && reacao == null,
+        aoChegar = Animacao.SAPATEAR.takeIf { it in manias }, atento = { olhar.dedo != null },
+    )
+    LaunchedEffect(mania) {
+        val (som, quando) = BARULHOS[mania ?: return@LaunchedEffect] ?: return@LaunchedEffect
+        delay(quando)
+        // Quem deixou o app aberto na mesa não leva susto.
+        if (Sons.teveDedo) Sons.tocar(som, volume = .45f)
+    }
+
     // ---- desenho ----
     Spacer(
         Modifier.fillMaxSize().drawBehind {
@@ -188,7 +205,7 @@ fun FilhoteVivo(
         dormindo -> Animacao.DORMINDO
         mimado || ensinando -> Animacao.CARINHO
         comRecado -> Animacao.PARADO
-        else -> reacao ?: animacao
+        else -> reacao ?: mania ?: animacao
     }
     Box(
         Modifier.fillMaxSize()
@@ -283,6 +300,13 @@ fun FilhoteVivo(
         Modifier.fillMaxSize().drawBehind { luva(dedoDaLicao(size)) },
     )
 }
+
+/** O barulho de cada mania e quantos ms depois do começo dela. */
+private val BARULHOS = mapOf(
+    Animacao.BOCEJAR to (Som.BOCEJO to 420L),
+    Animacao.ESPIRRAR to (Som.ESPIRRO to (Manias.duracaoMs(Animacao.ESPIRRAR) * HORA_DO_ESPIRRO).toLong()),
+    Animacao.SACUDIR to (Som.SACODE to 100L),
+)
 
 private const val LARGURA_DO_CORPO = .72f
 private const val ALTURA_DO_CORPO = .86f

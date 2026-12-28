@@ -65,6 +65,7 @@ import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Ideia
@@ -305,6 +306,7 @@ fun ComerConteudo(
                     scaleX = cresce
                     scaleY = cresce
                 },
+                manias = Manias.ESPERANDO_COMIDA,
             )
             val pensando = ideia ?: when {
                 comendo || naMao != null || voando != null -> null

@@ -17,8 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Papel
 import kotlinx.coroutines.delay
@@ -37,7 +36,7 @@ fun Esperando(texto: String? = null, modifier: Modifier = Modifier, cor: Color =
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FilhoteAnimado(Animacao.PARADO, Modifier.size(200.dp))
+        FilhoteAToa(Modifier.size(200.dp))
         if (texto != null) Text(texto, style = MaterialTheme.typography.headlineSmall, color = Papel.texto)
     }
 }

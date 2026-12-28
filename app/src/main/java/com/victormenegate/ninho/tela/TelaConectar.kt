@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Nuvem
@@ -253,7 +254,7 @@ private fun ColumnScope.Mandar(
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
         val lado = min(min(maxWidth, maxHeight - 40.dp), 320.dp).coerceAtLeast(0.dp)
         Box(Modifier.padding(top = 40.dp).size(lado)) {
-            FilhoteAnimado(Animacao.PARADO, Modifier.fillMaxSize())
+            FilhoteAToa(Modifier.fillMaxSize())
             if (codigo != null) Espera(Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = (-34).dp))
         }
     }
