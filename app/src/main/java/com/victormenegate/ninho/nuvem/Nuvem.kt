@@ -28,6 +28,7 @@ import com.victormenegate.ninho.BuildConfig
 import com.victormenegate.ninho.aviso.Recebido
 import com.victormenegate.ninho.desenho.BRANCO
 import com.victormenegate.ninho.desenho.Desenho
+import com.victormenegate.ninho.desenho.Rascunho
 import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
@@ -111,6 +112,7 @@ object Nuvem {
                 db.document("usuarios/$uid/aparelhos/$instalacao").delete().await()
             }
         }
+        uid?.let { Rascunho.arquivo(contexto, it).delete() }
         auth.signOut()
         Recebido.esquecer(contexto)
         Ultimos.esquecer()

@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.desenho
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -124,5 +125,9 @@ class Rascunho : ViewModel() {
 
     fun guardar(arquivo: File) {
         if (tracos.isEmpty()) arquivo.delete() else arquivo.writeText("$papel\n${tracos.paraTexto()}")
+    }
+
+    companion object {
+        fun arquivo(c: Context, uid: String) = File(c.filesDir, "rascunho-$uid.txt")
     }
 }

@@ -110,14 +110,21 @@ private val CANETAS = listOf(
 )
 private val PONTAS = listOf("fina" to 8, "média" to 20, "grossa" to 48)
 
+/** Um por conta: quem entra depois no mesmo celular não acha a folha de quem saiu. */
 @Composable
-fun TelaDesenhar(s: Sessao.Juntos, nav: Navegador, r: Rascunho = viewModel()) {
-    val contexto = LocalContext.current
-    val arquivo = remember { File(contexto.filesDir, "rascunho.txt") }
+internal fun rascunhoDe(uid: String): Pair<Rascunho, File> {
+    val arquivo = Rascunho.arquivo(LocalContext.current, uid)
+    val r = viewModel<Rascunho>(key = uid)
     LifecycleStartEffect(r) {
         r.abrir(arquivo)
         onStopOrDispose { r.guardar(arquivo) }
     }
+    return r to arquivo
+}
+
+@Composable
+fun TelaDesenhar(s: Sessao.Juntos, nav: Navegador) {
+    val (r, arquivo) = rascunhoDe(s.uid)
     val ultimo by aoVivo(s, "ultimo", emptyList()) { Nuvem.recentes(s, quantos = 1) }
     val filhote by filhoteAoVivo(s)
     var chegou by remember { mutableStateOf(false) }
