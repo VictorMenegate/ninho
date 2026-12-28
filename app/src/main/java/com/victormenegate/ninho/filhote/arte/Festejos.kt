@@ -193,3 +193,51 @@ internal val beijo = Encenacao(BEIJO, false, parada = BEIJO_LAMBE / BEIJO) { t -
     pupilas(0f, 4 * janela(s, .05f, .5f, .15f))
     olhos("contente", janela(s, .44f, 2.1f, .07f))
 }
+
+// ---- chegada ----
+
+/** O lado do quadro dele, em medidas do desenho. */
+private const val QUADRO = 800f
+private const val CHEGADA = 1.8f
+private const val CORRE = 1.9f
+private const val FREIA = .52f
+private const val PAROU = .98f
+
+/**
+ * A que distância do lugar dele ele está no ponto [t] da [Animacao.CHEGADA], em quadros: vem de fora da tela, pela
+ * esquerda, sempre na mesma pressa, e a perde na freada. A sombra e a poeira, que não são dele, vão junto por aqui.
+ */
+fun longeNaChegada(t: Float): Float {
+    val s = t * CHEGADA
+    val freada = PAROU - FREIA
+    val u = (s - FREIA).coerceIn(0f, freada)
+    return CORRE * (s.coerceAtMost(FREIA) - FREIA + u - u * u / (2 * freada) - freada / 2)
+}
+
+/** Em que ponto da [Animacao.CHEGADA] ele crava as patas. */
+const val CHEGADA_FREIA = FREIA / CHEGADA
+
+private val chegadaEsmaga = Trilha(.98f, 0f, 1.16f, 0f, 1.25f, .12f, 1.39f, -.04f, 1.52f, 0f)
+private val chegadaCabeca = Trilha(1.12f, 0f, 1.27f, 15f, 1.42f, -5f, 1.55f, 0f)
+
+/** Entra galopando de lado, freia derrapando e senta, abanando de quem estava com saudade. */
+internal val chegada = Encenacao(CHEGADA, false, Corpos(Corpo.PERFIL, 1.12f / CHEGADA to Corpo.FRENTE), parada = 1f, deFora = true) { t ->
+    val s = t * CHEGADA
+    val para = rampa(s, FREIA, .74f)
+    if (para < 1) {
+        galopar((s / .42f).mod(1f))
+        acalmar(para)
+    }
+    val derrapa = janela(s, FREIA, 1.12f, .16f)
+    this["tudo"].x += longeNaChegada(t) * QUADRO
+    this["tronco"].graus += -13 * derrapa
+    this["frente"].graus += -36 * derrapa
+    this["frente_longe"].graus += -26 * derrapa
+    this["tras"].graus += -30 * derrapa
+    this["tras_longe"].graus += -20 * derrapa
+    this["cabeca"].graus += 13 * derrapa
+    esmagar(.07f * derrapa + chegadaEsmaga.em(s))
+    this["cabeca"].y += chegadaCabeca.em(s)
+    this["rabo"].graus += 30 * onda(s, 5) * janela(s, 1.1f, CHEGADA, .12f)
+    olhos("contente", janela(s, .86f, 1.76f, .07f))
+}

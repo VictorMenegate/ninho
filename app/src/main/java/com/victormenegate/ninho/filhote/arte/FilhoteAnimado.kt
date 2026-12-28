@@ -41,7 +41,7 @@ enum class Animacao(val id: String) {
     FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
     CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
-    FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"), BEIJO("beijo"),
+    FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"), BEIJO("beijo"), CHEGADA("chegada"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -132,7 +132,7 @@ fun FilhoteAnimado(
     val acabou by rememberUpdatedState(aoAcabar)
     val compasso by rememberUpdatedState(tempo)
     val saida = remember(animacao, vez) {
-        naTela.corpo?.takeIf { ValueAnimator.areAnimatorsEnabled() }?.let {
+        naTela.corpo?.takeIf { ValueAnimator.areAnimatorsEnabled() && !cena.deFora }?.let {
             val como = naTela.bonecos[it.ordinal].novaPose().apply { copiar(naTela.puras[it.ordinal]) }
             Saida(it, como, vira = it != cena.corpo(comeca), naTela.fazendo)
         }.also { naTela.fazendo = animacao }

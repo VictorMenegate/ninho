@@ -2,6 +2,7 @@ package com.victormenegate.ninho.filhote.casa
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -33,11 +34,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +53,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BEIJO_LAMBE
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.CHEGADA_FREIA
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.HORA_DO_ESPIRRO
 import com.victormenegate.ninho.filhote.arte.Manias
@@ -58,6 +62,7 @@ import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
+import com.victormenegate.ninho.filhote.arte.longeNaChegada
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
@@ -68,6 +73,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 val Noite = Color(0xFF111A45)
 
@@ -94,6 +100,9 @@ fun FilhoteVivo(
     olhar: Olhar = lembrarOlhar(),
     /** Cada vez que sobe, ele comemora mais um pouco: é o que sobra da festa do nível depois que ela fecha. */
     festejos: Int = 0,
+    /** Ele ainda está fora da tela: entra correndo, freia e senta. [aoChegar] avisa que já começou, para não repetir. */
+    chegando: Boolean = false,
+    aoChegar: () -> Unit = {},
     /** No lugar da reação dele ao toque curto. */
     aoTocar: (() -> Unit)? = null,
     aoFazerCarinho: () -> Unit = {},
@@ -179,6 +188,32 @@ fun FilhoteVivo(
         beijando = false
     }
 
+    // ---- chegada ----
+    var correndo by remember { mutableStateOf(chegando) }
+    val vinda = remember { Animatable(0f) }
+    LaunchedEffect(chegando) {
+        if (!chegando) return@LaunchedEffect
+        vinda.snapTo(0f)
+        correndo = true
+        aoChegar()
+    }
+    LaunchedEffect(correndo) {
+        if (!correndo) return@LaunchedEffect
+        launch {
+            delay((encenar(Animacao.CHEGADA).segundos * CHEGADA_FREIA * 1_000).toLong())
+            repeat(3) {
+                soltas.poeirinha { Offset(size.width * (.72f + longeNaChegada(vinda.value)), size.height * CHAO) }
+                delay(90)
+            }
+        }
+        vinda.animateTo(1f, tween((encenar(Animacao.CHEGADA).segundos * 1_000).toInt(), easing = LinearEasing))
+        correndo = false
+    }
+    val entra = (chegando || correndo) && !dormindo
+    // Em tela larga o canto fica longe: o que faltar para ele nascer fora dela, ele corre a mais.
+    val canto = LocalWindowInfo.current.containerSize.width / 2f + constraints.maxWidth * (.5f + longeNaChegada(0f))
+    fun longe() = if (!entra) 0f else constraints.maxWidth * longeNaChegada(vinda.value) + aMais(canto, vinda.value)
+
     // ---- recado: pulinhos ----
     val pulo = remember { Animatable(0f) }
     LaunchedEffect(comRecado, dormindo) {
@@ -237,7 +272,7 @@ fun FilhoteVivo(
 
     // ---- à toa ----
     val mania by lembrarMania(
-        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && !festejando && !beijando && reacao == null,
+        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && !festejando && !beijando && !entra && reacao == null,
         aoChegar = Animacao.SAPATEAR.takeIf { it in manias }, atento = { olhar.dedo != null },
     )
     LaunchedEffect(mania) {
@@ -250,12 +285,13 @@ fun FilhoteVivo(
     // ---- desenho ----
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            sombra(Offset(size.width / 2, size.height * (CHAO - .008f)), size.width * .62f * (1 - .28f * pulo.value))
+            sombra(Offset(size.width / 2 + longe(), size.height * (CHAO - .008f)), size.width * .62f * (1 - .28f * pulo.value))
         },
     )
 
     val mostra = when {
         dormindo -> Animacao.DORMINDO
+        entra -> Animacao.CHEGADA
         beijando -> Animacao.BEIJO
         mimado || ensinando -> Animacao.CARINHO
         festejando -> Animacao.DANCAR
@@ -266,6 +302,7 @@ fun FilhoteVivo(
         Modifier.fillMaxSize()
             .graphicsLayer {
                 translationY = -pulo.value * size.height * .11f
+                if (entra) translationX = aMais(canto, vinda.value)
                 compositingStrategy = if (noite() > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
             .drawWithContent {
@@ -278,7 +315,8 @@ fun FilhoteVivo(
             segurando = if (comRecado && !dormindo) "envelope" else null,
             // Dormindo, é só a orelha que sente.
             atencao = { if (dormindo) .5f * atencao.value else atencao.value },
-        ) { reacao = null }
+            tempo = if (entra) ({ if (correndo) vinda.value.coerceAtMost(.999f) else 0f }) else null,
+        ) { if (!entra) reacao = null }
     }
 
     // ---- dedo ----
@@ -291,7 +329,8 @@ fun FilhoteVivo(
             Sons.tocar(if (esta == Animacao.LATIR) Som.LATIDO else Som.AU, volume = .8f)
             reacao = esta
             beijando = false
-            vez++
+            // Tocado enquanto corre, ele acaba de chegar e então responde.
+            if (!entra) vez++
         }
         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
     }
@@ -394,3 +433,17 @@ internal fun mereceBeijo(duracaoMs: Long, desdeOUltimoMs: Long?) =
 
 /** No relógio dos toques. Fica fora da tela, para sair da casa e voltar não render outro. */
 internal var ultimoBeijo: Long? = null
+
+/** O que ele corre além da conta da cena para nascer fora de uma tela larga. [canto] é o que falta, em pixels. */
+private fun aMais(canto: Float, t: Float) = -canto.coerceAtLeast(0f) * (1 - t / CHEGADA_FREIA).coerceAtLeast(0f)
+
+/** O pó que as patas levantam na freada. */
+private fun Particulas.poeirinha(onde: DrawScope.() -> Offset) = repeat(3) { i ->
+    val rumo = Random.nextFloat() * .5f + i * .28f
+    var sai: Offset? = null
+    soltar(420) { t ->
+        val chao = sai ?: onde().also { sai = it }
+        val p = chao + Offset(rumo * 60.dp.toPx() * t, -(10 + 26 * rumo).dp.toPx() * t)
+        drawCircle(Color.White.copy(alpha = .55f * (1 - t)), (4 + 9 * t).dp.toPx(), p)
+    }
+}

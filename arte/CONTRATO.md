@@ -107,6 +107,7 @@ As comemorações, em `Festejos.kt`. Desligadas as animações do celular, cada 
 | vitoria | não | jogo ganho: um pulo com as duas patas para o alto |
 | desfilar | não | roupa nova: uma volta no lugar, e posa piscando um olho |
 | beijo | não | o rosto chega perto da tela e dá duas lambidas |
+| chegada | não | entra galopando de fora da tela, freia derrapando e senta abanando |
 
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 

@@ -41,6 +41,7 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.Pose
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
 import com.victormenegate.ninho.filhote.arte.encenar
+import com.victormenegate.ninho.filhote.arte.longeNaChegada
 import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
 import com.victormenegate.ninho.filhote.brincar.Bolhas
 import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
@@ -50,8 +51,11 @@ import com.victormenegate.ninho.filhote.brincar.foiVitoria
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.FilhoteVivo
 import com.victormenegate.ninho.filhote.casa.Festa
+import com.victormenegate.ninho.filhote.casa.Saudade
 import com.victormenegate.ninho.filhote.casa.mereceBeijo
+import com.victormenegate.ninho.filhote.casa.sentiuFalta
 import com.victormenegate.ninho.filhote.casa.ultimoBeijo
+import com.victormenegate.ninho.filhote.casa.vemCorrendo
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.loja.LojaConteudo
 import com.victormenegate.ninho.tela.pecas.Caixa
@@ -315,12 +319,68 @@ class FestejosTest : Fotos() {
         ultimoBeijo = null
     }
 
+    @Test fun `so quem ficou uma hora fora e recebido na corrida, e so ao abrir`() {
+        val hora = 3_600_000L
+        assertFalse("nunca saiu", sentiuFalta(null, 5 * hora))
+        assertFalse(sentiuFalta(hora, 2 * hora - 1))
+        assertTrue(sentiuFalta(hora, 2 * hora))
+        assertFalse("o relógio voltou", sentiuFalta(5 * hora, hora))
+        assertFalse(vemCorrendo(null, hora))
+        assertTrue(vemCorrendo(hora, hora + 4_000))
+        assertFalse("passeou por outra tela antes", vemCorrendo(hora, hora + 30_000))
+    }
+
+    @Test fun `ele entra correndo uma vez, ja da para tocar, e voltar de outra tela nao repete`() {
+        var agora = 10_000_000L
+        Saudade.relogio = { agora }
+        Saudade.foiParaTras(app)
+        agora += 2 * 3_600_000
+        Saudade.veioParaFrente(app)
+        var naCasa by mutableStateOf(true)
+        var toques = 0
+        montar {
+            if (naCasa) FilhoteVivo(
+                Animacao.PARADO, "dele", Modifier.size(300.dp), chegando = Saudade.vemCorrendo, aoChegar = Saudade::veio, aoTocar = { toques++ },
+            )
+        }
+        assertEquals("desde o primeiro quadro", listOf(Animacao.CHEGADA), fazendo())
+        tela.onNodeWithContentDescription("dele").performClick()
+        assertEquals(1, toques)
+        tela.mainClock.advanceTimeBy(1_500)
+        assertEquals(listOf(Animacao.CHEGADA), fazendo())
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(listOf(Animacao.PARADO), fazendo())
+        mudar { naCasa = false }
+        tela.mainClock.advanceTimeBy(200)
+        mudar { naCasa = true }
+        tela.mainClock.advanceTimeBy(200)
+        assertEquals(listOf(Animacao.PARADO), fazendo())
+        // Com a casa aberta atrás, sai e volta: cinco minutos não bastam, duas horas sim.
+        for ((fora, faz) in listOf(300_000L to Animacao.PARADO, 7_200_000L to Animacao.CHEGADA)) {
+            Saudade.foiParaTras(app)
+            agora += fora
+            mudar { Saudade.veioParaFrente(app) }
+            tela.mainClock.advanceTimeBy(200)
+            assertEquals("$fora", listOf(faz), fazendo())
+        }
+        Saudade.relogio = System::currentTimeMillis
+    }
+
+    @Test fun `ele nasce fora da tela, vem sempre para a frente e para no lugar dele`() {
+        assertTrue(longeNaChegada(0f) < -1.3f)
+        val caminho = (0..200).map { longeNaChegada(it / 200f) }
+        assertTrue(caminho.zipWithNext().all { (a, b) -> b >= a })
+        assertEquals(0f, caminho.last(), 0f)
+        assertTrue(encenar(Animacao.CHEGADA).segundos <= 1.8f)
+    }
+
     private companion object {
         val FESTEJOS = listOf(
             Animacao.FESTA,
             Animacao.VITORIA,
             Animacao.DESFILAR,
             Animacao.BEIJO,
+            Animacao.CHEGADA,
         )
     }
 }

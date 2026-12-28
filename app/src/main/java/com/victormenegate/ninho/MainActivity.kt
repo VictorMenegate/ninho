@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.victormenegate.ninho.aviso.buscarAssimQueDer
+import com.victormenegate.ninho.filhote.casa.Saudade
 import com.victormenegate.ninho.tela.App
 import com.victormenegate.ninho.tela.aquecer
 import com.victormenegate.ninho.tela.pecas.Musica
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         naFrente = true
+        Saudade.veioParaFrente(this)
     }
 
     override fun onResume() {
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         naFrente = false
+        Saudade.foiParaTras(this)
         // O que a pessoa fez aqui dentro (cuidar, vestir, marcar data) aparece logo nos widgets dela.
         buscarAssimQueDer(this)
     }

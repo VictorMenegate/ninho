@@ -34,8 +34,8 @@ class Corpos(private val primeiro: Corpo, private vararg val trocas: Pair<Float,
 
 /**
  * O que ele faz ao longo do tempo. [segundos] é uma volta inteira; [volta] diz se ela se repete.
- * As que não voltam começam e terminam na pose de [Animacao.PARADO]; só [Animacao.SENTAR_DE_PE] começa em [Animacao.EM_PE].
- * [encena] recebe o ponto da volta, de 0 a 1.
+ * As que não voltam começam e terminam na pose de [Animacao.PARADO]; só [Animacao.SENTAR_DE_PE] começa em [Animacao.EM_PE]
+ * e [Animacao.CHEGADA], de fora da tela. [encena] recebe o ponto da volta, de 0 a 1.
  */
 class Encenacao(
     val segundos: Float,
@@ -45,6 +45,8 @@ class Encenacao(
     private val refrao: Float = 0f,
     /** O ponto que a resume, para quem desligou as animações do celular. */
     val parada: Float = 0f,
+    /** Começa fora da tela: ele não sai da pose em que estava, já aparece lá. */
+    val deFora: Boolean = false,
     private val encena: Pose.(t: Float) -> Unit,
 ) {
     /** O ponto da volta depois de tantas [voltas]. */
@@ -384,7 +386,7 @@ private val frenteDobra = Trilha(0f, 6f, .30f, 2f, .44f, 24f, .64f, 72f, .90f, 8
 private val trasVai = Trilha(0f, -34f, .40f, 54f, .50f, 50f, .90f, -42f, 1f, -34f, volta = true)
 private val trasDobra = Trilha(0f, 2f, .38f, 10f, .52f, 42f, .72f, 52f, .93f, 6f, 1f, 2f, volta = true)
 
-private val correndo = Encenacao(.52f, true, Corpos(Corpo.PERFIL)) { t ->
+internal fun Pose.galopar(t: Float) {
     val ar = onda(t, 1, .1f)
     // Esticado no voo, encolhido quando as patas se juntam embaixo dele.
     val estica = onda(t, 1, -.03f)
@@ -415,6 +417,8 @@ private val correndo = Encenacao(.52f, true, Corpos(Corpo.PERFIL)) { t ->
     this["orelha_e"].graus = 26 + 11 * onda(t, 1, .5f)
     this["orelha_d"].graus = 10 + 7 * onda(t, 1, .5f)
 }
+
+private val correndo = Encenacao(.52f, true, Corpos(Corpo.PERFIL)) { t -> galopar(t) }
 
 /** Em que ponto do galope está a perna de um [lado], de 0 (pousou) a 1. As duas não batem juntas: a direita vem logo atrás. */
 private fun daPerna(t: Float, lado: Int, atraso: Float = 0f) = (t - atraso - if (lado > 0) .24f else 0f).mod(1f)
@@ -850,4 +854,5 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.VITORIA -> vitoria
     Animacao.DESFILAR -> desfilar
     Animacao.BEIJO -> beijo
+    Animacao.CHEGADA -> chegada
 }

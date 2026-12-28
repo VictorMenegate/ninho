@@ -321,6 +321,8 @@ fun CasaConteudo(
         noite = { noite },
         olhar = olhar,
         festejos = festa.fechadas,
+        chegando = Saudade.vemCorrendo,
+        aoChegar = Saudade::veio,
         aoTocar = recado?.let { { lendo = it; aoLerRecado(it) } },
         aoFazerCarinho = ::carinho,
     )
