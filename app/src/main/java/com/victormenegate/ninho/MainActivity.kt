@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.victormenegate.ninho.aviso.buscarAssimQueDer
 import com.victormenegate.ninho.tela.App
 import com.victormenegate.ninho.tela.aquecer
+import com.victormenegate.ninho.tela.pecas.Musica
 import com.victormenegate.ninho.tela.pecas.Sons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Sons.preparar(this)
+        Musica.preparar(this)
         lifecycleScope.launch(Dispatchers.Default) { aquecer(applicationContext) }
         if (savedInstanceState == null) pedida = rotaDe(intent)
         setContent { App(pedida) { pedida = null } }
@@ -42,12 +44,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Musica.veioParaFrente()
         Sons.veioParaFrente()
     }
 
     override fun onPause() {
         super.onPause()
         Sons.foiParaTras()
+        Musica.foiParaTras()
     }
 
     override fun onUserInteraction() = Sons.dedoNaTela()

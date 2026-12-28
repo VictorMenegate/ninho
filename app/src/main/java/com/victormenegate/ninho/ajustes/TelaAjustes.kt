@@ -60,6 +60,7 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.Musica
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
@@ -98,6 +99,8 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         sons = Sons.ligados,
         mudo = aparelho.mudo,
         aoLigarSons = { Sons.ligar(contexto, it) },
+        musica = Musica.ligada,
+        aoLigarMusica = { Musica.ligar(contexto, it) },
         presos = presos,
         aoLigarPresos = { presos = it; ligarPresos(contexto, it) },
     )
@@ -146,6 +149,8 @@ fun AjustesConteudo(
     /** O celular está no silencioso ou só vibrando: ligados ou não, os sons não saem. */
     mudo: Boolean = false,
     aoLigarSons: (Boolean) -> Unit = {},
+    musica: Boolean = true,
+    aoLigarMusica: (Boolean) -> Unit = {},
     presos: Boolean = true,
     aoLigarPresos: (Boolean) -> Unit = {},
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -208,6 +213,7 @@ fun AjustesConteudo(
 
         if (avisos != Avisos.DESLIGADOS) CartaoDosPresos(presos, aoLigarPresos)
         CartaoDosSons(sons, mudo, aoLigarSons)
+        CartaoDaMusica(musica, mudo, aoLigarMusica)
 
         BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
     }

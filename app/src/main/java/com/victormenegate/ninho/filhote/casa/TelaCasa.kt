@@ -63,8 +63,8 @@ import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
@@ -83,7 +83,9 @@ import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.Faixa
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.MusicaDaqui
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -287,6 +289,7 @@ fun CasaConteudo(
     val noite by animateFloatAsState(if (dormindo) 1f else 0f, tween(800), label = "noite")
     val escuro = remember(cenario) { cenario.escuroEmCima() }
     RelogioClaro(escuro || dormindo)
+    if (dormindo) MusicaDaqui(Faixa.DORMIR)
 
     Cenario(cenario, pe, Modifier.matchParentSize().sangrar())
     Pendurado(barbante, peca, 2_900, Modifier.align(Alignment.TopStart).padding(start = if (apertado) 14.dp else 18.dp)) {

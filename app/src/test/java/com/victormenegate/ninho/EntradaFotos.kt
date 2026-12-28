@@ -170,10 +170,12 @@ class EntradaFotos : Fotos() {
     @Test fun ajustesSons() {
         var ligados by mutableStateOf(true)
         var presos by mutableStateOf(true)
+        var musica by mutableStateOf(true)
         foto("ajustes-sons", Paleta.ROXO) {
             AjustesConteudo(
                 beto, "Paçoca", emptyMap(), 3, Avisos.NA_HORA, false, null, {}, {}, {}, {}, {}, {},
                 sons = ligados, mudo = true, aoLigarSons = { ligados = it }, presos = presos, aoLigarPresos = { presos = it },
+                musica = musica, aoLigarMusica = { musica = it },
             )
         }
         tela.onRoot().performTouchInput { swipeUp() }
@@ -184,6 +186,9 @@ class EntradaFotos : Fotos() {
         tela.onNodeWithText("Pedidos à vista").performClick()
         denovo("ajustes-presos-desligados")
         assertFalse(presos)
+        tela.onNodeWithText("Música").performClick()
+        denovo("ajustes-musica-desligada")
+        assertFalse(musica)
     }
 
     @Test fun widgets() = foto("ajustes-widgets") {

@@ -77,6 +77,10 @@ internal fun CartaoDosSons(ligados: Boolean, mudo: Boolean, aoLigar: (Boolean) -
     // Ligado aqui e calado pelo celular: sem dizer, parece defeito.
     CartaoDeChave("Sons", ligados, aoLigar, "Celular no mudo".takeIf { ligados && mudo }) { AltoFalante(ligados) }
 
+@Composable
+internal fun CartaoDaMusica(ligada: Boolean, mudo: Boolean, aoLigar: (Boolean) -> Unit) =
+    CartaoDeChave("Música", ligada, aoLigar, "Celular no mudo".takeIf { ligada && mudo }) { Figura(R.drawable.obj_nota, ligada) }
+
 /** Sem permissão para avisar, a chave não mudaria nada: quem chama não a mostra. */
 @Composable
 internal fun CartaoDosPresos(ligados: Boolean, aoLigar: (Boolean) -> Unit) =

@@ -65,7 +65,9 @@ import com.victormenegate.ninho.recados.TelaRecado
 import com.victormenegate.ninho.tela.pecas.ALTURA_DA_BARRA
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.Esperando
+import com.victormenegate.ninho.tela.pecas.Faixa
 import com.victormenegate.ninho.tela.pecas.FaixaDeNovidade
+import com.victormenegate.ninho.tela.pecas.MusicaDaqui
 import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.temBarra
 import kotlinx.coroutines.delay
@@ -112,6 +114,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
     LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
     RecolherAoVer(nav.atual)
+    MusicaDaqui(musicaDe(nav.atual))
     // Quem volta acha a tela como deixou: a rolagem, a aba. Fora da pilha, ou aberta por um aviso, ela começa do zero.
     val guardado = rememberSaveableStateHolder()
     LaunchedEffect(nav.pilha) { (Rota.entries - nav.pilha.toSet() + Rota.DESENHO).forEach { guardado.removeState(it.id) } }
@@ -164,6 +167,14 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.TESOURO -> TelaTesouro(s, nav)
     Rota.ALBUM -> TelaAlbum(s, nav)
     Rota.FOTO -> TelaFoto(s, nav)
+}
+
+/** A música é dele: toca em casa, na loja e nos jogos. Onde se escreve, se desenha ou se lê, silêncio. */
+internal fun musicaDe(rota: Rota): Faixa? = when (rota) {
+    Rota.CASA, Rota.LOJA, Rota.ALBUM, Rota.AJUSTES, Rota.COMER, Rota.BANHO -> Faixa.CASA
+    Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO -> Faixa.BRINCAR
+    Rota.PASSEIO -> Faixa.PASSEIO
+    Rota.DESENHAR, Rota.DESENHOS, Rota.DESENHO, Rota.PEDIDOS, Rota.NOSSO, Rota.HUMOR, Rota.RECADO, Rota.FOTO -> null
 }
 
 /** Ver é ficar na tela: a casa aparece por um instante a caminho da que o aviso ou o widget pediu, e isso não conta. */

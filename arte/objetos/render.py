@@ -10,10 +10,11 @@ import comidas  # noqa: E402
 import cuidados  # noqa: E402
 import icones  # noqa: E402
 import jardim  # noqa: E402
+import jogos  # noqa: E402
 import roupas  # noqa: E402
 
-TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS
-DE_FRENTE = set(roupas.OBJETOS) | {"moldura"}
+TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS
+DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha"}
 NO_CHAO = {"buraco", "xis"}
 
 a = argparse.ArgumentParser()

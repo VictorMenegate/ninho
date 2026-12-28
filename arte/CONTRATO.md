@@ -117,4 +117,18 @@ blender -b -P arte/cenarios/render.py -- <pasta> --amostras 64 [nome ...]
 arte/cenarios/publicar.sh <pasta>
 ```
 
-Os sons: `python3 arte/sons/gerar.py`, com numpy e ffmpeg.
+Os sons: `python3 arte/sons/gerar.py`, com numpy e ffmpeg. As músicas: `python3 arte/sons/musicas.py <pasta> [nome ...]`.
+
+### As músicas
+
+`musicas.py` compõe e grava cinco faixas, sem nenhuma amostra pronta: a partitura está no código, em notas como `c5:2`
+(nota e quantas colcheias dura), e os instrumentos são síntese. Cada faixa mora num anel do tamanho exato dela: o que
+passa do fim cai no começo, então ela se repete sem emenda.
+
+| Faixa | Onde toca | Como é |
+| --- | --- | --- |
+| `casa` | casa, loja, álbum, comida e banho | 78 por minuto, ukulele dedilhado e kalimba |
+| `brincar` | jogos | 118 por minuto, xilofone e palmas |
+| `passeio` | passeio | 104 por minuto, assobio e ukulele |
+| `dormir` | enquanto ele dorme | caixinha de música, em três tempos |
+| `danca` | jogo de dança | 120 por minuto; toca uma vez, e o jogo conta o tempo por ela |
