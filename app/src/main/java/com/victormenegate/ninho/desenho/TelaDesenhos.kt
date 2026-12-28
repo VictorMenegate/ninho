@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,7 @@ fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador, chegou: Boolean = false) {
         aoLigarAvisos = aparelho::ligarAvisos,
         aoApagar = { Nuvem.semEsperar("apagando desenho", Nuvem.noCasal(s, "desenhos").document(it.id).delete()) },
         chegou = chegou,
+        vez = nav.vez,
     )
 }
 
@@ -121,12 +123,13 @@ fun DesenhosConteudo(
     agora: Long = System.currentTimeMillis(),
     abertoNoInicio: String? = null,
     chegou: Boolean = false,
+    vez: Int = 0,
 ) {
     var aberto by rememberSaveable { mutableStateOf(abertoNoInicio) }
     // O último que chegou ganha a parede inteira.
     val destaque = desenhos?.firstOrNull { it.autor == s.outroUid }
     val resto = desenhos.orEmpty().filter { it.id != destaque?.id }
-    LaunchedEffect(destaque?.id) { if (chegou && destaque != null) aberto = destaque.id }
+    LaunchedEffect(destaque?.id, vez) { if (chegou && destaque != null) aberto = destaque.id }
 
     val grande = desenhos?.firstOrNull { it.id == aberto }
     Box(Modifier.fillMaxSize()) {
@@ -226,9 +229,10 @@ private fun Grande(
         ) {
             val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
             else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
-            // Chegando pelo aviso, ele vem junto, sentado na borda da folha.
-            Box(Modifier.weight(1f, fill = false), Alignment.TopCenter) {
-                Foto(s, d, -1.5f, Modifier.padding(top = if (festa) 118.dp else 0.dp), clara = true)
+            // Chegando pelo aviso, ele vem junto, sentado na borda da folha. Em celular baixo a folha encolhe: inteira, e com o nome.
+            BoxWithConstraints(Modifier.weight(1f, fill = false), Alignment.TopCenter) {
+                val dele = if (festa) 118.dp else 0.dp
+                Foto(s, d, -1.5f, Modifier.padding(top = dele).widthIn(max = maxHeight - dele - 28.dp), clara = true)
                 if (festa) FilhoteAnimado(Animacao.FELIZ, Modifier.size(140.dp))
             }
             Text(quando, color = Color.White, style = MaterialTheme.typography.titleMedium)

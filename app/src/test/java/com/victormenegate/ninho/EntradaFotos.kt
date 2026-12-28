@@ -5,12 +5,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.ajustes.AjustesConteudo
 import com.victormenegate.ninho.ajustes.Avisos
 import com.victormenegate.ninho.ajustes.BateriaConteudo
@@ -34,6 +38,7 @@ import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import com.victormenegate.ninho.tela.pecas.Esperando
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -133,6 +138,28 @@ class EntradaFotos : Fotos() {
         tela.onNodeWithText("Desenhar pra Beto").assertExists()
     }
     @Test fun chegou() = mural("desenho-chegou", ana, desenhos, chegou = true)
+
+    // 360 x 640 menos as barras do sistema.
+    @Config(qualifiers = "pt-rBR-w360dp-h568dp-xhdpi")
+    @Test fun chegouBaixa() {
+        mural("desenho-chegou-baixa", ana, desenhos, chegou = true)
+        val folha = tela.onNodeWithContentDescription("Desenho de Beto").getUnclippedBoundsInRoot()
+        val nome = tela.onAllNodesWithText("Beto", useUnmergedTree = true).onLast().getUnclippedBoundsInRoot()
+        assertTrue("o nome cabe na moldura, embaixo do desenho inteiro", nome.bottom - nome.top > 20.dp && nome.bottom <= folha.bottom)
+    }
+
+    @Test fun `tocar de novo no widget reabre o desenho fechado`() {
+        val nav = Navegador(listOf(Rota.CASA, Rota.DESENHO))
+        montar { DesenhosConteudo(ana, desenhos, true, Avisos.DEMORAM, {}, {}, {}, {}, {}, agora, chegou = true, vez = nav.vez) }
+        tela.mainClock.advanceTimeBy(1_000)
+        tela.onNodeWithContentDescription("Fechar").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription("Fechar").assertDoesNotExist()
+        nav.abrir(Rota.DESENHO)
+        tela.waitForIdle()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription("Fechar").assertExists()
+    }
 
     @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, Avisos.DESLIGADOS, false, null, {}, {}, {}, {}, {}, {}) }
     @Test fun ajustesRoxo() = foto("ajustes-roxo", Paleta.ROXO) {

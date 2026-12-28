@@ -1,6 +1,7 @@
 package com.victormenegate.ninho
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
@@ -43,10 +44,15 @@ class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
     var pilha by mutableStateOf(inicio)
         private set
 
+    /** Cresce quando pedem a tela em que já se está: o widget tocado de novo reabre o desenho que foi fechado. */
+    var vez by mutableIntStateOf(0)
+        private set
+
     val atual: Rota get() = pilha.last()
     val podeVoltar: Boolean get() = pilha.size > 1
 
     fun abrir(rota: Rota) {
+        if (rota == atual) vez++
         pilha = when {
             rota == Rota.CASA -> listOf(Rota.CASA)
             rota.aba -> listOf(Rota.CASA, rota)
