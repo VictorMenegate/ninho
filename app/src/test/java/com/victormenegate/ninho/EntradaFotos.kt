@@ -5,13 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.ajustes.AjustesConteudo
+import com.victormenegate.ninho.ajustes.Avisos
+import com.victormenegate.ninho.ajustes.BateriaConteudo
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.WidgetsConteudo
 import com.victormenegate.ninho.desenho.Carimbo
@@ -32,6 +38,7 @@ import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import com.victormenegate.ninho.tela.pecas.Esperando
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -54,8 +61,9 @@ class EntradaFotos : Fotos() {
 
     @Test fun entrar() = foto("entrar") { EntrarConteudo(false, null, false, {}, {}) }
 
-    private fun conectar(nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null) =
-        foto(nome) { ConectarConteudo(caminho, codigo, 562, digitado, false, erro, {}, {}, {}, {}, {}, {}) }
+    private fun conectar(
+        nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null, ocupado: Boolean = false,
+    ) = foto(nome) { ConectarConteudo(caminho, codigo, 86_000_000, digitado, ocupado, erro, {}, {}, {}, {}, {}, {}) }
 
     @Config(qualifiers = BAIXA)
     @Test fun entrarBaixa() = foto("entrar-baixa") { EntrarConteudo(false, "Não deu para entrar. Veja a internet.", false, {}, {}) }
@@ -65,6 +73,10 @@ class EntradaFotos : Fotos() {
     @Test fun conectarBaixa() = conectar("conectar-baixa", Caminho.ESCOLHER)
     @Test fun conectarDigitar() = conectar("conectar-digitar", Caminho.DIGITAR, digitado = "4821", erro = "Código errado ou vencido.")
     @Test fun conectarMandar() = conectar("conectar-mandar", Caminho.MANDAR, codigo = "482913")
+    @Config(qualifiers = BAIXA)
+    @Test fun conectarMandarBaixa() = conectar("conectar-mandar-baixa", Caminho.MANDAR, codigo = "700086")
+    @Test fun conectarMandarIndo() = conectar("conectar-mandar-indo", Caminho.MANDAR, ocupado = true)
+    @Test fun conectarMandarSemRede() = conectar("conectar-mandar-sem-rede", Caminho.MANDAR, erro = "Sem internet. Tente de novo.")
     @Test fun encontro() = foto("encontro", depoisMs = 2500) { EncontroConteudo(ana) {} }
 
     private fun batizado(nome: String, dele: String?, quem: String?, escrito: String = "", cor: Paleta = Paleta.AZUL) =
@@ -112,17 +124,46 @@ class EntradaFotos : Fotos() {
     @Test fun desenharEstreita() = desenhar("desenhar-estreita", beto.copy(outroNome = "Maria Fernanda"), Rascunho().apply { pegarPonta(48) })
 
     private fun mural(
-        nome: String, s: Sessao.Juntos, desenhos: List<DesenhoGuardado>, falta: Boolean = true, aberto: String? = null, chegou: Boolean = false,
-    ) = foto(nome, s.minhaCor, depoisMs = 1_200) { DesenhosConteudo(s, desenhos, falta, falta, {}, {}, {}, {}, {}, agora, aberto, chegou) }
+        nome: String, s: Sessao.Juntos, desenhos: List<DesenhoGuardado>, avisos: Avisos = Avisos.DEMORAM, aberto: String? = null, chegou: Boolean = false,
+    ) = foto(nome, s.minhaCor, depoisMs = 1_200) { DesenhosConteudo(s, desenhos, true, avisos, {}, {}, {}, {}, {}, agora, aberto, chegou) }
 
     @Test fun mural() = mural("desenhos", ana, desenhos)
-    @Test fun muralVazio() = mural("desenhos-vazio", beto, emptyList())
-    @Test fun grande() = mural("desenho-grande", ana, desenhos, aberto = "2")
+    @Test fun muralVazio() = mural("desenhos-vazio", beto, emptyList(), Avisos.DESLIGADOS)
+    @Test fun grande() {
+        mural("desenho-grande", ana, desenhos, aberto = "2")
+        // A parede fica atrás: o leitor de tela não pode passear por ela.
+        tela.onNodeWithText("Desenhar pra Beto").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Fechar").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Desenhar pra Beto").assertExists()
+    }
     @Test fun chegou() = mural("desenho-chegou", ana, desenhos, chegou = true)
 
-    @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, false, false, null, {}, {}, {}, {}, {}, {}) }
+    // 360 x 640 menos as barras do sistema.
+    @Config(qualifiers = "pt-rBR-w360dp-h568dp-xhdpi")
+    @Test fun chegouBaixa() {
+        mural("desenho-chegou-baixa", ana, desenhos, chegou = true)
+        val folha = tela.onNodeWithContentDescription("Desenho de Beto").getUnclippedBoundsInRoot()
+        val nome = tela.onAllNodesWithText("Beto", useUnmergedTree = true).onLast().getUnclippedBoundsInRoot()
+        assertTrue("o nome cabe na moldura, embaixo do desenho inteiro", nome.bottom - nome.top > 20.dp && nome.bottom <= folha.bottom)
+    }
+
+    @Test fun `tocar de novo no widget reabre o desenho fechado`() {
+        val nav = Navegador(listOf(Rota.CASA, Rota.DESENHO))
+        montar { DesenhosConteudo(ana, desenhos, true, Avisos.DEMORAM, {}, {}, {}, {}, {}, agora, chegou = true, vez = nav.vez) }
+        tela.mainClock.advanceTimeBy(1_000)
+        tela.onNodeWithContentDescription("Fechar").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription("Fechar").assertDoesNotExist()
+        nav.abrir(Rota.DESENHO)
+        tela.waitForIdle()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription("Fechar").assertExists()
+    }
+
+    @Test fun ajustes() = foto("ajustes") { AjustesConteudo(ana, "Paçoca", emptyMap(), 1, Avisos.DESLIGADOS, false, null, {}, {}, {}, {}, {}, {}) }
     @Test fun ajustesRoxo() = foto("ajustes-roxo", Paleta.ROXO) {
-        AjustesConteudo(beto.copy(outroNome = "Maria Fernanda"), "Paçoca de Amendoim", emptyMap(), 3, true, false, "Sem internet. Tente de novo.", {}, {}, {}, {}, {}, {})
+        AjustesConteudo(beto.copy(outroNome = "Maria Fernanda"), "Paçoca de Amendoim", emptyMap(), 3, Avisos.DEMORAM, false, "Sem internet. Tente de novo.", {}, {}, {}, {}, {}, {})
     }
 
     @Config(qualifiers = BAIXA)
@@ -130,7 +171,7 @@ class EntradaFotos : Fotos() {
         var ligados by mutableStateOf(true)
         foto("ajustes-sons", Paleta.ROXO) {
             AjustesConteudo(
-                beto, "Paçoca", emptyMap(), 3, true, false, null, {}, {}, {}, {}, {}, {},
+                beto, "Paçoca", emptyMap(), 3, Avisos.NA_HORA, false, null, {}, {}, {}, {}, {}, {},
                 sons = ligados, mudo = true, aoLigarSons = { ligados = it },
             )
         }
@@ -143,6 +184,10 @@ class EntradaFotos : Fotos() {
 
     @Test fun widgets() = foto("ajustes-widgets") {
         Surface { ConteudoDaFolha("Na tela inicial") { WidgetsConteudo(setOf(WidgetDoApp.DESENHO), true) {} } }
+    }
+
+    @Test fun bateria() = foto("ajustes-bateria", Paleta.ROXO) {
+        Surface { ConteudoDaFolha("Para chegar na hora") { BateriaConteudo {} } }
     }
 
     @Test fun esperando() = foto("esperando") { Esperando("Saindo…") }

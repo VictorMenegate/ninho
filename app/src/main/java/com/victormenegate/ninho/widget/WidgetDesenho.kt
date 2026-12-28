@@ -45,10 +45,11 @@ class WidgetDesenho : GlanceAppWidget() {
     }
 }
 
-/** Moldura grossa na [cor] de quem desenha. */
+/** Moldura grossa na [cor] de quem desenha. Tocar no desenho o abre grande, com o responder logo ali. */
 @Composable
 internal fun ConteudoDesenho(recebido: Recebido.Atual?, cor: Paleta) = Box(
-    GlanceModifier.fillMaxSize().redondo(cor.forte.face, 28).padding(7.dp).clickable(abre(Rota.DESENHAR)),
+    GlanceModifier.fillMaxSize().redondo(cor.forte.face, 28).padding(7.dp)
+        .clickable(abre(if (recebido != null) Rota.DESENHO else Rota.DESENHAR)),
 ) {
     Box(
         GlanceModifier.fillMaxSize().redondo(recebido?.let { Color(it.papel) } ?: Creme, 22),

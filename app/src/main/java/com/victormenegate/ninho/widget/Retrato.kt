@@ -4,11 +4,13 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
+import com.google.firebase.firestore.Source
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.lerData
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
@@ -86,6 +88,7 @@ data class Retrato(
                 "necessidades",
                 JSONObject(filhote.necessidades.map { (n, m) -> n.id to JSONObject().put("valor", m.valor).put("em", m.em) }.toMap()),
             )
+            .put("tesouroDia", filhote.tesouro?.dia)
             .put("humor", humor?.id)
             .put("humorDia", humorDia?.toString())
             .put(
@@ -119,6 +122,7 @@ data class Retrato(
                     },
                     vestindo = Lugar.entries.filter { vestindo.has(it.id) }.associateWith { vestindo.getString(it.id) },
                     cenario = o.getString("cenario"),
+                    tesouro = o.optString("tesouroDia").takeIf { it.isNotEmpty() }?.let { Tesouro(it, "", 0, null) },
                 ),
                 humor = Humor.de(o.optString("humor")),
                 humorDia = o.optString("humorDia").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
@@ -147,7 +151,8 @@ suspend fun atualizarRetrato(contexto: Context): Boolean {
         val s = Nuvem.sessaoAgora()
         val retrato = s?.let {
             val filhote = Nuvem.noCasal(s, "filhote").document("atual").get().await()
-            val humor = Nuvem.noCasal(s, "humores").whereEqualTo("dia", hoje(s).toString()).get().await()
+            // Sem alcançar o servidor, a leitura comum devolve vazio e sem erro, e o humor novo passaria por velho.
+            val humor = Nuvem.noCasal(s, "humores").whereEqualTo("dia", hoje(s).toString()).get(Source.SERVER).await()
                 .documents.firstOrNull { it.getString("autor") == s.outroUid }
             val datas = Nuvem.noCasal(s, "datas").get().await().documents.mapNotNull(::lerData)
             Retrato(

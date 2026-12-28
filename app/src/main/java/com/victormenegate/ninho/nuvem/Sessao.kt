@@ -26,7 +26,7 @@ sealed interface Sessao {
 }
 
 /**
- * Dias seguidos em que os dois fizeram algo um pelo outro. [ultimoDia] vem como `2026-12-23`.
+ * Dias seguidos em que alguém do casal cuidou do filhote. [ultimoDia] vem como `2026-12-23`.
  * [recorde] é a maior já feita; casal de antes de ele existir não tem.
  */
 data class Sequencia(val dias: Int = 0, val ultimoDia: String? = null, val recorde: Int = 0)

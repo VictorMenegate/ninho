@@ -43,13 +43,44 @@ describe('convites', () => {
     await expect(criarConvite(db, ana)).rejects.toThrow('ja-tem-casal');
   });
 
-  it('código novo invalida o anterior', async () => {
+  it('vale um dia, e o app conta a partir da chegada', async () => {
+    expect(await criarConvite(db, ana, Date.now(), () => '111111')).toEqual({ codigo: '111111', valeMs: 24 * 60 * 60_000 });
+  });
+
+  it('pedir de novo devolve o código que o par já recebeu, com o prazo renovado', async () => {
+    const t0 = 1_000_000_000_000;
     const codigos = ['111111', '222222'];
     const gerar = () => codigos.shift()!;
-    await criarConvite(db, ana, Date.now(), gerar);
-    await criarConvite(db, ana, Date.now(), gerar);
-    await expect(aceitarConvite(db, beto, '111111')).rejects.toThrow('codigo-invalido');
-    await aceitarConvite(db, beto, '222222');
+    await criarConvite(db, ana, t0, gerar);
+    expect((await criarConvite(db, ana, t0 + VALIDADE_MS - 1, gerar)).codigo).toBe('111111');
+    await aceitarConvite(db, beto, '111111', undefined, t0 + VALIDADE_MS + 1);
+  });
+
+  it('código novo, depois de vencido, some com o anterior', async () => {
+    const t0 = 1_000_000_000_000;
+    const codigos = ['111111', '222222'];
+    const gerar = () => codigos.shift()!;
+    await criarConvite(db, ana, t0, gerar);
+    expect((await criarConvite(db, ana, t0 + VALIDADE_MS, gerar)).codigo).toBe('222222');
+    expect((await db.collection('convites').get()).docs.map((d) => d.id)).toEqual(['222222']);
+  });
+
+  it('código vencido que outra pessoa pegou não é renovado nem apagado', async () => {
+    const t0 = 1_000_000_000_000;
+    await criarConvite(db, ana, t0, () => '111111');
+    await criarConvite(db, beto, t0 + VALIDADE_MS, () => '111111');
+    expect((await criarConvite(db, ana, t0 + VALIDADE_MS, () => '222222')).codigo).toBe('222222');
+    expect((await db.doc('convites/111111').get()).get('dono')).toBe('beto');
+  });
+
+  it('quem aceita não apaga o código vencido que outra pessoa pegou', async () => {
+    const t0 = 1_000_000_000_000;
+    await criarConvite(db, beto, t0, () => '111111');
+    const depois = t0 + VALIDADE_MS;
+    await criarConvite(db, caio, depois, () => '111111');
+    await criarConvite(db, ana, depois, () => '222222');
+    await aceitarConvite(db, beto, '222222', undefined, depois);
+    expect((await db.doc('convites/111111').get()).get('dono')).toBe('caio');
   });
 
   it('não toma o código ativo de outra pessoa', async () => {
@@ -66,9 +97,7 @@ describe('convites', () => {
     }
     const { codigo } = await criarConvite(db, ana, t0, () => '444444');
     await expect(aceitarConvite(db, beto, codigo, undefined, t0 + 1)).rejects.toThrow('muitas-tentativas');
-    const depois = t0 + JANELA_ERROS_MS;
-    await criarConvite(db, ana, depois, () => '555555');
-    await aceitarConvite(db, beto, '555555', undefined, depois);
+    await aceitarConvite(db, beto, codigo, undefined, t0 + JANELA_ERROS_MS);
   });
 
   it('troca as cores dos dois de uma vez', async () => {

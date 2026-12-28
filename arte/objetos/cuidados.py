@@ -2,7 +2,6 @@
 import numpy as np
 
 from pecas import *
-from pecas import _modificar, _objeto, _pronto
 
 
 def pote(cor, fundo):
@@ -55,38 +54,6 @@ def chuveiro():
     return sino + aro + cano + base + pingos
 
 
-def shampoo():
-    corpo = placa(arredondar([(-.62, -1), (.62, -1), (.62, .5), (.24, .68), (-.24, .68), (-.62, .5)], .24), .86, .22, ROXO)
-    rotulo = placa(retangulo(.92, .86, .2, y=-.24), .92, .04, BRANCO)
-    tampa = girar(arredondar([(0, .6), (.3, .6), (.3, .86), (0, .86)], .07, fechado=False), MEL)
-    haste = tubo([(0, 0, .8), (0, 0, 1.08)], .1, MEL)
-    bico = tubo(curva([(.2, 0, 1.16), (-.1, 0, 1.18), (-.42, 0, 1.12), (-.52, 0, 1.0)]), np.linspace(.17, .1, 37), MEL)
-    bolhas = esfera((.82, -.1, .78), .2, "BFE6FF") + esfera((1.0, -.1, 1.14), .12, "BFE6FF") + esfera((.72, 0, 1.2), .08, "BFE6FF")
-    return corpo + rotulo + tampa + haste + bico + bolhas + patinha((0, -.47, -.22), .5, CORAL, .08)
-
-
-def toalha():
-    def pano(de, ate, cor, grossura, meia=.8):
-        """Trecho do pano jogado na barra. `s` corre pelo comprimento: 0 em cima da barra, positivo na frente."""
-        def ponto(x, s):
-            volta = max(-1., min(1., s / .3))
-            y, z = -.2 * math.sin(volta * pi / 2), .2 * math.cos(volta * pi / 2) + .72
-            z -= max(0., abs(s) - .3)
-            return x * (1 + .1 * max(s, 0)), y - .1 * max(s, 0) * (.6 + math.cos(x * 8.5)), z
-
-        xs, ss = np.linspace(-meia, meia, 60), np.linspace(de, ate, 50)
-        verts = [ponto(x, s) for s in ss for x in xs]
-        faces = [(j * 60 + i, j * 60 + i + 1, j * 60 + 61 + i, j * 60 + 60 + i) for j in range(49) for i in range(59)]
-        ob = _objeto(verts, faces)
-        _modificar(ob, "SOLIDIFY", thickness=grossura, offset=0, use_even_offset=True)
-        _modificar(ob, "BEVEL", width=grossura * .4, segments=4, limit_method="ANGLE")
-        _modificar(ob, "WEIGHTED_NORMAL", weight=100)
-        return _pronto(ob, cor)
-
-    barra = tubo([(-1.08, 0, .72), (1.08, 0, .72)], .12, MADEIRA) + esfera((-1.12, 0, .72), .19, MADEIRA) + esfera((1.12, 0, .72), .19, MADEIRA)
-    return barra + pano(-1.3, 1.75, CEU, .16) + pano(1.2, 1.34, BRANCO, .2, .81) + pano(1.46, 1.6, BRANCO, .2, .81)
-
-
 def bolinha():
     t = np.linspace(0, 2 * pi, 161)[:-1]
     costura = np.stack([.72 * np.cos(t) + .28 * np.cos(3 * t), .72 * np.sin(t) - .28 * np.sin(3 * t), 2 * math.sqrt(.72 * .28) * np.sin(2 * t)], 1)
@@ -124,5 +91,4 @@ def coleira():
     return tira + pinos + argola + medalha
 
 
-OBJETOS = dict(tigela=tigela, almofada=almofada, esponja=esponja, chuveiro=chuveiro, shampoo=shampoo, toalha=toalha, bolinha=bolinha,
-               corda=corda, coleira=coleira)
+OBJETOS = dict(tigela=tigela, almofada=almofada, esponja=esponja, chuveiro=chuveiro, bolinha=bolinha, corda=corda, coleira=coleira)

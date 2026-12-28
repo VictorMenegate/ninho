@@ -1,24 +1,35 @@
 package com.victormenegate.ninho.tela
 
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,17 +50,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.min
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
@@ -60,6 +75,9 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
+import kotlin.math.PI
+import kotlin.math.min
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,18 +93,19 @@ fun TelaConectar() {
     val escopo = rememberCoroutineScope()
     var caminho by rememberSaveable { mutableStateOf(Caminho.ESCOLHER) }
     var meuCodigo by rememberSaveable { mutableStateOf<String?>(null) }
-    var expiraEm by rememberSaveable { mutableLongStateOf(0L) }
+    var venceEm by rememberSaveable { mutableLongStateOf(0L) }
     var digitado by rememberSaveable { mutableStateOf("") }
     var erro by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
-    var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var agora by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
     LaunchedEffect(Unit) { esperandoPar = true }
-    LaunchedEffect(expiraEm) {
-        agora = System.currentTimeMillis()
-        while (agora < expiraEm) {
-            delay(1_000)
-            agora = System.currentTimeMillis()
+    LaunchedEffect(venceEm) {
+        agora = SystemClock.elapsedRealtime()
+        while (agora < venceEm) {
+            // De segundo em segundo: com o celular dormindo a espera para, e quem volta no dia seguinte veria valendo um código vencido.
+            delay(min(venceEm - agora, 1_000))
+            agora = SystemClock.elapsedRealtime()
         }
     }
 
@@ -116,16 +135,16 @@ fun TelaConectar() {
         tentar {
             val c = Nuvem.criarConvite()
             meuCodigo = c.codigo
-            expiraEm = c.expiraEm
+            venceEm = c.venceEm
         }
     }
 
-    val codigo = meuCodigo?.takeIf { agora < expiraEm }
+    val codigo = meuCodigo?.takeIf { agora < venceEm }
     BackHandler(caminho != Caminho.ESCOLHER) { caminho = Caminho.ESCOLHER; erro = null }
     ConectarConteudo(
         caminho = caminho,
         codigo = codigo,
-        faltam = ((expiraEm - agora) / 1000).coerceAtLeast(0),
+        faltam = venceEm - agora,
         digitado = digitado,
         ocupado = ocupado,
         erro = erro,
@@ -139,7 +158,7 @@ fun TelaConectar() {
         aoGerar = ::gerar,
         aoCompartilhar = {
             val texto = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "Meu código no Ninho é $codigo. Vale por 10 minutos.")
+                .putExtra(Intent.EXTRA_TEXT, convite(codigo.orEmpty()))
             contexto.startActivity(Intent.createChooser(texto, null))
         },
         aoSair = {
@@ -149,11 +168,22 @@ fun TelaConectar() {
     )
 }
 
+private const val TENHO_UM_CODIGO = "Tenho um código"
+
+/** Quem recebe pode nunca ter ouvido falar do app: a mensagem diz o que é e onde pôr o código. */
+internal fun convite(codigo: String) =
+    "Vem cuidar de um filhote comigo! Instale o Ninho, entre e toque em “$TENHO_UM_CODIGO”: ${codigo.chunked(3).joinToString(" ")}"
+
+internal fun quantoVale(faltam: Long): String {
+    val minutos = (faltam + 59_999) / 60_000
+    return if (minutos > 60) "Vale por ${(minutos + 59) / 60} horas" else "Vale por $minutos min"
+}
+
 @Composable
 fun ConectarConteudo(
     caminho: Caminho,
     codigo: String?,
-    /** Segundos até o [codigo] vencer. */
+    /** Até o [codigo] vencer, em ms. */
     faltam: Long,
     digitado: String,
     ocupado: Boolean,
@@ -173,55 +203,88 @@ fun ConectarConteudo(
     Cabecalho(titulo, Modifier.padding(horizontal = 20.dp), if (caminho == Caminho.ESCOLHER) null else ({ aoEscolher(Caminho.ESCOLHER) }))
 
     val escolhendo = caminho == Caminho.ESCOLHER
-    Column(
+    if (caminho == Caminho.MANDAR) Mandar(codigo, faltam, ocupado, erro, aoGerar, aoCompartilhar)
+    else Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, if (escolhendo) Alignment.CenterVertically else Alignment.Top),
     ) {
-        when (caminho) {
-            Caminho.ESCOLHER -> {
-                var vez by remember { mutableIntStateOf(0) }
-                FilhoteAnimado(Animacao.FELIZ, Modifier.size(200.dp), vez = vez) { vez++ }
-                // Na ordem em que o casal faz, e já na cor que cada um ganha: quem cria o código fica azul.
-                Escolha("Criar código", R.drawable.obj_presente, Paleta.AZUL.forte) { aoEscolher(Caminho.MANDAR) }
-                Escolha("Tenho um código", R.drawable.obj_envelope, Paleta.ROXO.forte) { aoEscolher(Caminho.DIGITAR) }
-                BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
-            }
+        if (escolhendo) {
+            var vez by remember { mutableIntStateOf(0) }
+            FilhoteAnimado(Animacao.FELIZ, Modifier.size(200.dp), vez = vez) { vez++ }
+            // Na ordem em que o casal faz, e já na cor que cada um ganha: quem cria o código fica azul.
+            Escolha("Criar código", R.drawable.obj_presente, Paleta.AZUL.forte) { aoEscolher(Caminho.MANDAR) }
+            Escolha(TENHO_UM_CODIGO, R.drawable.obj_envelope, Paleta.ROXO.forte) { aoEscolher(Caminho.DIGITAR) }
+            BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+        } else {
+            val foco = remember { FocusRequester() }
+            LaunchedEffect(Unit) { foco.requestFocus() }
+            BasicTextField(
+                digitado,
+                aoDigitar,
+                Modifier.fillMaxWidth().padding(top = 24.dp).focusRequester(foco).semantics { contentDescription = "Código de 6 dígitos" },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { aoConectar() }),
+                decorationBox = { Caixinhas(digitado, comCursor = true) },
+            )
+            Aviso(erro)
+            BotaoGordo(if (ocupado) "Um instante…" else "Conectar", aoConectar, Modifier.fillMaxWidth(), ligado = digitado.length == 6 && !ocupado)
+        }
+    }
+}
 
-            Caminho.DIGITAR -> {
-                val foco = remember { FocusRequester() }
-                LaunchedEffect(Unit) { foco.requestFocus() }
-                BasicTextField(
-                    digitado,
-                    aoDigitar,
-                    Modifier.fillMaxWidth().padding(top = 24.dp).focusRequester(foco).semantics { contentDescription = "Código de 6 dígitos" },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { aoConectar() }),
-                    decorationBox = { Caixinhas(digitado, comCursor = true) },
-                )
-                Aviso(erro)
-                BotaoGordo(if (ocupado) "Um instante…" else "Conectar", aoConectar, Modifier.fillMaxWidth(), ligado = digitado.length == 6 && !ocupado)
-            }
+/** O código em cima, o botão embaixo e ele no meio, esperando junto. */
+@Composable
+private fun ColumnScope.Mandar(
+    codigo: String?, faltam: Long, ocupado: Boolean, erro: String?, aoGerar: () -> Unit, aoCompartilhar: () -> Unit,
+) = Column(
+    Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(14.dp),
+) {
+    Caixinhas(codigo.orEmpty(), comCursor = false)
+    if (erro != null) Aviso(erro)
+    else Text(
+        if (codigo != null) quantoVale(faltam) else if (ocupado) "Um instante…" else "Código vencido",
+        style = MaterialTheme.typography.titleMedium,
+        color = paleta.tintaFraca,
+    )
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+        val lado = min(min(maxWidth, maxHeight - 40.dp), 320.dp).coerceAtLeast(0.dp)
+        Box(Modifier.padding(top = 40.dp).size(lado)) {
+            FilhoteAnimado(Animacao.PARADO, Modifier.fillMaxSize())
+            if (codigo != null) Espera(Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = (-34).dp))
+        }
+    }
+    if (codigo != null || ocupado) BotaoGordo("Compartilhar", aoCompartilhar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar, ligado = codigo != null)
+    else BotaoGordo(if (erro != null) "Tentar de novo" else "Novo código", aoGerar, Modifier.fillMaxWidth(), Mel)
+}
 
-            Caminho.MANDAR -> {
-                Spacer(Modifier.size(8.dp))
-                Caixinhas(codigo.orEmpty(), comCursor = false)
-                Text(
-                    when {
-                        codigo != null -> "Vale por %d:%02d".format(faltam / 60, faltam % 60)
-                        ocupado -> "Um instante…"
-                        else -> "Código vencido"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = paleta.tintaFraca,
-                )
-                var vez by remember { mutableIntStateOf(0) }
-                FilhoteAnimado(Animacao.SENTAR, Modifier.size(190.dp), vez = vez) { vez++ }
-                Aviso(erro)
-                if (codigo != null) BotaoGordo("Compartilhar", aoCompartilhar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar)
-                else BotaoGordo("Novo código", aoGerar, Modifier.fillMaxWidth(), Mel, ligado = !ocupado)
+/** Balão dele, com as reticências pulando uma de cada vez. */
+@Composable
+private fun Espera(modifier: Modifier) {
+    val passo by rememberInfiniteTransition(label = "espera").animateFloat(
+        0f, 4f, infiniteRepeatable(tween(1_600, easing = LinearEasing)), label = "passo",
+    )
+    Row(
+        modifier.drawBehind {
+            val bico = Path().apply {
+                moveTo(center.x - 11.dp.toPx(), size.height - 1)
+                lineTo(center.x + 1.dp.toPx(), size.height + 12.dp.toPx())
+                lineTo(center.x + 11.dp.toPx(), size.height - 1)
             }
+            drawPath(bico, Color.White)
+        }.background(Color.White, RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text("Esperando seu amor", Modifier.padding(end = 3.dp), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
+        repeat(3) { i ->
+            Box(
+                Modifier.graphicsLayer { translationY = -5.dp.toPx() * sin((passo - i * .5f).coerceIn(0f, 1f) * PI.toFloat()) }
+                    .size(7.dp).background(paleta.forte.face, CircleShape),
+            )
         }
     }
 }
@@ -248,15 +311,17 @@ private fun Caixinhas(texto: String, comCursor: Boolean) = Row(
     repeat(6) { i ->
         if (i == 3) Spacer(Modifier.size(6.dp))
         val aqui = comCursor && i == texto.length
-        Box(
-            Modifier.weight(1f).aspectRatio(.72f).clip(RoundedCornerShape(16.dp))
+        BoxWithConstraints(
+            Modifier.weight(1f).aspectRatio(.7f).clip(RoundedCornerShape(16.dp))
                 .background(Color.White)
                 .border(if (aqui) 4.dp else 2.dp, if (aqui) paleta.forte.face else paleta.macio, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
+            // Do tamanho da caixa, e não do texto do sistema: já é o maior que cabe.
+            val numero = with(LocalDensity.current) { (maxWidth * .95f).toSp() }
             Text(
                 texto.getOrNull(i)?.toString().orEmpty(),
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp),
+                style = MaterialTheme.typography.displaySmall.copy(fontSize = numero, lineHeight = numero),
                 color = paleta.tinta,
             )
         }

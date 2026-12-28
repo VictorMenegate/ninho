@@ -12,7 +12,9 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.altoDele
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
+import com.victormenegate.ninho.filhote.casa.HORIZONTE
 import com.victormenegate.ninho.filhote.casa.pedido
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlin.math.max
@@ -67,22 +69,21 @@ internal fun cena(
             inSampleSize = 2
         },
     )
-    // O chão das imagens de cenário começa a 70% da altura, e tem de passar logo atrás das patas.
     val horizonte = pe - 12 * k
     val escala = maxOf(
         largura / fundo.width.toFloat(),
-        horizonte / (fundo.height * .7f),
-        (altura - horizonte) / (fundo.height * .3f),
+        horizonte / (fundo.height * HORIZONTE),
+        (altura - horizonte) / (fundo.height * (1 - HORIZONTE)),
     )
     val x = (largura - fundo.width * escala) / 2
-    val y = horizonte - fundo.height * escala * .7f
+    val y = horizonte - fundo.height * escala * HORIZONTE
     // Os cantos saem recortados já na imagem, para valer em qualquer Android.
     tela.clipPath(Path().apply { addRoundRect(0f, 0f, largura.toFloat(), altura.toFloat(), 28 * k, 28 * k, Path.Direction.CW) })
     tela.drawBitmap(fundo, null, RectF(x, y, x + fundo.width * escala, y + fundo.height * escala), Paint(Paint.FILTER_BITMAP_FLAG))
 
     // Deitado ele ocupa só a metade de baixo do quadro: o balão não precisa de folga.
     val folga = if (animacao == Animacao.DORMINDO) 0f else emCima * k
-    val lado = min(largura * 1f, (pe - folga) / CHAO).roundToInt().coerceIn(1, MAIOR_LADO)
+    val lado = min(largura * 1f, (pe - folga) / (CHAO - altoDele(vestindo))).roundToInt().coerceIn(1, MAIOR_LADO)
     val filhote = retratoDoFilhote(contexto, animacao, vestindo, lado)
     tela.drawBitmap(filhote, (largura - lado) / 2f, pe - lado * CHAO, null)
     return saida

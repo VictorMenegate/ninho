@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.ajustes.Avisos
+import com.victormenegate.ninho.ajustes.FolhaDaBateria
 import com.victormenegate.ninho.ajustes.FolhaDosWidgets
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.ajustes.lembrarAparelho
@@ -72,6 +75,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.pintura
 
@@ -88,17 +92,19 @@ fun TelaDesenhos(s: Sessao.Juntos, nav: Navegador, chegou: Boolean = false) {
     val aparelho = lembrarAparelho()
     var pondoWidget by rememberSaveable { mutableStateOf(false) }
     if (pondoWidget) FolhaDosWidgets(aparelho) { pondoWidget = false }
+    FolhaDaBateria(aparelho)
     DesenhosConteudo(
         s = s,
         desenhos = recentes,
         semWidget = WidgetDoApp.DESENHO !in aparelho.postos,
-        podeAtrasar = !aparelho.avisaNaHora,
+        avisos = aparelho.avisos,
         aoVoltar = nav::voltar,
         aoDesenhar = { nav.abrir(Rota.DESENHAR) },
         aoPorWidget = { pondoWidget = true },
         aoLigarAvisos = aparelho::ligarAvisos,
         aoApagar = { Nuvem.semEsperar("apagando desenho", Nuvem.noCasal(s, "desenhos").document(it.id).delete()) },
         chegou = chegou,
+        vez = nav.vez,
     )
 }
 
@@ -108,7 +114,7 @@ fun DesenhosConteudo(
     s: Sessao.Juntos,
     desenhos: List<DesenhoGuardado>?,
     semWidget: Boolean,
-    podeAtrasar: Boolean,
+    avisos: Avisos,
     aoVoltar: () -> Unit,
     aoDesenhar: () -> Unit,
     aoPorWidget: () -> Unit,
@@ -117,15 +123,17 @@ fun DesenhosConteudo(
     agora: Long = System.currentTimeMillis(),
     abertoNoInicio: String? = null,
     chegou: Boolean = false,
+    vez: Int = 0,
 ) {
     var aberto by rememberSaveable { mutableStateOf(abertoNoInicio) }
     // O último que chegou ganha a parede inteira.
     val destaque = desenhos?.firstOrNull { it.autor == s.outroUid }
     val resto = desenhos.orEmpty().filter { it.id != destaque?.id }
-    LaunchedEffect(destaque?.id) { if (chegou && destaque != null) aberto = destaque.id }
+    LaunchedEffect(destaque?.id, vez) { if (chegou && destaque != null) aberto = destaque.id }
 
+    val grande = desenhos?.firstOrNull { it.id == aberto }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().coberto(grande != null).statusBarsPadding()) {
             Cabecalho("Desenhos", Modifier.padding(horizontal = 16.dp), aoVoltar)
             LazyVerticalGrid(
                 GridCells.Fixed(2),
@@ -148,8 +156,9 @@ fun DesenhosConteudo(
                 if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {
                     Dica(R.drawable.obj_moldura, "Na tela inicial", "Pôr", aoPorWidget)
                 }
-                if (podeAtrasar) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Dica(R.drawable.obj_envelope, "Avisos na hora", "Ligar", aoLigarAvisos)
+                if (avisos != Avisos.NA_HORA) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (avisos == Avisos.DESLIGADOS) Dica(R.drawable.obj_envelope, "Avisos", "Ligar", aoLigarAvisos)
+                    else Dica(R.drawable.obj_envelope, "Avisos mais rápidos", "Quero", aoLigarAvisos)
                 }
                 itemsIndexed(resto, key = { _, d -> d.id }) { i, d ->
                     Foto(s, d, INCLINACOES[i % INCLINACOES.size]) { aberto = d.id }
@@ -163,7 +172,7 @@ fun DesenhosConteudo(
                 R.drawable.obj_lapis,
             )
         }
-        desenhos?.firstOrNull { it.id == aberto }?.let { d ->
+        grande?.let { d ->
             Grande(
                 s, d, agora, festa = chegou && d.id == destaque?.id,
                 aoFechar = { aberto = null },
@@ -220,7 +229,12 @@ private fun Grande(
         ) {
             val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
             else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
-            Foto(s, d, -1.5f, Modifier.weight(1f, fill = false), clara = true)
+            // Chegando pelo aviso, ele vem junto, sentado na borda da folha. Em celular baixo a folha encolhe: inteira, e com o nome.
+            BoxWithConstraints(Modifier.weight(1f, fill = false), Alignment.TopCenter) {
+                val dele = if (festa) 118.dp else 0.dp
+                Foto(s, d, -1.5f, Modifier.padding(top = dele).widthIn(max = maxHeight - dele - 28.dp), clara = true)
+                if (festa) FilhoteAnimado(Animacao.FELIZ, Modifier.size(140.dp))
+            }
             Text(quando, color = Color.White, style = MaterialTheme.typography.titleMedium)
             when {
                 d.autor == s.outroUid ->

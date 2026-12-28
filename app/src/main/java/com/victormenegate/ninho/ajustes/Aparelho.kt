@@ -11,17 +11,36 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.pecas.BotaoGordo
+import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 
-/** O que só o aparelho sabe: os widgets que já estão na tela inicial, se os avisos chegam na hora e se está no silencioso. */
+/** [DEMORAM]: ligados, mas o Android segura para poupar bateria. */
+enum class Avisos { DESLIGADOS, DEMORAM, NA_HORA }
+
+/** O que só o aparelho sabe: os widgets que já estão na tela inicial, como os avisos chegam e se está no silencioso. */
 class Aparelho(private val contexto: Context) {
     var postos by mutableStateOf(emptySet<WidgetDoApp>())
         private set
@@ -29,19 +48,22 @@ class Aparelho(private val contexto: Context) {
     /** A tela inicial deste celular não aceita que o app peça: tem que ser à mão. */
     var soAMao by mutableStateOf(false)
         private set
-    var avisaNaHora by mutableStateOf(true)
+    var avisos by mutableStateOf(Avisos.NA_HORA)
         private set
+
+    /** A janela do sistema sobre bateria assusta se vier do nada: antes dela, a [FolhaDaBateria] diz para quê. */
+    var explicando by mutableStateOf(false)
+        internal set
     var mudo by mutableStateOf(false)
         private set
 
     private val widgets get() = AppWidgetManager.getInstance(contexto)
-    private val podeAvisar get() = NotificationManagerCompat.from(contexto).areNotificationsEnabled()
     private fun receptor(w: WidgetDoApp) = ComponentName(contexto, w.receptor)
 
     internal fun conferir() {
         postos = WidgetDoApp.entries.filterTo(mutableSetOf()) { widgets.getAppWidgetIds(receptor(it)).isNotEmpty() }
-        val semTravaDeBateria = contexto.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(contexto.packageName)
-        avisaNaHora = podeAvisar && semTravaDeBateria
+        val solto = contexto.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(contexto.packageName)
+        avisos = if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) Avisos.DESLIGADOS else if (solto) Avisos.NA_HORA else Avisos.DEMORAM
         mudo = contexto.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL
     }
 
@@ -49,13 +71,18 @@ class Aparelho(private val contexto: Context) {
         soAMao = !(widgets.isRequestPinAppWidgetSupported && widgets.requestPinAppWidget(receptor(w), null, null))
     }
 
-    /** Falta a permissão ou a bateria solta; o que faltar primeiro abre. */
-    // A Play Store restringe o pedido da bateria; o app é instalado direto e entrega mensagem de pessoa para pessoa.
+    /** Abre o que falta para eles chegarem. */
+    fun ligarAvisos() {
+        if (avisos == Avisos.DEMORAM) explicando = true
+        else contexto.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName))
+    }
+
+    // A Play Store restringe este pedido; o app é instalado direto e entrega mensagem de pessoa para pessoa.
     @SuppressLint("BatteryLife")
-    fun ligarAvisos() = contexto.startActivity(
-        if (!podeAvisar) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName)
-        else Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${contexto.packageName}")),
-    )
+    fun soltarBateria() {
+        explicando = false
+        contexto.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${contexto.packageName}")))
+    }
 }
 
 /** Confere de novo cada vez que a tela volta, porque os pedidos acontecem fora do app, e quando o silencioso muda. */
@@ -73,4 +100,19 @@ fun lembrarAparelho(): Aparelho {
         onPauseOrDispose { contexto.unregisterReceiver(ouvinte) }
     }
     return aparelho
+}
+
+@Composable
+fun FolhaDaBateria(aparelho: Aparelho) {
+    if (aparelho.explicando) FolhaDeBaixo({ aparelho.explicando = false }, "Para chegar na hora") {
+        BateriaConteudo(aparelho::soltarBateria)
+    }
+}
+
+@Composable
+fun BateriaConteudo(aoPermitir: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Deitado, ele deixa vazia a metade de cima do quadro.
+    FilhoteAnimado(Animacao.DORMINDO, Modifier.height(130.dp).wrapContentSize(Alignment.BottomCenter, unbounded = true).size(220.dp))
+    Text("Deixe o Ninho acordado para avisar.", textAlign = TextAlign.Center)
+    BotaoGordo("Permitir", aoPermitir, Modifier.fillMaxWidth().padding(top = 14.dp), Mel)
 }

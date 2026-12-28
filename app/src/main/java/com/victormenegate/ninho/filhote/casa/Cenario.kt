@@ -19,7 +19,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Onde o chão começa nas imagens de cenário. */
-private const val HORIZONTE = .70f
+internal const val HORIZONTE = .70f
 
 /** Do fundo da imagem, a faixa que estica quando falta chão: nela só há piso. */
 private const val PE_DO_CHAO = .9f

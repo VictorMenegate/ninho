@@ -190,6 +190,9 @@ private val NA_CABECA = mapOf(
 
 private val ALTOS = setOf("festa", "gorro", "coroa")
 
+/** Onde o [retratoDoFilhote] começa, em fração do quadro: com chapéu alto ele o ocupa inteiro. */
+fun altoDele(vestindo: Map<Lugar, String>) = if (vestindo[Lugar.CABECA] in ALTOS) 0f else ALTO_DELE
+
 private val NO_PESCOCO = mapOf(
     Corpo.FRENTE to Caimento(342f, 350f, 290f),
     Corpo.PERFIL to Caimento(536f, 428f, 240f, -10f),

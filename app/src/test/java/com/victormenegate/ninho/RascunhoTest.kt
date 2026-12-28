@@ -1,6 +1,11 @@
 package com.victormenegate.ninho
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.desenho.BRANCO
 import com.victormenegate.ninho.desenho.Carimbo
 import com.victormenegate.ninho.desenho.Desenho
@@ -9,10 +14,12 @@ import com.victormenegate.ninho.desenho.Rascunho
 import com.victormenegate.ninho.desenho.Traco
 import com.victormenegate.ninho.desenho.borracha
 import com.victormenegate.ninho.desenho.paraBitmap
+import com.victormenegate.ninho.desenho.rascunhoDe
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class)
 class RascunhoTest {
+    @get:Rule val tela = createComposeRule()
+
     private val vermelho = Traco(0xFFFF0000.toInt(), 60, listOf(100, 100, 900, 900))
     private val azul = Traco(0xFF0000FF.toInt(), 60, listOf(100, 900, 900, 100))
     private val verde = Traco(0xFF00FF00.toInt(), 60, listOf(500, 100, 500, 900))
@@ -83,6 +92,24 @@ class RascunhoTest {
         outro.recomecar()
         outro.guardar(arquivo)
         assertFalse(arquivo.exists())
+    }
+
+    @Test fun `a folha de uma conta nao aparece para a outra`() {
+        var quem by mutableStateOf("ana")
+        lateinit var folha: Rascunho
+        tela.setContent { folha = rascunhoDe(quem).first }
+        tela.runOnIdle {
+            folha.colar(listOf(vermelho))
+            quem = "beto"
+        }
+        tela.runOnIdle {
+            assertTrue(folha.tracos.isEmpty())
+            quem = "ana"
+        }
+        tela.runOnIdle { assertEquals(listOf(vermelho), folha.tracos.toList()) }
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        assertTrue(Rascunho.arquivo(app, "ana").exists())
+        assertFalse(Rascunho.arquivo(app, "beto").exists())
     }
 
     @Test fun `a imagem pronta acompanha desfazer, papel e tamanho`() {

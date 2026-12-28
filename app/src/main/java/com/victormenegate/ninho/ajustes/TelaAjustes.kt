@@ -83,7 +83,7 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         filhote = filhote?.nome.orEmpty(),
         vestindo = filhote?.vestindo.orEmpty(),
         widgets = aparelho.postos.size,
-        avisaNaHora = aparelho.avisaNaHora,
+        avisos = aparelho.avisos,
         trocando = cores.ocupada,
         erro = cores.erro,
         aoVoltar = nav::voltar,
@@ -97,6 +97,7 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         aoLigarSons = { Sons.ligar(contexto, it) },
     )
 
+    FolhaDaBateria(aparelho)
     when (aberta) {
         Aberta.NADA -> {}
         Aberta.NOME -> FolhaDeBaixo({ aberta = Aberta.NADA }, "Nome dele") {
@@ -127,7 +128,7 @@ fun AjustesConteudo(
     vestindo: Map<Lugar, String>,
     /** Quantos dos três já estão na tela inicial. */
     widgets: Int,
-    avisaNaHora: Boolean,
+    avisos: Avisos,
     trocando: Boolean,
     erro: String?,
     aoVoltar: () -> Unit,
@@ -180,18 +181,21 @@ fun AjustesConteudo(
                 Situacao(quantos, widgets == todos)
             }
             // Já ligado não tem o que tocar: vira um cartão parado.
-            if (avisaNaHora) Cartao(metade, recuo = 10.dp) {
+            if (avisos == Avisos.NA_HORA) Cartao(metade, recuo = 10.dp) {
                 Column(
                     Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Image(pintura(R.drawable.obj_envelope), null, Modifier.size(60.dp))
-                    Text("Avisos na hora", style = MaterialTheme.typography.labelMedium)
+                    Text("Avisos", style = MaterialTheme.typography.labelMedium)
                     Situacao("Ligado", true)
                 }
-            } else BotaoFigura(R.drawable.obj_envelope, "Avisos na hora", aoLigarAvisos, metade, figuraDp = 60.dp, estado = "Desligado") {
-                Situacao("Ligar", false)
+            } else {
+                val (acao, estado) = if (avisos == Avisos.DEMORAM) "Mais rápido" to "Ligado, mas pode demorar" else "Ligar" to "Desligado"
+                BotaoFigura(R.drawable.obj_envelope, "Avisos", aoLigarAvisos, metade, figuraDp = 60.dp, estado = estado) {
+                    Situacao(acao, false)
+                }
             }
         }
 

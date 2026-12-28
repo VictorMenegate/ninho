@@ -49,4 +49,4 @@ adb install app/build/outputs/apk/release/app-release.apk
 
 Ou mande o APK para os celulares e abra. O Android vai pedir para liberar a instalação por aquele aplicativo.
 
-Em cada celular, depois de conectar: em Ajustes, ponha os widgets e libere a bateria. Sem isso, alguns fabricantes atrasam o desenho.
+Em cada celular, depois de conectar: em Ajustes, ponha os widgets e toque em Avisos até aparecer “Ligado”. O segundo toque é o da bateria: sem ele, alguns fabricantes atrasam o desenho.

@@ -9,13 +9,16 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.widget.MAIOR_LADO
 import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.cena
+import com.victormenegate.ninho.widget.farejou
 import com.victormenegate.ninho.widget.fraseDoJeito
+import com.victormenegate.ninho.widget.oQueElePede
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.runBlocking
@@ -39,6 +42,7 @@ class RetratoTest {
         Filhote(
             "Golden", 0, 0, Necessidade.entries.associateWith { Filhote.Medida(100.0, agora) },
             vestindo = mapOf(Lugar.CABECA to "coroa"), cenario = "praia",
+            tesouro = Tesouro("2026-12-23", "", 0, null),
         ),
         Humor.BRAVO, LocalDate.of(2026, 12, 23),
         listOf(Data("d", "Natal", LocalDate.of(2020, 12, 25), true, "presente", "")),
@@ -74,6 +78,15 @@ class RetratoTest {
         val lido = Retrato.ler(contexto)!!.filhote
         assertEquals(Jeito.FELIZ, lido.jeito(contrato, agora))
         assertTrue(lido.jeito(contrato, agora + 1000 * 3_600_000L) !in setOf(Jeito.FELIZ, Jeito.BEM))
+    }
+
+    @Test fun soFarejaComEleBemEOTesouroEnterrado() {
+        assertEquals(false, retrato.farejou(Jeito.FELIZ, agora))
+        assertEquals("o de ontem já foi, o de hoje espera", true, retrato.farejou(Jeito.BEM, agora + 24 * 3_600_000L))
+        val enterrado = retrato.copy(filhote = retrato.filhote.copy(tesouro = null))
+        assertEquals(true, enterrado.farejou(Jeito.FELIZ, agora))
+        assertEquals("a fome vem primeiro", false, enterrado.farejou(Jeito.FAMINTO, agora))
+        assertEquals(Rota.TESOURO, oQueElePede(Jeito.FELIZ, farejou = true).first)
     }
 
     @Test fun todoJeitoTemFraseCurta() {

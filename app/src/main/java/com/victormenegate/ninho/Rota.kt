@@ -1,6 +1,7 @@
 package com.victormenegate.ninho
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
@@ -30,6 +31,9 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     FOTO("foto"),
     ;
 
+    /** Se o que leva a [outra] já aparece nesta tela. */
+    fun mostra(outra: Rota): Boolean = this == outra || (this == DESENHOS && outra == DESENHO)
+
     companion object {
         fun de(id: String?): Rota? = entries.firstOrNull { it.id == id }
     }
@@ -44,11 +48,16 @@ class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
     var item: String? = null
         private set
 
+    /** Cresce quando pedem a tela em que já se está: o widget tocado de novo reabre o desenho que foi fechado. */
+    var vez by mutableIntStateOf(0)
+        private set
+
     val atual: Rota get() = pilha.last()
     val podeVoltar: Boolean get() = pilha.size > 1
 
     fun abrir(rota: Rota, item: String? = null) {
         this.item = item
+        if (rota == atual) vez++
         pilha = when {
             rota == Rota.CASA -> listOf(Rota.CASA)
             rota.aba -> listOf(Rota.CASA, rota)

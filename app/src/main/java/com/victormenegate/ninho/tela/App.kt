@@ -27,13 +27,18 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.ajustes.TelaAjustes
 import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
+import com.victormenegate.ninho.aviso.agendarChamado
 import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
+import com.victormenegate.ninho.aviso.recolherAvisos
 import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.desenho.TelaDesenhar
 import com.victormenegate.ninho.desenho.TelaDesenhos
@@ -59,7 +64,9 @@ import com.victormenegate.ninho.tela.pecas.ALTURA_DA_BARRA
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.FaixaDeNovidade
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.temBarra
+import kotlinx.coroutines.delay
 
 @Composable
 fun App(pedida: Rota?, atendida: () -> Unit) {
@@ -84,7 +91,7 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                         }
                     }
                     BackHandler(nav.podeVoltar, nav::voltar)
-                    Telas(s, nav)
+                    Box(Modifier.coberto(esperandoPar)) { Telas(s, nav) }
                     // A janela do sistema por cima da festa a estragaria, e ela só acontece uma vez.
                     if (esperandoPar) FestaDoEncontro(s) else ConviteParaAvisos(s.outroNome)
                 }
@@ -99,7 +106,8 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     val pendentes by aoVivo(s, "pendentes", 0) { quantosEsperam(s) }
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
-    LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { it.rota == nav.atual }?.let(Novidades::vista) }
+    LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
+    RecolherAoVer(nav.atual)
     // Quem volta acha a tela como deixou: a rolagem, a aba. Fora da pilha, ou aberta por um aviso, ela começa do zero.
     val guardado = rememberSaveableStateHolder()
     LaunchedEffect(nav.pilha) { (Rota.entries - nav.pilha.toSet() + Rota.DESENHO).forEach { guardado.removeState(it.id) } }
@@ -123,7 +131,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         exit = slideOutVertically(tween(120)) { it },
     ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = pendentes) }
     FaixaDeNovidade(
-        novidade?.takeIf { it.rota != nav.atual }, s.corDoOutro.forte,
+        novidade?.takeIf { !nav.atual.mostra(it.rota) }, s.corDoOutro.forte,
         abrir = { nav.abrir(it.rota); Novidades.vista(it) },
         sumiu = Novidades::vista,
         Modifier.align(Alignment.TopCenter),
@@ -154,12 +162,26 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.FOTO -> TelaFoto(s, nav)
 }
 
+/** Ver é ficar na tela: a casa aparece por um instante a caminho da que o aviso ou o widget pediu, e isso não conta. */
+@Composable
+internal fun RecolherAoVer(rota: Rota) {
+    val contexto = LocalContext.current
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(rota) {
+        ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(1_000)
+            recolherAvisos(contexto, rota)
+        }
+    }
+}
+
 @Composable
 private fun PrepararAvisos(s: Sessao.Juntos) {
     val contexto = LocalContext.current
     LaunchedEffect(s.uid) {
         buscarDeHoraEmHora(contexto)
         agendarLembretes(contexto)
+        agendarChamado(contexto)
         runCatching { Nuvem.pedirRegistro() }.onFailure { Log.w("App", "registrando aparelho", it) }
     }
 }

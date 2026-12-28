@@ -1,18 +1,25 @@
 package com.victormenegate.ninho
 
+import android.app.Activity
 import android.app.Application
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.media.AudioManager
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.ajustes.Aparelho
+import com.victormenegate.ninho.ajustes.Avisos
 import com.victormenegate.ninho.ajustes.WidgetDoApp
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.widget.oQueElePede
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -35,6 +42,32 @@ class AparelhoTest {
         aparelho.porWidget(WidgetDoApp.NOSSO)
         assertFalse(aparelho.soAMao)
         assertEquals(3, WidgetDoApp.entries.map { it.receptor }.toSet().size)
+    }
+
+    @Test fun `quem ja aceitou os avisos ve que estao ligados, e a janela da bateria so vem depois da explicacao`() {
+        val tela = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val aparelho = Aparelho(tela)
+        val bateria = shadowOf(contexto.getSystemService(PowerManager::class.java))
+        val avisos = shadowOf(contexto.getSystemService(NotificationManager::class.java))
+        avisos.setNotificationsEnabled(false)
+        aparelho.conferir()
+        assertEquals(Avisos.DESLIGADOS, aparelho.avisos)
+        aparelho.ligarAvisos()
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(tela).nextStartedActivity.action)
+
+        avisos.setNotificationsEnabled(true)
+        aparelho.conferir()
+        assertEquals(Avisos.DEMORAM, aparelho.avisos)
+        aparelho.ligarAvisos()
+        assertNull(shadowOf(tela).nextStartedActivity)
+        assertTrue(aparelho.explicando)
+        aparelho.soltarBateria()
+        assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, shadowOf(tela).nextStartedActivity.action)
+        assertFalse(aparelho.explicando)
+
+        bateria.setIgnoringBatteryOptimizations(contexto.packageName, true)
+        aparelho.conferir()
+        assertEquals(Avisos.NA_HORA, aparelho.avisos)
     }
 
     @Test fun `os ajustes sabem quando o celular esta no mudo ou so vibrando`() {

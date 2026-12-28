@@ -6,7 +6,7 @@ modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta p
 ## O filhote
 
 `arte/filhote/` desenha três corpos (sentado de frente, de perfil e deitado) que dividem a mesma cabeça.
-`python3 publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
+`python3 arte/filhote/publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
 
 - `ossos`: nome, eixo de giro e osso de cima. Girar o `tronco` leva junto `cabeca`, `orelha_e`, `rabo`…
   A `base` é um deslocamento, giro e escala fixos: o corpo encolhe em volta das patas e a cabeça cresce
@@ -32,7 +32,8 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 - As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
 - Animação que não se repete começa e termina na pose de `parado`; há teste para isso. Só
   `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
-- `python3 folha.py` monta uma folha com as poses e `python3 rostos.py` refaz as caras de humor e o ícone.
+- `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
+  caras de humor e o ícone. Os dois usam o ImageMagick.
 - Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`, e a
   prévia do widget sai de `WidgetFotos`: `app/build/fotos/previa_filhote.png` vira `previa_filhote.webp`.
 
@@ -78,9 +79,16 @@ escala: 1080 px de imagem são a largura da tela.
 | `passeio_perto` | 2160 x 700, transparente | por cima do chão, entrando 40 px nele: a base se desmancha na grama |
 | `passeio_chao` | 2160 x 640 | embaixo; a calçada vai de 17% a 62% da altura dele, e o filhote pisa a uns 36% |
 
-### Refazer os cenários
+### Refazer
+
+Os objetos e, embaixo, os cenários e o passeio. Sem nome, saem todos; a pasta é de passagem.
 
 ```
+blender -b -P arte/objetos/render.py -- <pasta> [nome ...]
+arte/objetos/publicar.sh <pasta>
+
 blender -b -P arte/cenarios/render.py -- <pasta> --amostras 64 [nome ...]
 arte/cenarios/publicar.sh <pasta>
 ```
+
+Os sons: `python3 arte/sons/gerar.py`, com numpy e ffmpeg.
