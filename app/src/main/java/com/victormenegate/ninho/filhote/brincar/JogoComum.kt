@@ -495,7 +495,8 @@ internal fun RowScope.PontosNoTempo(
     val pulo = remember { Animatable(1f) }
     LaunchedEffect(pontos) {
         if (pontos == 0) return@LaunchedEffect
-        pulo.snapTo(1.35f)
+        // Mais que isto os três algarismos passam por cima do anel.
+        pulo.snapTo(1.2f)
         pulo.animateTo(1f, spring(dampingRatio = .45f, stiffness = 500f))
     }
     Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL).clearAndSetSemantics { contentDescription = pontosPor(pontos) }) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
@@ -27,7 +27,8 @@ import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
 import com.victormenegate.ninho.filhote.brincar.Copinhos
 import com.victormenegate.ninho.filhote.brincar.CopinhosConteudo
 import com.victormenegate.ninho.filhote.brincar.DancaConteudo
-import com.victormenegate.ninho.filhote.brincar.NOTAS
+import com.victormenegate.ninho.filhote.brincar.Jeito
+import com.victormenegate.ninho.filhote.brincar.Nota
 import com.victormenegate.ninho.filhote.brincar.Petiscos
 import com.victormenegate.ninho.filhote.brincar.PetiscosConteudo
 import com.victormenegate.ninho.filhote.brincar.Recheio
@@ -36,8 +37,10 @@ import com.victormenegate.ninho.filhote.brincar.VezDosCopos
 import com.victormenegate.ninho.filhote.brincar.Voadora
 import com.victormenegate.ninho.filhote.brincar.avancar
 import com.victormenegate.ninho.filhote.brincar.escolher
+import com.victormenegate.ninho.filhote.brincar.novaDanca
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -325,49 +328,124 @@ class JogosFotos : Fotos() {
     // ---- dança ----
 
     @Composable
-    private fun Danca(s: Sessao.Juntos = ana, f: Filhote = filhote, recorde: Recorde = Recorde(0) {}, ensinar: Boolean = false) =
-        DancaConteudo(s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, recorde = recorde, onde = { null }, ensinar = ensinar, aoAprender = { aprendeu++ })
+    private fun Danca(s: Sessao.Juntos = ana, f: Filhote = filhote, recordes: List<Int> = listOf(0, 0), ensinar: Boolean = false) = DancaConteudo(
+        s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, recordes = Jeito.entries.zip(recordes.map { Recorde(it) {} }).toMap(),
+        onde = { null }, sorte = Random(7), ensinar = ensinar, aoAprender = { aprendeu++ },
+    )
 
-    /** Toca cada nota na hora certa: a música começa meio segundo depois do botão. */
+    private var comecou = 0L
+
+    /** A música começa meio segundo depois do botão. */
+    private fun dancar(jeito: Jeito) {
+        tela.onNodeWithContentDescription(jeito.nome).performClick()
+        comecou = tela.mainClock.currentTime + 500
+    }
+
+    private fun ateOSegundo(s: Float) = passar((comecou + (s * 1000).toLong() - tela.mainClock.currentTime).coerceAtLeast(0))
+
+    /** Toca cada nota na hora certa, menos as [puladas]. */
+    private fun acertar(notas: List<Nota>, puladas: IntRange = IntRange.EMPTY, aoAcertar: (Nota) -> Unit) {
+        for (n in notas) {
+            ateOSegundo(n.em + .02f)
+            if (n.numero !in puladas) tela.onNodeWithContentDescription(n.lado.nome).performTouchInput { click() }
+            aoAcertar(n)
+        }
+    }
+
+    private fun ateOFim() {
+        var espera = 0
+        while (cuidados == 0 && espera++ < 400) passar(100)
+        assertEquals(1, cuidados)
+    }
+
     @Test fun danca() {
-        foto("danca-comeco") { Danca(ensinar = true) }
-        tela.onNodeWithText("Dançar").performClick()
-        val inicio = tela.mainClock.currentTime + 500
-        fun ateONota(segundos: Float) { passar((inicio + (segundos * 1000).toLong() - tela.mainClock.currentTime).coerceAtLeast(0)) }
-        ateONota(2.2f)
+        val ouro = novaDanca(Jeito.CALMA, Random(7)).ouro
+        foto("danca-comeco") { Danca(recordes = listOf(120, 0), ensinar = true) }
+        dancar(Jeito.CALMA)
+        ateOSegundo(1f)
+        denovo("danca-siga", 16)
+        ateOSegundo(2.2f)
         denovo("danca-conta", 16)
-        ateONota(3.6f)
+        ateOSegundo(3.6f)
         denovo("danca-ja", 16)
-        for (n in NOTAS) {
-            ateONota(n.em + .02f)
-            // Deixa duas passarem, para ver a conta recomeçar.
-            if (n.numero !in 30..31) tela.onNodeWithContentDescription(n.lado.nome).performTouchInput { click() }
+        // Deixa duas passarem, para ver o palco se apagar.
+        acertar(Jeito.CALMA.notas, puladas = 30..31) { n ->
+            if (n.numero == ouro) denovo("danca-ouro", 340)
             when (n.numero) {
                 0 -> denovo("danca-esquerda", 180)
                 1 -> denovo("danca-direita", 180)
-                7 -> denovo("danca-pulo", 180)
-                9 -> denovo("danca-gingado", 420)
-                44 -> denovo("danca-cheia", 60)
+                6 -> denovo("danca-lampadas", 60)
+                9 -> denovo("danca-acende", 180)
+                30 -> denovo("danca-careta", 520)
+                44 -> denovo("danca-cheia", 130)
+                62 -> denovo("danca-batida", 160)
             }
         }
         assertTrue(aprendeu > 0)
-        var espera = 0
-        while (cuidados == 0 && espera++ < 60) passar(100)
-        assertEquals(1, cuidados)
-        denovo("danca-fim", 1_500)
+        ateOFim()
+        denovo("danca-pose", 700)
+        denovo("danca-fim", 2_600)
         tela.onNodeWithText("De novo").performClick()
         passar(400)
         tela.onNodeWithContentDescription("Esquerda").assertExists()
     }
 
+    /** As duas mãos juntas, a música inteira sem errar, e de volta à escolha. */
+    @Test fun dancaAgitada() {
+        montar { Danca() }
+        passar(300)
+        dancar(Jeito.AGITADA)
+        val par = Jeito.AGITADA.notas.first { it.dupla }.numero
+        acertar(Jeito.AGITADA.notas) { n ->
+            when (n.numero) {
+                par - 1 -> denovo("danca-par-vem", 30)
+                par + 1 -> denovo("danca-par", 180)
+                70 -> denovo("danca-agitada", 60)
+            }
+        }
+        ateOFim()
+        denovo("danca-agitada-fim", 2_600)
+        tela.onNodeWithContentDescription("3 de 3 estrelas").assertExists()
+        tela.onNodeWithContentDescription("Trocar de ritmo").performClick()
+        denovo("danca-escolha", 700)
+    }
+
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun dancaBaixa() {
-        foto("danca-baixa-comeco", Paleta.ROXO) { Danca(beto, vestido, Recorde(120) {}) }
-        tela.onNodeWithText("Dançar").performClick()
-        denovo("danca-baixa", 6_400)
-        passar(34_000)
+        foto("danca-baixa-comeco", Paleta.ROXO) { LetraGrande { Danca(beto, vestido, listOf(120, 90)) } }
+        dancar(Jeito.CALMA)
+        ateOSegundo(2.7f)
+        denovo("danca-baixa-conta", 16)
+        acertar(Jeito.CALMA.notas.take(24)) { n ->
+            if (n.numero == 9) denovo("danca-baixa-acende", 180)
+            if (n.numero == 23) denovo("danca-baixa", 60)
+        }
+        ateOFim()
         denovo("danca-baixa-fim", 1_200)
-        assertEquals(1, cuidados)
         tela.onNodeWithText("Recorde: 120").assertExists()
+    }
+
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    @Test fun dancaLarga() {
+        montar { Danca(f = vestido) }
+        passar(300)
+        dancar(Jeito.AGITADA)
+        acertar(Jeito.AGITADA.notas.filter { it.em < 21f }) { n -> if (n.numero == 40) denovo("danca-larga", 60) }
+    }
+
+    /** Um dedo parado na pista não cala o outro: os dois se revezam nas palmas. */
+    @Test fun dancaDoisDedos() {
+        montar { Danca() }
+        passar(300)
+        dancar(Jeito.CALMA)
+        ateOSegundo(4.02f)
+        val pista = tela.onNodeWithContentDescription("Esquerda")
+        pista.performTouchInput { down(0, center) }
+        passar(50)
+        tela.onNodeWithContentDescription("2 pontos").assertExists()
+        ateOSegundo(6.02f)
+        pista.performTouchInput { down(1, center + Offset(20f, 0f)) }
+        passar(50)
+        tela.onNodeWithContentDescription("4 pontos").assertExists()
     }
 }

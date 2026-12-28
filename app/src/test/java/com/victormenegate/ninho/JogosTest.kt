@@ -1,5 +1,6 @@
 package com.victormenegate.ninho
 
+import com.victormenegate.ninho.filhote.brincar.ACENDE
 import com.victormenegate.ninho.filhote.brincar.Acerto
 import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
 import com.victormenegate.ninho.filhote.brincar.Bolhas
@@ -11,11 +12,12 @@ import com.victormenegate.ninho.filhote.brincar.DENTRO_DA_GIGANTE
 import com.victormenegate.ninho.filhote.brincar.Danca
 import com.victormenegate.ninho.filhote.brincar.FINAL_DOS_PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.FOLGA_S
+import com.victormenegate.ninho.filhote.brincar.Jeito
 import com.victormenegate.ninho.filhote.brincar.Lado
 import com.victormenegate.ninho.filhote.brincar.MAIOR_SALTO
 import com.victormenegate.ninho.filhote.brincar.METAS
 import com.victormenegate.ninho.filhote.brincar.Momento
-import com.victormenegate.ninho.filhote.brincar.NOTAS
+import com.victormenegate.ninho.filhote.brincar.OURO_VALE
 import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.Petisco
 import com.victormenegate.ninho.filhote.brincar.Petiscos
@@ -30,10 +32,12 @@ import com.victormenegate.ninho.filhote.brincar.avancar
 import com.victormenegate.ninho.filhote.brincar.bolhaEm
 import com.victormenegate.ninho.filhote.brincar.escolher
 import com.victormenegate.ninho.filhote.brincar.ir
+import com.victormenegate.ninho.filhote.brincar.novaDanca
 import com.victormenegate.ninho.filhote.brincar.pontosPela
 import com.victormenegate.ninho.filhote.brincar.pular
 import com.victormenegate.ninho.filhote.brincar.seguir
 import com.victormenegate.ninho.filhote.brincar.tocar
+import com.victormenegate.ninho.filhote.brincar.tomDaMelodia
 import com.victormenegate.ninho.filhote.brincar.vento
 import kotlin.math.abs
 import kotlin.random.Random
@@ -441,6 +445,12 @@ class JogosTest {
 
     // ---- dança ----
 
+    private val NOTAS = Jeito.CALMA.notas
+
+    /** Acerta tudo, na hora. */
+    private fun perfeita(jeito: Jeito, ouro: Int? = null) =
+        jeito.notas.fold(Danca(jeito, ouro)) { d, n -> d.seguir(n.em).tocar(n.lado).first }
+
     @Test fun `as notas caem no tempo da musica, da entrada ao fim`() {
         assertEquals(63, NOTAS.size)
         assertEquals(4f, NOTAS.first().em)
@@ -476,14 +486,66 @@ class JogosTest {
     }
 
     @Test fun `quem danca ate o fim ja tem estrela, e quem acerta tudo tem tres`() {
-        val metas = METAS.getValue("danca")
-        assertEquals(1, metas.estrelas(Danca().seguir(39f).pontos))
+        for (jeito in Jeito.entries) {
+            val metas = METAS.getValue(jeito.id)
+            assertEquals(1, metas.estrelas(Danca(jeito).seguir(39f).pontos))
+            val d = perfeita(jeito)
+            assertEquals(3, metas.estrelas(d.pontos))
+            // As nove primeiras simples, o resto em dobro.
+            assertEquals(9 * 2 + (jeito.notas.size - 9) * 4, d.pontos)
+            assertFalse(d.acabou)
+            assertTrue(d.seguir(39f).acabou)
+        }
+    }
+
+    @Test fun `a agitada tem mais notas, pares para as duas maos e o mesmo fim`() {
+        val notas = Jeito.AGITADA.notas
+        assertTrue(notas.size > NOTAS.size * 1.5f)
+        val horas = notas.groupBy { it.em }
+        for (juntas in horas.values) {
+            if (juntas.size == 1) assertFalse(juntas.single().dupla)
+            else assertEquals(listOf(Lado.ESQUERDA to true, Lado.DIREITA to true), juntas.map { it.lado to it.dupla })
+        }
+        assertTrue(horas.values.count { it.size == 2 } >= 10)
+        assertTrue(horas.keys.sorted().zipWithNext().all { (a, b) -> b - a >= .25f })
+        assertEquals(listOf(36f, 36.75f, 37.5f), horas.keys.sorted().takeLast(3))
+        // Um dedo de cada lado, no mesmo instante.
+        val par = notas.first { it.dupla }
+        val d = Danca(Jeito.AGITADA).seguir(par.em).tocar(Lado.ESQUERDA).first.tocar(Lado.DIREITA).first
+        assertEquals(2, d.feitas.size)
+    }
+
+    @Test fun `dez em seguida acendem o palco e tudo vale o dobro, ate deixar passar uma`() {
         var d = Danca()
-        for (n in NOTAS) d = d.seguir(n.em).tocar(n.lado).first
-        assertEquals(3, metas.estrelas(d.pontos))
-        assertEquals(126, d.pontos)
-        assertFalse(d.acabou)
-        assertTrue(d.seguir(39f).acabou)
+        for (n in NOTAS.take(ACENDE - 1)) d = d.seguir(n.em).tocar(n.lado).first
+        assertFalse(d.aceso)
+        assertEquals(18, d.pontos)
+        d = NOTAS[ACENDE - 1].let { d.seguir(it.em).tocar(it.lado).first }
+        assertTrue(d.aceso)
+        assertEquals(22, d.pontos)
+        d = d.seguir(NOTAS[ACENDE].em + FOLGA_S + .02f)
+        assertFalse(d.aceso)
+        d = NOTAS[ACENDE + 1].let { d.seguir(it.em).tocar(it.lado).first }
+        assertEquals(24, d.pontos)
+    }
+
+    @Test fun `a nota de ouro vem sozinha, no meio da musica, e vale mais`() {
+        for (jeito in Jeito.entries) for (semente in 1..60) {
+            val d = novaDanca(jeito, Random(semente))
+            val nota = jeito.notas.single { it.numero == d.ouro }
+            assertFalse(nota.dupla)
+            assertTrue(nota.em in 12f..<36f)
+            assertEquals(OURO_VALE, d.seguir(nota.em).tocar(nota.lado).first.pontos)
+        }
+        assertEquals(perfeita(Jeito.CALMA).pontos + 2 * (OURO_VALE - 2), perfeita(Jeito.CALMA, 40).pontos)
+    }
+
+    @Test fun `cada acerto toca a nota que o xilofone esta tocando`() {
+        // O som de estrela é um sol agudo, a gravação aceita de meia a duas vezes a velocidade.
+        for (jeito in Jeito.entries) assertTrue(jeito.notas.all { tomDaMelodia(it.em) in .5f..2f })
+        val sol = 1567.98f
+        assertEquals("dó, mi, sol, lá, uma oitava acima", listOf(1046.5f, 1318.5f, 1568f, 1760f), List(4) { tomDaMelodia(4 + it * .25f) * sol }.map { Math.round(it * 2) / 2f })
+        assertEquals("as batidas do fim", listOf(1568f, 2093f, 2093f), listOf(36f, 36.75f, 37.5f).map { Math.round(tomDaMelodia(it) * sol).toFloat() })
     }
 
     @Test fun `o relogio segue a musica, e sem ela anda sozinho`() {
