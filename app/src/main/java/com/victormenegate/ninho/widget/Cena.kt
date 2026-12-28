@@ -22,6 +22,9 @@ import kotlin.math.roundToInt
 /** A memória de imagem de um widget é curta. */
 internal const val MAIOR_LADO = 400
 
+/** O mesmo da casa: um pouco abaixo de onde o piso encontra o fundo na imagem, para ele pisar dentro do chão. */
+private const val HORIZONTE = .7f
+
 fun fraseDoJeito(jeito: Jeito): String = when (jeito) {
     Jeito.FELIZ -> "Tô feliz!"
     Jeito.BEM -> "Bora brincar?"
@@ -67,15 +70,14 @@ internal fun cena(
             inSampleSize = 2
         },
     )
-    // O chão das imagens de cenário começa a 70% da altura, e tem de passar logo atrás das patas.
     val horizonte = pe - 12 * k
     val escala = maxOf(
         largura / fundo.width.toFloat(),
-        horizonte / (fundo.height * .7f),
-        (altura - horizonte) / (fundo.height * .3f),
+        horizonte / (fundo.height * HORIZONTE),
+        (altura - horizonte) / (fundo.height * (1 - HORIZONTE)),
     )
     val x = (largura - fundo.width * escala) / 2
-    val y = horizonte - fundo.height * escala * .7f
+    val y = horizonte - fundo.height * escala * HORIZONTE
     // Os cantos saem recortados já na imagem, para valer em qualquer Android.
     tela.clipPath(Path().apply { addRoundRect(0f, 0f, largura.toFloat(), altura.toFloat(), 28 * k, 28 * k, Path.Direction.CW) })
     tela.drawBitmap(fundo, null, RectF(x, y, x + fundo.width * escala, y + fundo.height * escala), Paint(Paint.FILTER_BITMAP_FLAG))

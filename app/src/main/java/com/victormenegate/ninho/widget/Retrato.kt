@@ -9,6 +9,7 @@ import com.victormenegate.ninho.datas.lerData
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
@@ -86,6 +87,7 @@ data class Retrato(
                 "necessidades",
                 JSONObject(filhote.necessidades.map { (n, m) -> n.id to JSONObject().put("valor", m.valor).put("em", m.em) }.toMap()),
             )
+            .put("tesouroDia", filhote.tesouro?.dia)
             .put("humor", humor?.id)
             .put("humorDia", humorDia?.toString())
             .put(
@@ -119,6 +121,7 @@ data class Retrato(
                     },
                     vestindo = Lugar.entries.filter { vestindo.has(it.id) }.associateWith { vestindo.getString(it.id) },
                     cenario = o.getString("cenario"),
+                    tesouro = o.optString("tesouroDia").takeIf { it.isNotEmpty() }?.let { Tesouro(it, "", 0, null) },
                 ),
                 humor = Humor.de(o.optString("humor")),
                 humorDia = o.optString("humorDia").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),

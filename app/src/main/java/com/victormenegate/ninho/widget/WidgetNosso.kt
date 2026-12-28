@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -49,7 +48,7 @@ class WidgetNosso : GlanceAppWidget() {
     }
 }
 
-/** Dois brinquedos lado a lado: como o outro está hoje e quanto falta para a próxima data. */
+/** Dois brinquedos lado a lado: como o outro está hoje, ou um oi para quem ainda não contou, e quanto falta para a próxima data. */
 @Composable
 internal fun ConteudoNosso(retrato: Retrato?, agora: Long) {
     val contexto = LocalContext.current
@@ -62,12 +61,12 @@ internal fun ConteudoNosso(retrato: Retrato?, agora: Long) {
 
     Row(GlanceModifier.fillMaxSize()) {
         Peca(
-            Rota.HUMOR,
+            if (humor != null) Rota.HUMOR else Rota.RECADO,
             (retrato?.corDoOutro ?: Paleta.ROXO).forte,
-            figura = humor?.figura,
-            titulo = humor?.nome ?: "?",
+            figura = humor?.figura ?: R.drawable.obj_envelope,
+            titulo = humor?.nome ?: "Dar um oi",
             legenda = nome,
-            descricao = "$nome, ${humor?.nome ?: "sem humor hoje"}",
+            descricao = humor?.let { "$nome, ${it.nome}" } ?: "Dar um oi para $nome",
             largo = largo,
             modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
         )
@@ -91,12 +90,12 @@ internal fun ConteudoNosso(retrato: Retrato?, agora: Long) {
     }
 }
 
-/** Larga: figura ao lado de duas linhas. Estreita: figura em cima do título. Sem figura, o título faz o papel dela. */
+/** Larga: figura ao lado de duas linhas. Estreita: figura em cima do título. */
 @Composable
 private fun Peca(
     rota: Rota,
     tom: Tom,
-    @DrawableRes figura: Int?,
+    @DrawableRes figura: Int,
     titulo: String,
     legenda: String,
     descricao: String,
@@ -107,23 +106,16 @@ private fun Peca(
         .semantics { contentDescription = descricao },
 ) {
     Box(GlanceModifier.fillMaxSize().redondo(tom.face, 22).padding(4.dp), contentAlignment = Alignment.Center) {
-        val desenho = @Composable { lado: Int ->
-            if (figura != null) Image(ImageProvider(figura), null, GlanceModifier.size(lado.dp))
-            else Box(GlanceModifier.size(lado.dp).redondo(Color.White, 28), contentAlignment = Alignment.Center) {
-                Text("?", style = letra(lado / 2, tom.quina))
-            }
-        }
-        val comTitulo = figura != null
         if (largo) Row(verticalAlignment = Alignment.CenterVertically) {
-            desenho(44)
+            Image(ImageProvider(figura), null, GlanceModifier.size(44.dp))
             Spacer(GlanceModifier.width(8.dp))
             Column {
-                if (comTitulo) Text(titulo, style = letra(18, tom.texto), maxLines = 1)
-                Text(legenda, style = letra(if (comTitulo) 12 else 15, tom.texto), maxLines = 1)
+                Text(titulo, style = letra(18, tom.texto), maxLines = 1)
+                Text(legenda, style = letra(12, tom.texto), maxLines = 1)
             }
         } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            desenho(34)
-            Text(if (comTitulo) titulo else legenda, style = letra(12, tom.texto), maxLines = 1)
+            Image(ImageProvider(figura), null, GlanceModifier.size(34.dp))
+            Text(titulo, style = letra(12, tom.texto), maxLines = 1)
         }
     }
 }
