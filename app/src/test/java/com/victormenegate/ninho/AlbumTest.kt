@@ -95,12 +95,21 @@ class AlbumTest {
     @Test fun `ir e voltar da casa nao pergunta tudo de novo`() = runBlocking {
         var vezes = 0
         suspend fun perguntar(agora: Long, conferir: Boolean = false) =
-            semRepetir("casal-de-teste/marcos", agora, conferir) { vezes++; mapOf(Marco.DESENHO to vezes) }
+            semRepetir("casal-de-teste/marcos", agora, setOf(Marco.DESENHO), conferir) { vezes++; mapOf(Marco.DESENHO to vezes) }
         assertEquals(mapOf(Marco.DESENHO to 1), perguntar(1_000))
         assertEquals(mapOf(Marco.DESENHO to 1), perguntar(60_000))
         assertEquals(mapOf(Marco.DESENHO to 2), perguntar(61_000, conferir = true))
         assertEquals(mapOf(Marco.DESENHO to 2), perguntar(120_000))
         assertEquals(mapOf(Marco.DESENHO to 3), perguntar(200_000))
+    }
+
+    @Test fun `resposta pela metade nao fica valendo`() = runBlocking {
+        val respostas = ArrayDeque(listOf(mapOf(Marco.VALE to 1), mapOf(Marco.VALE to 1, Marco.DATA to 1), emptyMap()))
+        suspend fun perguntar(agora: Long) =
+            semRepetir("casal-sem-rede/marcos", agora, setOf(Marco.VALE, Marco.DATA), false) { respostas.removeFirst() }
+        assertEquals(mapOf(Marco.VALE to 1), perguntar(1_000))
+        assertEquals(mapOf(Marco.VALE to 1, Marco.DATA to 1), perguntar(2_000))
+        assertEquals(mapOf(Marco.VALE to 1, Marco.DATA to 1), perguntar(3_000))
     }
 
     @Test fun `roupa e casa vem do que ele tem`() {

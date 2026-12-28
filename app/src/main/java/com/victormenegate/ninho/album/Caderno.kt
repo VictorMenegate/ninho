@@ -76,10 +76,10 @@ fun lembrarAlbum(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: 
     val contexto = LocalContext.current
     val todas = remember(contrato) { figurinhas(contrato) }
     val caderno = remember(s.casalId) { Caderno(contexto, s.casalId) }
-    val marcos by produceState(emptyMap<Marco, Int>(), s.casalId) {
-        value = semRepetir("${s.casalId}/marcos", System.currentTimeMillis(), conferir) {
-            contarMarcos(s, marcosQueFaltam(todas, caderno.ganhas), caderno)
-        }
+    // Enquanto o banco não responde, os humores que o aparelho já sabe: a barra não começa do zero.
+    val marcos by produceState(mapOf(Marco.HUMORES to caderno.humores.size), s.casalId) {
+        val quais = marcosQueFaltam(todas, caderno.ganhas)
+        value = value + semRepetir("${s.casalId}/marcos", System.currentTimeMillis(), quais, conferir) { contarMarcos(s, quais, caderno) }
     }
     val fatos = fatosDe(filhote, s.sequencia, hoje(s), agora, marcos)
     val coladas = remember(filhote, s.sequencia, marcos, agora / HORA_MS) { coladas(todas, fatos, caderno.ganhas) }
@@ -97,14 +97,19 @@ private const val DE_NOVO_MS = 120_000L
 
 private class Contagem(val marcos: Map<Marco, Int>, val em: Long)
 
-/** Ir e voltar da casa não refaz as perguntas: a resposta de há pouco serve, menos para quem quer [conferir]. */
-internal suspend fun semRepetir(chave: String, agora: Long, conferir: Boolean, perguntar: suspend () -> Map<Marco, Int>): Map<Marco, Int> {
+/**
+ * Ir e voltar da casa não refaz as perguntas: a resposta de há pouco serve, menos para quem quer [conferir].
+ * Se faltou a de algum dos marcos em [quais], a próxima vez pergunta de novo.
+ */
+internal suspend fun semRepetir(
+    chave: String, agora: Long, quais: Set<Marco>, conferir: Boolean, perguntar: suspend () -> Map<Marco, Int>,
+): Map<Marco, Int> {
     val ultima = Ultimos.ler<Contagem?>(chave, null)
     if (!conferir && ultima != null && agora - ultima.em < DE_NOVO_MS) return ultima.marcos
-    return perguntar().also { Ultimos.guardar(chave, Contagem(it, agora)) }
+    return perguntar().also { if (it.keys.containsAll(quais)) Ultimos.guardar(chave, Contagem(it, agora)) }
 }
 
-/** Uma leitura por marco que falta, sem ouvir o banco. O que falhar fica para a próxima vez que a tela abrir. */
+/** Uma leitura por marco que falta, sem ouvir o banco. O que falhar fica fora da resposta. */
 private suspend fun contarMarcos(s: Sessao.Juntos, quais: Set<Marco>, caderno: Caderno): Map<Marco, Int> = coroutineScope {
     suspend fun tem(consulta: Query): Int = if (consulta.limit(1).get().await().isEmpty) 0 else 1
     fun em(colecao: String) = Nuvem.noCasal(s, colecao)
