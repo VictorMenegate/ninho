@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.tela.Mel
@@ -57,7 +59,7 @@ fun Topo(
     progresso: Float,
     ossinhos: Int,
     sequencia: Int,
-    /** Já fizeram algo um pelo outro hoje. */
+    /** Alguém já cuidou dele hoje. */
     acesa: Boolean,
     festa: Festa,
     abrir: (Rota) -> Unit,
@@ -79,7 +81,11 @@ fun Topo(
             contentAlignment = Alignment.Center,
         ) { Text("$nivel", style = MaterialTheme.typography.titleMedium, color = Mel.texto) }
         Column(Modifier.weight(1f).padding(end = 9.dp)) {
-            Text(nome, style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val letra = MaterialTheme.typography.labelLarge
+            Text(
+                nome, style = letra, color = paleta.tinta, autoSize = TextAutoSize.StepBased(10.sp, letra.fontSize),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))
         }
     }

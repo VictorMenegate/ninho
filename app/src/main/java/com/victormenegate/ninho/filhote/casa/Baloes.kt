@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
@@ -103,7 +104,11 @@ fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (fala.figura != null) Image(pintura(fala.figura), fala.texto.takeIf { curto }, Modifier.size(32.dp))
-                if (fala.figura == null || !curto) Text(fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
+                if (fala.figura == null || !curto) Text(
+                    fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta,
+                    // Em duas linhas, a sobra se divide: encostado na esquerda, o balão parecia torto.
+                    textAlign = TextAlign.Center,
+                )
             }
         }
         if (aoTocar != null) Tecla(aoTocar, tom = Papel, altura = 4.dp) { dentro() }

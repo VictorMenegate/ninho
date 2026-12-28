@@ -124,7 +124,7 @@ private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -
             style = MaterialTheme.typography.labelMedium,
             color = if (valor < POUCO) Color.White else paleta.tinta,
             // Com a letra do celular aumentada ela encolhe até a palavra caber inteira.
-            autoSize = TextAutoSize.StepBased(10.sp, MaterialTheme.typography.labelMedium.fontSize),
+            autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize),
             maxLines = 1, softWrap = false,
         )
     }
