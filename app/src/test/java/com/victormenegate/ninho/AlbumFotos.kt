@@ -2,14 +2,17 @@ package com.victormenegate.ninho
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.album.AlbumConteudo
 import com.victormenegate.ninho.album.Fatos
@@ -78,6 +81,15 @@ class AlbumFotos : Fotos() {
             tela.drawBitmap(recortar(contexto, f.arte, colada, lado), (i % 11 * lado).toFloat(), ((i / 11 + if (colada) 0 else 3) * lado).toFloat(), null)
         }
         File("build/fotos/album-recortes.png").apply { parentFile?.mkdirs() }.outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Com a letra em 130% a dica continua com as duas linhas. */
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    @Test fun letraGrande() {
+        vistas = coladas(todas, fatos, emptySet())
+        foto("album-letra-grande") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Album() }
+        }
     }
 
     @Test fun parede() {

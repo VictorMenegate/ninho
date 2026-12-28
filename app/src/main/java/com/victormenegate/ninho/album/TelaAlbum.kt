@@ -332,8 +332,12 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
         batida.animateTo(1f, spring(dampingRatio = .35f, stiffness = 500f))
     }
     val toque = remember { MutableInteractionSource() }
+    val letra = MaterialTheme.typography.labelMedium
+    // Crescem com a letra do celular: numa altura fixa, a segunda linha sumia. A conta parte do tamanho da
+    // letra porque o Android aumenta menos o que já é grande, e a altura da linha acompanha a letra.
+    val duasLinhas = with(LocalDensity.current) { letra.fontSize.toDp() } * (2 * letra.lineHeight.value / letra.fontSize.value) + 8.dp
     BoxWithConstraints(
-        modifier.height(ALTURA_DA_VAGA).clickable(toque, null, role = Role.Button, onClick = aoTocar)
+        modifier.height(84.dp + duasLinhas).clickable(toque, null, role = Role.Button, onClick = aoTocar)
             .semantics(mergeDescendants = true) { contentDescription = if (colada) "${f.nome}, colada" else "Falta: ${f.dica}" },
         contentAlignment = Alignment.Center,
     ) {
@@ -352,15 +356,13 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
                 colorFilter = ColorFilter.tint(lerp(paleta.macio, paleta.forte.quina, .3f)),
             )
             Text(
-                f.dica, Modifier.height(42.dp),
-                style = MaterialTheme.typography.labelMedium, color = paleta.tinta, textAlign = TextAlign.Center,
+                f.dica, Modifier.height(duasLinhas),
+                style = letra, color = paleta.tinta, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
-
-private val ALTURA_DA_VAGA = 126.dp
 
 private fun Float.passando() = this > 0f && this < 1f
 
