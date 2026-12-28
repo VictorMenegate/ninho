@@ -21,12 +21,17 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Papel
+import kotlinx.coroutines.delay
 
 /** Tela de carregar: ele espera junto. Só aparece se demorar, para não piscar em quem abre rápido. */
 @Composable
 fun Esperando(texto: String? = null, modifier: Modifier = Modifier, cor: Color = Creme) {
     val surge = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { surge.animateTo(1f, tween(200, delayMillis = 300)) }
+    // A espera fica fora da animação: com as animações do celular desligadas, o atraso dela seria zerado.
+    LaunchedEffect(Unit) {
+        delay(300)
+        surge.animateTo(1f, tween(200))
+    }
     Column(
         modifier.fillMaxSize().background(cor).graphicsLayer { alpha = surge.value },
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
