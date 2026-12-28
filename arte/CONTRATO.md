@@ -33,6 +33,10 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 - As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
 - Animação que não se repete começa e termina na pose de `parado`; há teste para isso. Só
   `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
+- **O que é mole vai atrás** (`Molas.kt`): orelhas, rabo, focinho e língua são pesos presos por mola ao osso de cima. A
+  encenação move a cabeça e o tronco; o atraso, o balanço que passa do ponto e o assentar saem da conta, então não
+  desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
+  peito e da cabeça não têm osso próprio e não balançam.
 - `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
   caras de humor e o ícone. Os dois usam o ImageMagick.
 - Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`. As

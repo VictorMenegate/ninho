@@ -169,6 +169,17 @@ class Boneco(json: JSONObject) {
         }
     }
 
+    /** Põe os ossos no lugar para as [Molas], que perguntam a seguir por [presoAoDeCima]. */
+    internal fun articular(pose: Pose) = articular(lado, pose)
+
+    /** Leva [pontos], contados da raiz de [osso] e presos ao osso de cima dele, para [la], nas medidas do desenho. */
+    internal fun presoAoDeCima(osso: String, pontos: FloatArray, la: FloatArray): Boolean {
+        val o = ossos[osso] ?: return false
+        for (i in la.indices) la[i] = pontos.getOrElse(i) { EIXOS[i] } + if (i % 2 == 0) o.px else o.py
+        (o.pai?.matriz ?: mundo).mapPoints(la)
+        return true
+    }
+
     /** Onde um ponto preso a [osso] foi parar, em fração do quadro. */
     @Synchronized
     fun ponto(pose: Pose, osso: String, x: Float, y: Float): Offset {
@@ -271,6 +282,8 @@ class Boneco(json: JSONObject) {
     }
 
     companion object {
+        /** Depois da ponta: a raiz e cem passos para cada lado. */
+        private val EIXOS = floatArrayOf(0f, 0f, 0f, 0f, 100f, 0f, 0f, 100f)
         private val lidos = HashMap<Corpo, Boneco>()
 
         fun de(contexto: Context, corpo: Corpo): Boneco = synchronized(lidos) {
