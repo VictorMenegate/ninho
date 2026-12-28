@@ -60,7 +60,7 @@ def _ponte():
             ponta = i in (0, 4)
             p += tubo([(x, y, arco(x) - (.2 if ponta else .05)), (x, y, arco(x) + (.62 if ponta else .5))], .085 if ponta else .05, vermelho)
             if ponta:
-                p += esfera((x, y, arco(x) + .72), (.1, .1, .11), MEL)
+                p += esfera((x, y, arco(x) + .72), (.1, .1, .11), escuro)
     return p
 
 
@@ -123,7 +123,7 @@ def cerejeiras():
     for u, v in ((.07, .70), (.12, .665), (.3, .672), (.025, .79), (.96, .83), (.9, .93), (.1, .92)):
         x, y, _ = olho.chao(u, v)
         mover(tufo("6CC46E", .72, round(u * 99)), (x, y, float(relevo(x, y))))
-    semear(petala("FFB3CF"), [pousar(olho.em(s.choice((s.uniform(.02, .36), s.uniform(.64, .98))), s.uniform(.36, .62), s.uniform(-3, 2)), (s.uniform(-1, 1), -1, s.uniform(-1, 1)), s.uniform(0, 360), s.uniform(1, 1.5)) for _ in range(16)])
+    semear(petala("FFB3CF"), [pousar(olho.em(s.choice((s.uniform(.02, .24), s.uniform(.76, .98))), s.uniform(.36, .62), s.uniform(-3, 2)), (s.uniform(-1, 1), -1, s.uniform(-1, 1)), s.uniform(0, 360), s.uniform(1, 1.5)) for _ in range(16)])
 
 
 OUTONO = "D9483C", "F58A2E", "FFC545", "A33350"
@@ -244,6 +244,7 @@ def outono():
             if s.random() < (abs(u - .5) * 1.9) ** 1.5 + .02:
                 lugares.append(pousar(em(u, v, .02), (s.uniform(-.35, .35), s.uniform(-.5, .1), 1), s.uniform(0, 360), s.uniform(.75, 1.2)))
         semear(_folha(cor, AMENDOA if j == 2 else PLATANO), lugares)
+        # As que caem passam longe dele: coladas no focinho pareciam sujeira.
         semear(_folha(cor, AMENDOA if j == 2 else PLATANO), [
-            pousar(olho.em(s.choice((s.uniform(.1, .34), s.uniform(.62, .9))), s.uniform(.36, .6), s.uniform(-3, 1)), (s.uniform(-1, 1), -1, s.uniform(-1, 1)), s.uniform(0, 360), .95)
+            pousar(olho.em(s.choice((s.uniform(.05, .23), s.uniform(.77, .95))), s.uniform(.36, .6), s.uniform(-3, 1)), (s.uniform(-1, 1), -1, s.uniform(-1, 1)), s.uniform(0, 360), .95)
             for _ in range(3)])
