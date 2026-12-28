@@ -292,6 +292,7 @@ fun CasaConteudo(
     if (dormindo) MusicaDaqui(Faixa.DORMIR)
 
     Cenario(cenario, pe, Modifier.matchParentSize().sangrar())
+    VidaNoCenario(filhote.cenario, cenario, pe, Modifier.matchParentSize().sangrar())
     Pendurado(barbante, peca, 2_900, Modifier.align(Alignment.TopStart).padding(start = if (apertado) 14.dp else 18.dp)) {
         PortaRetrato(desenho, s.outroNome, s.corDoOutro, { abrir(if (desenho == null) Rota.DESENHAR else Rota.DESENHOS) })
     }

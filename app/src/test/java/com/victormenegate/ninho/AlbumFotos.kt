@@ -75,10 +75,11 @@ class AlbumFotos : Fotos() {
     /** Todas de uma vez, coladas e em molde, para conferir cada recorte. */
     @Test fun recortes() {
         val lado = 200
-        val folha = Bitmap.createBitmap(lado * 11, lado * 6, Bitmap.Config.ARGB_8888)
+        val porLinha = (todas.size + 2) / 3
+        val folha = Bitmap.createBitmap(lado * porLinha, lado * 6, Bitmap.Config.ARGB_8888)
         val tela = android.graphics.Canvas(folha).apply { drawColor(0xFFBBD6FF.toInt()) }
         for ((i, f) in todas.withIndex()) for (colada in listOf(true, false)) {
-            tela.drawBitmap(recortar(contexto, f.arte, colada, lado), (i % 11 * lado).toFloat(), ((i / 11 + if (colada) 0 else 3) * lado).toFloat(), null)
+            tela.drawBitmap(recortar(contexto, f.arte, colada, lado), (i % porLinha * lado).toFloat(), ((i / porLinha + if (colada) 0 else 3) * lado).toFloat(), null)
         }
         File("build/fotos/album-recortes.png").apply { parentFile?.mkdirs() }.outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

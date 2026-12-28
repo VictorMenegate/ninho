@@ -6,11 +6,15 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dentro  # noqa: E402
+import espaco  # noqa: E402
+import estacoes  # noqa: E402
+import festa  # noqa: E402
 import fora  # noqa: E402
 import palco  # noqa: E402
 import passeio  # noqa: E402
 
-CENAS = {f.__name__: f for f in (dentro.sala, fora.quintal, fora.jardim, fora.praia, fora.neve, fora.estrelas)}
+CENAS = {f.__name__: f for f in (dentro.sala, fora.quintal, fora.jardim, fora.praia, fora.neve, fora.estrelas,
+                                estacoes.cerejeiras, estacoes.outono, festa.parque, espaco.lua, festa.arraial, dentro.quarto)}
 # nome: (função, largura, altura, tem fundo transparente)
 CAMADAS = {"ceu": (passeio.ceu_do_passeio, 1080, 2160, False), "longe": (passeio.longe, 2160, 700, True),
            "perto": (passeio.perto, 2160, 700, True), "chao": (passeio.chao, 2160, 640, False)}

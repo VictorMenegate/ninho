@@ -138,8 +138,13 @@ def halo(cor, forca):
 
 def pronto(ob, cor):
     """Aplica os modificadores e devolve só a malha, com o material."""
-    bpy.context.view_layer.update()
-    malha = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    if ob.modifiers:
+        # Só quem tem modificador passa pela cena inteira, que fica mais lenta a cada peça.
+        bpy.context.view_layer.update()
+        ob_final = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    else:
+        ob_final = ob
+    malha = bpy.data.meshes.new_from_object(ob_final)
     novo = bpy.data.objects.new("peca", malha)
     malha.transform(ob.matrix_basis)
     malha.materials.clear()

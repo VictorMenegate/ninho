@@ -114,6 +114,26 @@ alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o 
   encontra o fundo a 64% da altura e o filhote pisa por volta de 75% (é onde estão o tapete e a toalha).
   `cenario_jardim` é o quintal sem a casinha e a árvore, que no esconde-esconde são peças soltas.
 
+### Um cenário novo
+
+Uma função em `arte/cenarios/` (`dentro`, `fora`, `estacoes`, `festa` ou `espaco`), o nome dela em `CENAS`, no `render.py`, e o item em
+`functions/src/contrato/filhote.json`: casa, cuidados, foto, widget e álbum leem dali. O servidor precisa receber o contrato novo
+antes do app, porque é ele que aceita a compra, a mudança e a foto. Cada cenário com preço vira uma figurinha, e a parede do álbum só
+fecha com grupos múltiplos de três.
+
+Prova em poucos segundos com `--parte 0.35 --amostras 12 <nome>`; o `publicar.sh` aceita a pasta com um PNG só. Ao longe, `morro` e
+`plantar` põem cada árvore no morro certo, e `semear` espalha folha, flor e confete numa malha só.
+
+O que cada tela mostra, em fração da imagem (u para a direita, v para baixo):
+
+- Casa: o alto some até v .08, e até .32 em tela de 360 x 640. O desenho cobre u .04 a .33 e o calendário u .67 a .96, os dois de v .19 a
+  .33. Ele cobre u .22 a .78 e v .47 a .75: atrás da cabeça, nada laranja nem caramelo. Livre de verdade é u .35 a .66, v .15 a .45.
+- Loja: o palco mostra v .40 a .77, e a miniatura só v .56 a .79. É ali que o lugar precisa ser reconhecido.
+- Widget: v .40 a .80. Foto do casal: v .27 a .82. Figurinha: v .32 a .82.
+
+O que se mexe na casa está em `filhote/casa/VidaNoCenario.kt`, em fração da imagem. Mudou de lugar a roda-gigante, a fogueira ou a
+janela com chuva? Mude lá também.
+
 ### O passeio
 
 Quatro camadas que rolam para o lado, cada uma no seu passo, e emendam nelas mesmas. Todas na mesma
