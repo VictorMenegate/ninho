@@ -34,6 +34,20 @@ def terreno(altura, x, y, cor, passos=(140, 140)):
     return pronto(objeto(v, faces), cor)
 
 
+def morro(olho, u, v, y, raio, cor):
+    """Colina com o alto em (u, v). Devolve o que `plantar` precisa saber dela."""
+    x, _, z = olho.em(u, v, y)
+    centro = (x, y, z - raio[2])
+    sem_sombra(esfera(centro, raio, material(cor, .85), 128))
+    return centro, raio
+
+
+def plantar(olho, morros, u, v, tam, pecas):
+    """Planta no morro, com o pé enterrado. `tam` é o tamanho na tela, não na cena: quem está longe cresce para isso."""
+    x, y, z = olho.no_morro(u, v, morros)
+    return sem_sombra(mover(pecas, (x, y, z), escala=tam * (1 + y / 12)))
+
+
 def nuvem(em, tam, cor="FFFFFF", semente=0):
     cor = material(cor, .8, brilho=.22)
     s = random.Random(semente)
@@ -48,6 +62,39 @@ def copa(bolas, cor):
     for x, y, z, r in bolas:
         p += esfera((x, y, z), r, cor)
     return fundir(p, cor, grao=.07, suave=5)
+
+
+def pousar(em, para=(0, 0, 1), gira=0., escala=1.):
+    """Matriz de quem encosta em `em` com as costas para `para`, girado `gira` graus em volta de si."""
+    return Matrix.LocRotScale(Vector(em), Vector(para).to_track_quat("Z", "Y") @ Euler((0, 0, math.radians(gira))).to_quaternion(), Vector((escala,) * 3))
+
+
+def semear(modelo, matrizes):
+    """Uma cópia do modelo por matriz, soldadas numa malha só por peça: centenas de pétalas pesam pouco."""
+    p, giros, lugares = [], np.array([np.array(m.to_3x3()).T for m in matrizes]), np.array([m.translation for m in matrizes])
+    for q in modelo:
+        v = np.empty(len(q.data.vertices) * 3)
+        q.data.vertices.foreach_get("co", v)
+        v = (v.reshape(-1, 3) @ giros + lugares[:, None]).reshape(-1, 3)
+        n, faces = len(q.data.vertices), [f.vertices[:] for f in q.data.polygons]
+        p += pronto(objeto(v, [[i + k * n for i in f] for k in range(len(matrizes)) for f in faces]), q.data.materials[0])
+        bpy.data.objects.remove(q)
+    return p
+
+
+def na_casca(bolas, n, s, longe=.3):
+    """Até `n` pontos à vista na casca de uma copa, um longe do outro, cada um com a direção para fora dela."""
+    saida = []
+    for _ in range(n * 40):
+        x, y, z, r = s.choices(bolas, [b[3] ** 2 for b in bolas])[0]
+        fora = Vector((s.gauss(0, 1), -abs(s.gauss(0, 1)) - .1, s.gauss(.15, 1))).normalized()
+        ponto = Vector((x, y, z)) + fora * r
+        solto = all((ponto - Vector(b[:3])).length > b[3] * .97 for b in bolas if b != (x, y, z, r))
+        if solto and all((ponto - q).length > longe for q, _ in saida):
+            saida.append((ponto, fora))
+        if len(saida) == n:
+            break
+    return saida
 
 
 def arvore(cor=FOLHA, tronco=TERRA, macas=None):

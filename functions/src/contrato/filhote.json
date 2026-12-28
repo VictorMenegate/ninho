@@ -48,6 +48,7 @@
     { "id": "quintal", "tipo": "cenario", "nome": "Quintal", "preco": 40 },
     { "id": "praia", "tipo": "cenario", "nome": "Praia", "preco": 60 },
     { "id": "neve", "tipo": "cenario", "nome": "Neve", "preco": 60 },
-    { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 }
+    { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 },
+    { "id": "cerejeiras", "tipo": "cenario", "nome": "Cerejeiras", "preco": 90 }
   ]
 }

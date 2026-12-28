@@ -37,7 +37,7 @@ class ContratoTest {
 
     @Test fun `todo item do contrato tem desenho`() {
         for (i in contrato.itens) assertNotEquals(i.id, R.drawable.obj_estrela, figuraDe(app, i.figura))
-        assertEquals(5, contrato.itens.count { it.tipo == TipoDeItem.CENARIO })
+        assertEquals(6, contrato.itens.count { it.tipo == TipoDeItem.CENARIO })
     }
 
     @Test fun `a barriga esvazia com o tempo e nunca passa do zero`() {

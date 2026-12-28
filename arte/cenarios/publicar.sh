@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PNG do render.py vira o webp que o app usa.   publicar.sh <pasta dos png>
 set -euo pipefail
+shopt -s nullglob
 destino=$(git rev-parse --show-toplevel)/app/src/main/res/drawable-nodpi
 for png in "$1"/{cenario,passeio}_*.png; do
   nome=$(basename "$png" .png)
