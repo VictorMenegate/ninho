@@ -87,6 +87,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.brincar.DedoDaDica
 import com.victormenegate.ninho.filhote.brincar.lembrarPrimeiraVez
@@ -304,7 +305,7 @@ private fun Visor(
     Box(Modifier.size(largura, largura * ALTURA / LARGURA).shadow(8.dp, forma).clip(forma).background(Color.White)) {
         Box(
             Modifier.fillMaxSize().clipToBounds().drawBehind {
-                nasMedidasDaFoto { withClip(JANELA) { desenharFundo(fundo.asAndroidBitmap(), cena.pose, enquadre()) } }
+                nasMedidasDaFoto { withClip(JANELA) { desenharFundo(fundo.asAndroidBitmap()) } }
             },
         ) {
             val lado = with(densidade) { (JANELA.width() * LADO * k).toDp() }
@@ -321,6 +322,7 @@ private fun Visor(
                 },
                 cena.vestindo,
                 trecho = cena.pose.trecho,
+                chao = NO_CHAO,
             )
         }
         Spacer(

@@ -230,6 +230,7 @@ internal fun PasseioConteudo(
                 else -> Animacao.PARADO
             },
             Modifier.fillMaxSize(), filhote.vestindo,
+            chao = { estado.h.dp / lado },
         )
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -340,7 +341,7 @@ private fun lembrarEfeitos(soltas: Particulas): (Achado, onde: Offset, dele: Off
     }
 }
 
-/** A rua rolando, com o que há no caminho, a casa no fim e a sombra dele. */
+/** A rua rolando, com o que há no caminho e a casa no fim. */
 @Composable
 private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, quando: Map<Int, Float>, meio: Float, lado: Dp) {
     val bolinha = pintura(R.drawable.obj_bolinha)
@@ -417,9 +418,6 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
             val onde = Offset(size.width * (1.2f - (c.tempo * (1.1f + i % 3 * .25f) + i * .37f) % 1.5f), pe - (24 + i * 37 % 170).dp.toPx())
             drawLine(Color.White.copy(alpha = .45f), onde, onde + Offset((46 + i * 9).dp.toPx(), 0f), 3.dp.toPx(), StrokeCap.Round)
         }
-        // A dele encolhe quando ele sobe.
-        val aperto = 1 - (c.h / 400).coerceIn(0f, .5f)
-        sombra(Offset(meio, pe), lado.toPx() * .6f * aperto)
     }
 }
 

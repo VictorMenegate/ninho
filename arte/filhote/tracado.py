@@ -87,10 +87,25 @@ class Fio:
         return (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k), (tx, ty), (ty * self.fora, -tx * self.fora)
 
 
-def tufo(fio, s, comprido, alto, rumo=1, cava=.38, gira=.0):
+def _vira(meio):
+    """O mesmo ponto, do outro lado de [meio]."""
+    return lambda q: (2 * meio - q[0], q[1])
+
+
+def _mecha(pts, dentro):
+    """Sempre no mesmo sentido, para somar com o contorno em vez de furá-lo."""
+    f = lambda q: f"{_n(q[0])},{_n(q[1])}"
+    area = sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(pts + [dentro], pts[1:] + [dentro, pts[0]]))
+    if area > 0:
+        return f"M{f(pts[0])}C{f(pts[1])} {f(pts[2])} {f(pts[3])}C{f(pts[4])} {f(pts[5])} {f(pts[6])}L{f(dentro)}Z"
+    return f"M{f(pts[0])}L{f(dentro)}L{f(pts[6])}C{f(pts[5])} {f(pts[4])} {f(pts[3])}C{f(pts[2])} {f(pts[1])} {f(pts[0])}Z"
+
+
+def tufo(fio, s, comprido, alto, rumo=1, cava=.38, gira=.0, meio=None):
     """
     Uma mecha penteada: sobe rente ao contorno a partir de [s], passa da borda e volta por baixo.
     [rumo] 1 penteia no sentido dos pontos, -1 no contrário; [cava] é quanto a volta entra por baixo da ponta.
+    Com [meio], vai outra igual do lado de lá.
     """
     a, ta, na = fio.em_(s)
     p, tp, np = fio.em_(s + rumo * comprido)
@@ -101,17 +116,17 @@ def tufo(fio, s, comprido, alto, rumo=1, cava=.38, gira=.0):
     pts = [a, m(a, ta, comprido * .42, na, alto * .1), m(ponta, tp, -comprido * .34, np, alto * (-.02 + gira)), ponta,
            m(ponta, tp, -comprido * cava * .45, np, -alto * .62), m(b, tp, comprido * cava * .1, nb, alto * .12), b]
     dentro = m(a, ta, comprido * .3, na, -alto * .8 - 5)
-    f = lambda q: f"{_n(q[0])},{_n(q[1])}"
-    area = sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(pts + [dentro], pts[1:] + [dentro, pts[0]]))
-    if area > 0:
-        return f"M{f(pts[0])}C{f(pts[1])} {f(pts[2])} {f(pts[3])}C{f(pts[4])} {f(pts[5])} {f(pts[6])}L{f(dentro)}Z"
-    return f"M{f(pts[0])}L{f(dentro)}L{f(pts[6])}C{f(pts[5])} {f(pts[4])} {f(pts[3])}C{f(pts[2])} {f(pts[1])} {f(pts[0])}Z"
+    if meio is None:
+        return _mecha(pts, dentro)
+    vira = _vira(meio)
+    return _mecha(pts, dentro) + _mecha([vira(q) for q in pts], vira(dentro))
 
 
-def pelo(pontos, *trechos, fechado=True, so_mechas=False):
+def pelo(pontos, *trechos, fechado=True, so_mechas=False, meio=None):
     """
     Contorno liso com mechas em alguns trechos, num caminho só.
     trecho = (do ponto, ao ponto, quantas, comprido, alto, semente): do ponto maior ao menor, penteia no contrário.
+    Com [meio], cada mecha se repete do outro lado dele.
     """
     fio = Fio(pontos, fechado)
     d = "" if so_mechas else forma(pontos if fio.fora > 0 else pontos[::-1])
@@ -124,9 +139,9 @@ def pelo(pontos, *trechos, fechado=True, so_mechas=False):
             t = min(1, max(0, t))
             # Uma grande, uma pequena, uma média: tamanhos iguais em fila parecem serra.
             porte = (1, .55, .8, .45, .9)[(i + semente) % 5] * sorte.uniform(.88, 1.12)
-            meio = .5 + .5 * math.sin(math.pi * min(1, max(0, .08 + .84 * t)))
+            cheio = .5 + .5 * math.sin(math.pi * min(1, max(0, .08 + .84 * t)))
             l = comprido * (.55 + .45 * porte)
-            d += tufo(fio, s0 + (s1 - s0) * t - rumo * l * .5, l, alto * porte * meio, rumo, sorte.uniform(.3, .46), sorte.uniform(-.1, .18))
+            d += tufo(fio, s0 + (s1 - s0) * t - rumo * l * .5, l, alto * porte * cheio, rumo, sorte.uniform(.3, .46), sorte.uniform(-.1, .18), meio)
     return d
 
 
@@ -142,20 +157,23 @@ def fios(lista):
     return d
 
 
-def franja(contorno, dentes):
+def franja(contorno, dentes, meio=None):
     """
     Uma camada de pelo comprido: [contorno] é o alto, da esquerda para a direita; [dentes] desce mecha por mecha,
-    da direita para a esquerda, cada uma como (ponta, volta).
+    da direita para a esquerda, cada uma como (ponta, volta). Com [meio], os dentes vão só até a ponta do meio, que não
+    tem volta, e o lado de lá é igual.
     """
-    curvas = suave(contorno, False)
-    d = caminho(curvas, False)
+    curvas = []
     x, y = contorno[-1]
-    f = lambda px, py: f"{_n(px)},{_n(py)}"
-    for (px, py), (vx, vy) in dentes:
-        d += f"C{f(x + (x - px) * .12, y + (py - y) * .5)} {f(px + (x - px) * .42, py - (py - y) * .2)} {f(px, py)}"
-        d += f"C{f(px + (vx - px) * .06, py + (vy - py) * .5)} {f(vx + (px - vx) * .18, vy + (py - vy) * .34)} {f(vx, vy)}"
-        x, y = vx, vy
-    return d + "Z"
+    for (px, py), volta in dentes:
+        curvas.append(((x, y), (x + (x - px) * .12, y + (py - y) * .5), (px + (x - px) * .42, py - (py - y) * .2), (px, py)))
+        if volta:
+            vx, vy = volta
+            curvas.append(((px, py), (px + (vx - px) * .06, py + (vy - py) * .5), (vx + (px - vx) * .18, vy + (py - vy) * .34), volta))
+            x, y = volta
+    if meio is not None:
+        curvas += [tuple(map(_vira(meio), c[::-1])) for c in curvas[::-1]]
+    return caminho(suave(contorno, False) + curvas)
 
 
 def fita(pontos, largura):
@@ -192,8 +210,11 @@ def _dentro(area, x, y):
     return dentro
 
 
-def riscos(contorno, guias, passo, comprido, largo, semente):
-    """Poucas mechas soltas dentro do contorno, no rumo das guias: afinam nas duas pontas e curvam para o mesmo lado que as vizinhas."""
+def riscos(contorno, guias, passo, comprido, largo, semente, meio=None):
+    """
+    Poucas mechas soltas dentro do contorno, no rumo das guias: afinam nas duas pontas e curvam para o mesmo lado que as
+    vizinhas. Com [meio], só as da esquerda valem, e se repetem do outro lado.
+    """
     sorte = random.Random(semente)
     area = _amostras(suave(contorno), 6)
     xs, ys = [p[0] for p in area], [p[1] for p in area]
@@ -205,13 +226,15 @@ def riscos(contorno, guias, passo, comprido, largo, semente):
             px, py = x + sorte.uniform(-.25, .25) * passo, y + sorte.uniform(-.25, .25) * passo
             porte = (1, .6, .85)[(len(lista) + semente) % 3] * sorte.uniform(.9, 1.1)
             x += passo
-            if not _dentro(area, px, py):
+            if not _dentro(area, px, py) or meio is not None and px > meio - passo / 4:
                 continue
             ux, uy = _rumo(guias, px, py)
             c = comprido * porte / 2
             vira = .3 * c * math.sin(px / 70 + py / 55 + semente)
             m = lambda t, n: (px + ux * c * t - uy * n, py + uy * c * t + ux * n)
-            lista.append((m(-1, vira * .5), m(0, -vira * .5), m(1, vira * .5), largo * (.4 + .6 * porte)))
+            risco = [m(-1, vira * .5), m(0, -vira * .5), m(1, vira * .5)]
+            for r in [risco] if meio is None else [risco, map(_vira(meio), risco)]:
+                lista.append((*r, largo * (.4 + .6 * porte)))
         y += passo * .8
         linha += 1
     return fios(lista)

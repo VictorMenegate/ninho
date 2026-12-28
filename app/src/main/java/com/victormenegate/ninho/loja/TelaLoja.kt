@@ -48,9 +48,6 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -79,6 +76,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.Manias
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.brincar.lembrarAgora
 import com.victormenegate.ninho.filhote.casa.Cenario
@@ -107,7 +105,6 @@ import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
-import com.victormenegate.ninho.tela.pecas.sombra
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -276,11 +273,6 @@ private fun Palco(
     // Sobra em cima para o chapéu, que passa do quadro dele, e para o pulo.
     val lado = min(pe / (CHAO + .06f), maxWidth)
     Cenario(imagem(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            sombra(Offset(size.width / 2, (pe - lado * .008f).toPx()), lado.toPx() * .62f)
-        },
-    )
     val comida = prova.item?.let(contrato::item)?.takeIf { it.tipo == TipoDeItem.COMIDA }
 
     // Atrás dele, para o papel picado não tapar a roupa nova.
@@ -299,6 +291,7 @@ private fun Palco(
         vestidoNoPalco(prova, filhote, contrato),
         vez = compras,
         segurando = comida?.id,
+        chao = NO_CHAO,
     ) { pulando = false }
 
     // O que a comida enche, com as figuras dos medidores da casa.

@@ -249,7 +249,7 @@ internal fun CaboConteudo(
             }
         }
 
-        // ---- neve caindo e sombra ----
+        // ---- neve caindo ----
         if (acabou && bateu) ConfeteNoFundo()
         Spacer(
             Modifier.fillMaxSize().drawBehind {
@@ -258,7 +258,6 @@ internal fun CaboConteudo(
                     val y = (relogio * (.05f + .05f * f) + f * 7) % 1
                     drawCircle(Color.White, (2 + 3 * f).dp.toPx(), Offset(((i * .381f) % 1 + .02f * sin(relogio + i)) * size.width, y * size.height), alpha = .8f)
                 }
-                sombra(peDele() - Offset(0f, u * CAO * .008f), u * CAO * .66f)
             },
         )
 
@@ -286,10 +285,11 @@ internal fun CaboConteudo(
             val k = (cabo.tempo - cabo.trecho.de) / (cabo.trecho.ate - cabo.trecho.de)
             return Offset(tela.width * (-.1f + 1.2f * k), tela.height * PE_Y - u * CAO * (.9f + .06f * sin(k * 13)))
         }
+        fun saltinho() = if (corrida() == null) 0f else abs(sin(cabo.desdeOFim * 13f)) * .06f
         FilhoteAnimado(
             animacao,
             Modifier.pisando(with(densidade) { (u * CAO).toDp() }, ::peDele) {
-                if (corrida() != null) translationY -= abs(sin(cabo.desdeOFim * 13f)) * size.height * .06f
+                translationY -= saltinho() * size.height
                 // Cai sentado: achata e volta.
                 val tombo = if (cabo.vencedor == Vencedor.PESSOA) (1 - cabo.desdeOFim / .35f).coerceAtLeast(0f) else 0f
                 scaleX = 1 + .16f * tombo
@@ -300,6 +300,7 @@ internal fun CaboConteudo(
             quantas,
             olhar = { if (cabo.momento == MomentoDoCabo.DISTRAIDO) (passaro() - cabecaDele()).let { it / it.getDistance().coerceAtLeast(1f) * 1.4f } else Offset.Zero },
             boca = boca,
+            chao = ::saltinho,
         )
 
         // ---- corda, mão, passarinho e a neve em que se cai ----

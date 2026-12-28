@@ -20,15 +20,13 @@ enum class PoseDaFoto(
     val trecho: ClosedFloatingPointRange<Float>?,
     /** Onde fica a cabeça, em fração do quadro dele: ela nunca sai da foto. */
     val cabeca: Float,
-    /** A largura da sombra no chão, em fração do quadro. */
-    val sombra: Float,
 ) {
-    SENTADO("Sentado", Animacao.PARADO, 0f, null, .35f, .56f),
-    CONTENTE("Contente", Animacao.FELIZ, .25f, null, .33f, .56f),
-    PATA("Dá a pata", Animacao.PATA, .41f, 0.4f..0.62f, .35f, .56f),
-    DEITADO("Deitado", Animacao.DEITAR, .5f, 0.32f..0.68f, .63f, .7f),
-    PULANDO("Pulando", Animacao.PULO, .49f, 0.42f..0.56f, .26f, .4f),
-    DORMINDO("Dormindo", Animacao.DORMINDO, 0f, null, .67f, .7f),
+    SENTADO("Sentado", Animacao.PARADO, 0f, null, .4f),
+    CONTENTE("Contente", Animacao.FELIZ, .25f, null, .38f),
+    PATA("Dá a pata", Animacao.PATA, .41f, 0.4f..0.62f, .4f),
+    DEITADO("Deitado", Animacao.DEITAR, .5f, 0.32f..0.68f, .63f),
+    PULANDO("Pulando", Animacao.PULO, .49f, 0.42f..0.56f, .31f),
+    DORMINDO("Dormindo", Animacao.DORMINDO, 0f, null, .67f),
     ;
 
     fun outra(): PoseDaFoto = entries[(ordinal + 1) % entries.size]
@@ -54,7 +52,7 @@ private const val MAIOR = 2.6f
 private const val FUNDO_DO_CHAO = .73f
 
 /** Do meio da cabeça ao alto do que ele usa nela, em fração do quadro dele, na pose em que mais sobe. */
-private val ALTURAS = mapOf("flor" to .23f, "laco" to .26f, "coroa" to .34f, "festa" to .37f, "gorro" to .4f)
+private val ALTURAS = mapOf("flor" to .23f, "laco" to .26f, "coroa" to .33f, "festa" to .37f, "gorro" to .4f)
 
 /** O espaço que a foto guarda acima da cabeça dele. Um chapéu ainda sem medida ganha o do mais alto. */
 fun alturaDoChapeu(vestindo: Map<Lugar, String>): Float = vestindo[Lugar.CABECA]?.let { ALTURAS[it] ?: ALTURAS.values.max() } ?: 0f

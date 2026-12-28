@@ -117,6 +117,7 @@ internal class Lado(val s: Int, l: String) {
     val sola = "sola_$l"
     val perna = "perna_$l"
     val coxa = "coxa_$l"
+    val pe = "pe_$l"
     val mao = "mao_$l"
     val tras = "tras_$l"
     val orelha = "orelha_$l"
@@ -257,11 +258,30 @@ private val feliz = Encenacao(1.2f, true) { t ->
         y = -11 * alto
         graus = -7f * l.s * alto
     }
-    this["coxa"].y = -5 * alto
+    for (l in LADOS) this[l.coxa].y = -5 * alto
     this["rabo"].graus = 25 * onda(t, 4)
     this["queixo"].sy = 1 + .1f * alto
     orelhas(4f)
     olhos("contente")
+}
+
+/** Com o recado na boca: dois pulinhos para chamar, e depois ele espera abanando o rabo, a cabeça de um lado para o outro. */
+private val chamar = Encenacao(2.6f, true) { t ->
+    val pula = janela(t, 0f, .5f, .04f)
+    val p = (t * 4).mod(1f)
+    val alto = arco(p, .22f, .80f) * pula
+    this["tudo"].y = -44 * alto
+    esmagar(1.3f * pulinho.em(p) * pula)
+    this["cabeca"].y = -5 * alto + 9 * janela((p + .18f).mod(1f), 0f, .44f, .2f) * pula
+    for (l in LADOS) with(this[l.braco]) {
+        y = -16 * alto
+        graus = -13f * l.s * alto
+    }
+    for (l in LADOS) this[l.coxa].y = -8 * alto
+    this["tronco"].graus = 2.2f * vaivem(t, .5f, 1f, 3)
+    this["cabeca"].graus = 7 * vaivem(t, .5f, 1f, 1)
+    this["rabo"].graus = 27 * onda(t, 9)
+    orelhas(5 * janela(t, 0f, .98f, .06f))
 }
 
 private val tristeOlho = Trilha(.08f, 0f, .15f, -5f, .33f, -5f, .42f, 4f, .60f, 4f, .72f, 0f)
@@ -366,8 +386,8 @@ private val carinho = Encenacao(3.2f, true) { t ->
     this["rabo"].graus = 18 * onda(t, 5)
     val coceira = janela(t, .10f, .42f, .06f) + .7f * janela(t, .60f, .90f, .06f)
     val treme = max(0f, onda(t, 22))
-    this["coxa"].y = -5 * treme * coceira
-    this["coxa"].graus = 2.5f * treme * coceira
+    this["coxa_e"].y = -5 * treme * coceira
+    this["coxa_e"].graus = 2.5f * treme * coceira
     this["braco_d"].y = -4 * max(0f, onda(t, 22, .3f)) * coceira
 }
 
@@ -508,7 +528,7 @@ private val pulo = Encenacao(1.1f, false) { t ->
         graus = -24f * l.s * abre
         y = -16 * abre
     }
-    this["coxa"].y = -9 * abre
+    for (l in LADOS) this[l.coxa].y = -9 * abre
     this["rabo"].graus = 14 * vaivem(t, .03f, .36f, 3, .08f) + 30 * abre
     this["queixo"].sy = 1 + .1f * abre
     for (l in LADOS) this[l.pupila].y = -4 * janela(t, .06f, .38f, .08f)
@@ -685,9 +705,9 @@ private val rolar = Encenacao(3.2f, false, Corpos(Corpo.FRENTE, .08f to Corpo.DE
     val barriga = max(vira, .26f * min(1f, inclina / 8))
     this["barriga"].alfa = if (barriga > 0) 1f else 0f
     this["barriga"].sy = barriga
-    this["pe"].alfa = (1 - 3 * vira).coerceAtLeast(0f)
     val rema = onda(t, 11) * deCostas
     for (l in LADOS) {
+        this[l.pe].alfa = (1 - 3 * vira).coerceAtLeast(0f)
         with(this[l.sola]) {
             alfa = if (vira > .05f) 1f else 0f
             y = -150 * (1 - vira)
@@ -834,6 +854,7 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.DESCANSAR -> descansar
     Animacao.OFEGAR -> ofegar
     Animacao.SAPATEAR -> sapatear
+    Animacao.CHAMAR -> chamar
     Animacao.CARETA -> careta
     Animacao.DANCAR -> dancar
     Animacao.PASSO_E -> passoE

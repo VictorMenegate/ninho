@@ -38,7 +38,7 @@ enum class Animacao(val id: String) {
     ESPIAR("espiar"), INCLINAR("inclinar"), BOCEJAR("bocejar"), COCAR("cocar"), LAMBER("lamber"), LINGUINHA("linguinha"),
     FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
-    CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
+    CHAMAR("chamar"), CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -78,12 +78,15 @@ private class Saida(val corpo: Corpo, val pose: Pose, val vira: Boolean, fazia: 
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
 const val CHAO = .92f
 
+/** Com as patas no lugar, sem ninguém o erguer. */
+val NO_CHAO: () -> Float = { 0f }
+
 /** Meio da boca, em fração do quadro, com ele sentado de frente. */
-val BOCA = Offset(.556f, .434f)
+val BOCA = Offset(.521f, .505f)
 
 /** A que altura ficam o alto e o meio da cabeça dele sentado de frente, em fração do quadro. */
-const val ALTO_DELE = .16f
-const val CABECA_DELE = .35f
+const val ALTO_DELE = .222f
+const val CABECA_DELE = .406f
 
 /** Acompanha a boca enquanto ele se mexe: passe um destes ao [FilhoteAnimado] e leia [onde] ao desenhar. */
 class PontoDaBoca {
@@ -97,7 +100,8 @@ class PontoDaBoca {
  * eixo, [rabo] quantos graus somar ao rabo e [atencao], de 0 a 1, o quanto ele percebeu alguém: os três são lidos a cada
  * quadro. [segurando] é o objeto que ele carrega na boca ("bolinha", "corda"). Com [trecho] ele fica indo e vindo só
  * naquele pedaço da animação, sem acabar: é como segura uma pose. Com [tempo] quem diz o ponto da volta, de 0 a 1, é quem
- * chama: é como dança no passo de uma música.
+ * chama: é como dança no passo de uma música. Com [chao] ele pisa em algum lugar e faz sombra: use [NO_CHAO] ou, se quem
+ * chama o ergue do chão, diga quanto, em fração do quadro.
  */
 @Composable
 fun FilhoteAnimado(
@@ -112,6 +116,7 @@ fun FilhoteAnimado(
     atencao: () -> Float = { 0f },
     trecho: ClosedFloatingPointRange<Float>? = null,
     tempo: (() -> Float)? = null,
+    chao: (() -> Float)? = null,
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
@@ -164,7 +169,7 @@ fun FilhoteAnimado(
     fun acharBoca(corpo: Corpo) {
         // De costas não há rosto: a boca fica do outro lado da cabeça.
         val osso = if (corpo == Corpo.COSTAS) "cabeca" else "rosto"
-        if (boca != null) boca.onde = naTela.bonecos[corpo.ordinal].ponto(vista(corpo), osso, NA_BOCA.x, NA_BOCA.y)
+        if (boca != null) boca.onde = naTela.bonecos[corpo.ordinal].ponto(vista(corpo), osso, meioDaBoca(corpo), ALTURA_DA_BOCA)
     }
     var quadro by remember { mutableLongStateOf(0L) }
     fun balancar(agora: Long) {
@@ -207,7 +212,9 @@ fun FilhoteAnimado(
             // As molas não são estado do Compose: é o quadro que manda desenhar de novo.
             quadro
             val corpo = posar()
-            drawIntoCanvas { naTela.bonecos[corpo.ordinal].desenhar(it.nativeCanvas, size.width, vista(corpo), roupas.getValue(corpo)) }
+            drawIntoCanvas {
+                naTela.bonecos[corpo.ordinal].desenhar(it.nativeCanvas, size.width, vista(corpo), roupas.getValue(corpo), chao = chao?.invoke())
+            }
         },
     )
 }
@@ -216,7 +223,10 @@ fun FilhoteAnimado(
 private fun ClosedFloatingPointRange<Float>?.em(voltas: Float): Float =
     if (this == null) 0f else (start + endInclusive) / 2 + (endInclusive - start) / 2 * sin(voltas * 2 * PI).toFloat()
 
-/** Um quadro dele direto em [tela], num quadrado de [lado] a partir do canto. O chapéu e o pulo podem passar do quadrado. */
+/**
+ * Um quadro dele direto em [tela], num quadrado de [lado] a partir do canto, com ou sem [sombra]. O chapéu e o pulo podem
+ * passar do quadrado.
+ */
 fun desenharFilhote(
     contexto: Context,
     tela: Canvas,
@@ -225,12 +235,13 @@ fun desenharFilhote(
     lado: Float,
     t: Float = 0f,
     segurando: String? = null,
+    sombra: Boolean = false,
 ) {
     val cena = encenar(animacao)
     val corpo = cena.corpo(t)
     val boneco = Boneco.de(contexto, corpo)
     val pose = boneco.novaPose().apply { montar(cena, t, Offset.Zero) }
-    boneco.desenhar(tela, lado, pose, roupasDe(contexto, corpo, vestindo, segurando))
+    boneco.desenhar(tela, lado, pose, roupasDe(contexto, corpo, vestindo, segurando), chao = if (sombra) 0f else null)
 }
 
 /** Um quadro parado, para widget e aviso. */
@@ -241,11 +252,12 @@ fun retratoDoFilhote(
     lado: Int,
     t: Float = 0f,
     segurando: String? = null,
+    sombra: Boolean = false,
 ): Bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888).also {
     val tela = Canvas(it)
     // Com chapéu ele fica um pouco menor, com os pés no mesmo lugar, para o alto caber no quadro.
     if (vestindo[Lugar.CABECA] in ALTOS) tela.scale(.86f, .86f, lado / 2f, lado * CHAO)
-    desenharFilhote(contexto, tela, animacao, vestindo, lado.toFloat(), t, segurando)
+    desenharFilhote(contexto, tela, animacao, vestindo, lado.toFloat(), t, segurando, sombra)
 }
 
 private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
@@ -269,18 +281,20 @@ internal val PUPILAS = arrayOf("pupila_e", "pupila_d")
 
 private class Caimento(val x: Float, val y: Float, val largura: Float, val graus: Float = 0f)
 
-/** Entre os dentes, na cabeça em pé. */
-private val NA_BOCA = Offset(384f, 274f)
+/** Entre os dentes, na cabeça em pé: de lado o focinho sai para a direita. */
+private const val ALTURA_DA_BOCA = 274f
+private fun meioDaBoca(corpo: Corpo) = if (corpo == Corpo.PERFIL) 384f else MEIO_DA_CABECA
+
 private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f)
 
 /** Medidas na cabeça em pé; servem para todos os corpos. De costas é a mesma cabeça, com o lado trocado. */
 private val NA_CABECA = mapOf(
     "flor" to Caimento(286f, 92f, 96f, -14f),
     "laco" to Caimento(430f, 84f, 132f, 14f),
-    "festa" to Caimento(372f, 14f, 156f, 3f),
-    "gorro" to Caimento(364f, 34f, 262f),
-    "coroa" to Caimento(366f, 40f, 170f),
-    "oculos" to Caimento(362f, 172f, 200f),
+    "festa" to Caimento(361f, 14f, 156f),
+    "gorro" to Caimento(361f, 34f, 262f),
+    "coroa" to Caimento(361f, 40f, 170f),
+    "oculos" to Caimento(361f, 172f, 200f),
 )
 
 private val ALTOS = setOf("festa", "gorro", "coroa")
@@ -293,11 +307,11 @@ private const val MEIO_DA_CABECA = 361f
 fun altoDele(vestindo: Map<Lugar, String>) = if (vestindo[Lugar.CABECA] in ALTOS) 0f else ALTO_DELE
 
 private val NO_PESCOCO = mapOf(
-    Corpo.FRENTE to Caimento(342f, 350f, 290f),
+    Corpo.FRENTE to Caimento(347f, 396f, 290f),
     Corpo.PERFIL to Caimento(536f, 428f, 240f, -10f),
-    Corpo.DEITADO to Caimento(388f, 592f, 290f),
-    Corpo.COSTAS to Caimento(335f, 419f, 250f),
-    Corpo.VINDO to Caimento(335f, 420f, 262f),
+    Corpo.DEITADO to Caimento(350f, 578f, 290f),
+    Corpo.COSTAS to Caimento(335f, 409f, 268f),
+    Corpo.VINDO to Caimento(347f, 354f, 290f),
 )
 
 /**
@@ -343,5 +357,5 @@ private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, Strin
         val c = NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
         add(RoupaPosta(imagem, "cabeca", if (deCostas) 2 * MEIO_DA_CABECA - c.x else c.x, c.y, c.largura, if (deCostas) -c.graus else c.graus))
     }
-    if (segurando != null && !deCostas) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", NA_BOCA.x, NA_BOCA.y, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
+    if (segurando != null && !deCostas) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", meioDaBoca(corpo), ALTURA_DA_BOCA, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
 }

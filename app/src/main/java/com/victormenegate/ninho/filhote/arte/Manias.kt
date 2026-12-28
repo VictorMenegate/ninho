@@ -149,7 +149,7 @@ internal val cocar = Encenacao(3f, false) { t ->
     this["orelha_e"].graus = 10 * vai + 15 * max(0f, onda(t, 19, .32f)) * coca
     this["orelha_d"].graus = -5 * vai
     // A perna de trás bate junto, à toa.
-    this["coxa"].y = -4 * max(0f, onda(t, 19, .5f)) * coca
+    this["coxa_e"].y = -4 * max(0f, onda(t, 19, .5f)) * coca
     olhos("contente", janela(t, .16f, .96f, .05f))
 }
 
@@ -292,9 +292,11 @@ internal val rodar = Encenacao(2.6f, false, corpoNaVolta) { t ->
     esmagar(.07f * prepara + .09f * janela(t, .77f, .9f, .05f) - .03f * janela(t, .87f, .98f, .05f))
     this["tudo"].y = -15 * abs(passada) * corre
     for (perna in PERNAS) this[perna].graus = -4 + 30 * onda(graus / 180, 1, if (perna.startsWith("frente")) 0f else .5f) * corre
-    this["tronco"].graus = -3 * prepara + 4 * corre
+    val espelhado = quarto(graus) % 4 == 3
+    // Pende para onde corre.
+    this["tronco"].graus = -3 * prepara + 4 * corre * onda(graus / 360) * if (espelhado) -1 else 1
     this["rabo"].graus = 9 * onda(t, 3) * (1 - corre) + 24 * onda(graus / 120) * corre
-    girar(corpoNaVolta(t), graus, graus - quarto(graus) * 90, quarto(graus) % 4 == 3, corre)
+    girar(corpoNaVolta(t), graus, graus - quarto(graus) * 90, espelhado, corre)
     // Primeiro olha o rabo; depois, tonto, a cabeça ainda dá a volta sozinha.
     val tonto = (1 - rampa(t, .84f, .99f)) * rampa(t, .8f, .86f)
     this["cabeca"].graus += -10 * prepara + 7 * onda((t - .8f) / .13f) * tonto

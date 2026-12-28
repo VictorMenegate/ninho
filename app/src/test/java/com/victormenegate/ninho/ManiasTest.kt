@@ -67,7 +67,8 @@ class ManiasTest : Fotos() {
         assertEquals(Animacao.SAPATEAR, mania.value)
         passar(1_900)
         assertNull(mania.value)
-        passar(3_300)
+        // O descanso é sorteado, de 1,6 a 4 segundos.
+        repeat(42) { if (mania.value == null) passar(100) }
         val outra = mania.value
         assertTrue("$outra", outra in Manias.SENTADO)
     }

@@ -93,6 +93,7 @@ import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.Balao
 import com.victormenegate.ninho.filhote.casa.CamadaDe
@@ -348,12 +349,6 @@ private fun Cacada(
         return lerp(sentado, Offset(tela.width * .22f, tela.height * .83f), lateral) to (e + (1 - e) * c.perto) * (1 - .24f * lateral)
     }
     val ele = @Composable {
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                val (pe, tamanho) = lugarDele(caca())
-                sombra(pe - Offset(0f, lado * tamanho * .01f), lado * .62f * tamanho)
-            },
-        )
         FilhoteAnimado(
             animacao,
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(Dp(lado / densidade.density)).graphicsLayer {
@@ -372,6 +367,7 @@ private fun Cacada(
                 if (caca().etapa == EtapaDoTesouro.CAVANDO) Offset((onde.x - quintal.cova.x) / (u * .4f), 1f) else Offset.Zero
             },
             rabo = { if (caca().etapa == EtapaDoTesouro.FAREJANDO) sin(rabo) * (8 + 20 * caca().calor) else 0f },
+            chao = { abs(sin(lateral * PI.toFloat())) * .26f },
         )
     }
     if (etapa != EtapaDoTesouro.ABERTO) ele()
@@ -638,7 +634,6 @@ private fun JaAchou(
             val pe = Offset(tela.width * .68f, tela.height * .8f)
             sombra(pe, lado * .84f)
             desenharFigura(aberto, pe - Offset(0f, lado * .44f), lado)
-            sombra(Offset(tela.width * .28f, tela.height * .816f), u * .36f)
         },
     )
     val lado = u * .58f
@@ -649,6 +644,7 @@ private fun JaAchou(
             translationY = tela.height * .82f - size.height * CHAO
         },
         vestindo,
+        chao = NO_CHAO,
     )
     val cor = tesouro?.let { s.corDe(it.quem) } ?: paleta
     val baixa = tela.height / densidade.density < 720

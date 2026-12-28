@@ -32,11 +32,11 @@ private class Porte(
     val encolhido: Float = .86f,
 )
 
-private val FRENTE = Porte(359f, 345f, -14f, 367f, 331f, 372f, 400f)
+private val FRENTE = Porte(340f, 396f, 0f, 347f, 347f, 410f, 400f)
 private val PERFIL = Porte(499f, 374f, -6f, 455f, 304f, 494f, 398f, encolhido = 1f)
-private val DEITADO = Porte(380f, 568f, 0f, 390f, 350f, 474f, 223f)
-private val COSTAS = Porte(336f, 410f, 0f, 336f, 336f, 255f, 316f, .974f)
-private val VINDO = Porte(333f, 414f, -6f, 336f, 336f, 262f, 316f)
+private val DEITADO = Porte(344f, 568f, 0f, 350f, 350f, 478f, 222f)
+private val COSTAS = Porte(335f, 358f, 0f, 335f, 335f, 296f, 367f, .974f, encolhido = 1f)
+private val VINDO = Porte(329f, 360f, 0f, 335f, 335f, 309f, 368f)
 
 private fun porte(c: Corpo) = when (c) {
     Corpo.FRENTE -> FRENTE
@@ -115,8 +115,8 @@ private const val MERGULHO = 12f
 private const val PENDE = 5f
 
 /** O caminho da cabeça em volta do meio dele, quando ele gira de pé: de frente e de costas no meio, de lado a esta distância. */
-private const val MEIO_DA_VOLTA = 344f
-private const val RAIO_DA_VOLTA = 154f
+private const val MEIO_DA_VOLTA = 339f
+private const val RAIO_DA_VOLTA = 160f
 
 /**
  * Girando sem sair do lugar, virado [graus] para a direita. [falta] são os graus que passaram do quarto de volta em que
@@ -134,7 +134,7 @@ internal fun Pose.girar(eu: Corpo, graus: Float, falta: Float, espelhado: Boolea
         x += foi / p.encolhido
         this.sx *= sx
     }
-    val cabecaX = MEIO_DA_VOLTA + RAIO_DA_VOLTA * sin(r) + 14 * cos(r)
+    val cabecaX = MEIO_DA_VOLTA + RAIO_DA_VOLTA * sin(r) + 4 * cos(r)
     val cabecaY = FRENTE.cabecaY + (PERFIL.cabecaY - FRENTE.cabecaY) * empe
     levarCabeca(p, sx, 1f, foi, cabecaX - p.cabecaX, cabecaY - p.cabecaY)
 }

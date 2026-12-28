@@ -260,14 +260,11 @@ internal fun DancaConteudo(
 
         // ---- palco ----
         val temPalco = jeito != null
-        Spacer(
+        if (temPalco) Spacer(
             Modifier.fillMaxSize().drawBehind {
-                if (temPalco) {
-                    val t = tempo()
-                    luzes(t, pe(), cao, luz)
-                    lampadas(t, danca?.let { if (it.acabou) ACENDE else it.seguidas } ?: 0, pe(), cao)
-                }
-                sombra(pe() - Offset(0f, cao * .01f), cao * .62f)
+                val t = tempo()
+                luzes(t, pe(), cao, luz)
+                lampadas(t, danca?.let { if (it.acabou) ACENDE else it.seguidas } ?: 0, pe(), cao)
             },
         )
         if (fim != null) ConfeteNoFundo()
@@ -284,11 +281,12 @@ internal fun DancaConteudo(
                 else -> Animacao.FELIZ
             },
             // A pose é o alto de um passo: sem descer, ele ficaria parado no ar.
-            Modifier.pisando(with(densidade) { cao.toDp() }, ::pe) { if (posando) translationY += size.height * .028f },
+            Modifier.pisando(with(densidade) { cao.toDp() }, ::pe) { if (posando) translationY += size.height * ALTO_DO_PASSO },
             filhote.vestindo,
             feitas,
             trecho = if (posando) POSE else null,
             tempo = if (dancando && agoraFaz == null) ({ tempo() / COMPASSO_S }) else null,
+            chao = { if (posando) -ALTO_DO_PASSO else 0f },
             aoAcabar = { faz = null },
         )
 
@@ -380,6 +378,9 @@ private const val POSE_MS = 2_400L
 
 /** O pedaço do passo da esquerda em que a pata está lá no alto. */
 private val POSE = .36f..0.56f
+
+/** Quanto ele sai do chão no alto de um passo, em fração do quadro. */
+private const val ALTO_DO_PASSO = .028f
 
 /** Os dois jeitos, cada um com o recorde dele. */
 @Composable

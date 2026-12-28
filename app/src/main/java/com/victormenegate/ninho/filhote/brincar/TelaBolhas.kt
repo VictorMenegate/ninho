@@ -52,6 +52,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.desenharFigura
@@ -220,20 +221,20 @@ internal fun BolhasConteudo(
             }
         }
 
-        // ---- sombra: encolhe quando ele sobe ----
         val fim by remember { derivedStateOf { jogo.pontos.takeIf { jogo.acabou } } }
         val acabou = fim != null
         if (acabou && bateu) ConfeteNoFundo()
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                val perto = (1 - jogo.h * .55f).coerceIn(.35f, 1f)
-                sombra(naTela(jogo.x, jogo.h.coerceAtMost(0f)) - Offset(0f, campo * CAO * .01f), campo * CAO * .62f * perto, perto)
-            },
-        )
 
         // ---- ele: por trás das bolhas, que são o que o dedo procura ----
         CamadaDe(patio.atras, Modifier.fillMaxSize())
         val voando by remember { derivedStateOf { jogo.voando } }
+        // No ar ele gira, e a sombra fica no chão.
+        if (voando) Spacer(
+            Modifier.fillMaxSize().drawBehind {
+                val perto = (1 - jogo.h * .55f).coerceIn(.35f, 1f)
+                sombra(naTela(jogo.x, .022f * CAO), campo * CAO * .62f * perto, perto)
+            },
+        )
         val latindo by remember { derivedStateOf { jogo.latindo } }
         FilhoteAnimado(
             if (acabou) Animacao.FELIZ else if (voando) Animacao.CORRENDO else if (latindo) Animacao.LATIR else Animacao.PARADO,
@@ -253,6 +254,7 @@ internal fun BolhasConteudo(
                 else (naTela(b.ondeX, b.h) - naTela(jogo.x, (CHAO - CABECA_DELE) * CAO)).let { it / it.getDistance().coerceAtLeast(campo * .3f) }
             },
             trecho = if (voando && !acabou) NO_SALTO else null,
+            chao = NO_CHAO.takeIf { !voando },
             aoAcabar = { if (jogo.latindo) latidos++ },
         )
 

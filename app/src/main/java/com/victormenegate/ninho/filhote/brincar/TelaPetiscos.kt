@@ -49,6 +49,7 @@ import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Particulas
@@ -236,7 +237,6 @@ internal fun PetiscosConteudo(
                 for (c in jogo.caindo) if (c.noChao == 0f && c.espera == 0f) {
                     sombra(naTela(c.x, 0f), campo * PETISCO * c.qual.tamanho * (.4f + .5f * c.andou), .25f + .6f * c.andou)
                 }
-                sombra(peDele() - Offset(0f, campo * CAO * .01f), campo * CAO * .6f)
             },
         )
 
@@ -269,6 +269,7 @@ internal fun PetiscosConteudo(
                 else (naTela(c.ondeX, c.h(jogo.alto)) - naTela(jogo.x, (CHAO - CABECA_DELE) * CAO)).let { it / it.getDistance().coerceAtLeast(campo * .3f) }
             },
             boca = boca,
+            chao = NO_CHAO,
             aoAcabar = { if (jogo.acabou) rolou = true },
         )
 

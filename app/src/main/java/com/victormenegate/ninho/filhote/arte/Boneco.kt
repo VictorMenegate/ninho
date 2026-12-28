@@ -13,11 +13,21 @@ import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.toColorInt
+import com.victormenegate.ninho.tela.pecas.PISADA
+import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** A que altura do chão, em fração do quadro, uma sola já não faz sombra própria. */
+private const val DESCOLA = .05f
+
+/** Quanto a cabeça desce, em fração do quadro, até a sombra dela no pescoço começar a sumir e até sumir de vez. */
+private const val DESCOBRE = .02f
+private const val DESCOBERTO = .11f
 
 /** Quanto um osso saiu do repouso. O giro e a escala acontecem em volta do pivô dele. */
 class Junta(var x: Float = 0f, var y: Float = 0f, var graus: Float = 0f, var sx: Float = 1f, var sy: Float = 1f, var alfa: Float = 1f) {
@@ -118,6 +128,14 @@ class Boneco(json: JSONObject) {
         @Volatile var figura: Figura? = null
     }
 
+    /** O ponto de [osso] que encosta no chão e a largura do que encosta. */
+    private class Sola(val osso: Osso, val x: Float, val y: Float, val largura: Float) {
+        /** Onde ela está agora e, em [chao], a altura em que ela pisa quando ele está em repouso: tudo em fração do quadro. */
+        var agoraX = 0f
+        var agoraY = 0f
+        var chao = 0f
+    }
+
     /** [caixa] é o lugar da imagem nas medidas do desenho. */
     private class Figura(val imagem: Bitmap, val caixa: RectF)
 
@@ -128,6 +146,14 @@ class Boneco(json: JSONObject) {
     private val pecas: List<Peca>
     private val depoisDoPescoco: Int
     private val repouso: Map<String, Junta>
+    private val solas: List<Sola>
+    private val cabeca: Osso
+    private val cabecaEmRepouso: Float
+
+    /** A sombra da cabeça, no corpo em que ela sai da frente do pescoço para ir ao chão. */
+    private val pescoco: Osso?
+    private val mundo = Matrix()
+    private val ponto = FloatArray(2)
 
     init {
         json.getJSONArray("quadro").let { quadroX = it.numero(0); quadroY = it.numero(1); lado = it.numero(2) }
@@ -162,6 +188,14 @@ class Boneco(json: JSONObject) {
             fun n(campo: String, padrao: Double) = j.optDouble(campo, padrao).toFloat()
             Junta(n("x", 0.0), n("y", 0.0), n("graus", 0.0), n("sx", 1.0), n("sy", 1.0), n("alfa", 1.0))
         }
+        solas = json.getJSONArray("solas").let { l -> List(l.length()) { l.getJSONArray(it) } }
+            .map { Sola(ossos.getValue(it.getString(0)), it.numero(1), it.numero(2), it.numero(3) / lado) }
+        articular(1f, novaPose())
+        acharSolas(1f)
+        for (s in solas) s.chao = s.agoraY
+        cabeca = ossos.getValue("cabeca")
+        cabecaEmRepouso = alturaDaCabeca(1f)
+        pescoco = ossos["pescoco"]
     }
 
     fun novaPose() = Pose(repouso).apply { repousar() }
@@ -191,8 +225,6 @@ class Boneco(json: JSONObject) {
 
     /** O arquivo guarda `#RRGGBBAA`, como na web; o Android lê `#AARRGGBB`. */
     private fun cor(hex: String) = (if (hex.length == 9) "#" + hex.substring(7) + hex.substring(1, 7) else hex).toColorInt()
-
-    private val mundo = Matrix()
 
     private fun articular(tamanho: Float, pose: Pose) {
         mundo.setScale(tamanho / lado, tamanho / lado)
@@ -227,6 +259,48 @@ class Boneco(json: JSONObject) {
         val p = floatArrayOf(x, y)
         ossos.getValue(osso).matriz.mapPoints(p)
         return Offset(p[0], p[1])
+    }
+
+    /** Onde ela se prende, em fração do quadro. */
+    private fun alturaDaCabeca(tamanho: Float): Float {
+        ponto[0] = cabeca.px
+        ponto[1] = cabeca.py
+        cabeca.matriz.mapPoints(ponto)
+        return ponto[1] / tamanho
+    }
+
+    private fun acharSolas(tamanho: Float) {
+        for (s in solas) {
+            ponto[0] = s.x
+            ponto[1] = s.y
+            s.osso.matriz.mapPoints(ponto)
+            s.agoraX = ponto[0] / tamanho
+            s.agoraY = ponto[1] / tamanho
+        }
+    }
+
+    /**
+     * A sombra dele, com os ossos já no lugar: uma larga e fraca, do corpo, e uma curta e escura colada em cada sola, que
+     * some quando ela sai do chão. É essa que o faz pisar: só com a larga ele parece solto no ar. O chão está [abaixo] do
+     * normal quando quem chama o ergueu.
+     */
+    private fun sombrear(tela: Canvas, tamanho: Float, abaixo: Float) {
+        acharSolas(tamanho)
+        var esquerda = 1f
+        var direita = 0f
+        var ar = 1f
+        for (s in solas) {
+            esquerda = min(esquerda, s.agoraX - s.largura / 2)
+            direita = max(direita, s.agoraX + s.largura / 2)
+            ar = min(ar, s.chao - s.agoraY + abaixo)
+        }
+        ar = ar.coerceAtLeast(0f)
+        val perto = (1 - 3 * ar).coerceAtLeast(.3f)
+        tela.sombra((esquerda + direita) / 2 * tamanho, (CHAO - .022f + abaixo) * tamanho, (1.1f * (direita - esquerda) + .1f) * (1 - ar) * tamanho, .8f * perto)
+        for (s in solas) {
+            val colada = 1 - (s.chao - s.agoraY + abaixo) / DESCOLA
+            if (colada > 0) tela.sombra(s.agoraX * tamanho, (s.chao + abaixo) * tamanho, s.largura * tamanho, colada.coerceAtMost(1f), PISADA)
+        }
     }
 
     /**
@@ -275,6 +349,7 @@ class Boneco(json: JSONObject) {
     /**
      * A roupa do pescoço entra atrás da cabeça ou, de costas, por cima da nuca; a da cabeça e a do rosto, por cima
      * de tudo. As figuras prontas só servem à tela: widget, aviso e figurinha saem dos traços, nítidos em qualquer tamanho.
+     * Com [chao], ele faz sombra: é quanto o chão está abaixo do normal, em fração do quadro.
      */
     @Synchronized
     fun desenhar(
@@ -283,8 +358,11 @@ class Boneco(json: JSONObject) {
         pose: Pose,
         roupas: List<RoupaPosta> = emptyList(),
         prontas: Boolean = tela.isHardwareAccelerated,
+        chao: Float? = null,
     ) {
         articular(tamanho, pose)
+        if (pescoco != null) pescoco.alfa *= 1 - rampa(alturaDaCabeca(tamanho) - cabecaEmRepouso, DESCOBRE, DESCOBERTO)
+        if (chao != null) sombrear(tela, tamanho, chao)
         pecas.forEachIndexed { i, p ->
             if (i == depoisDoPescoco) vestir(tela, roupas, noTronco = true)
             val alfa = p.osso.alfa

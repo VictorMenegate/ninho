@@ -62,6 +62,7 @@ import com.victormenegate.ninho.filhote.arte.ALTO_DELE
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
@@ -142,17 +143,13 @@ internal fun FilhoteNoPalco(
 ) {
     val lado = with(LocalDensity.current) { palco.lado.toDp() }
     val mania by lembrarMania(manias, livre = animacao == Animacao.PARADO)
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            sombra(palco.naTela(.5f, CHAO - .008f), palco.lado * .62f)
-        },
-    )
     FilhoteAnimado(
         mania ?: animacao,
         Modifier.offset { IntOffset(palco.canto.x.roundToInt(), palco.canto.y.roundToInt()) }.size(lado)
             .then(modifier).clearAndSetSemantics { contentDescription = nome },
         vestindo,
         vez,
+        chao = NO_CHAO,
         aoAcabar = { if (mania == null) aoAcabar() },
     )
 }

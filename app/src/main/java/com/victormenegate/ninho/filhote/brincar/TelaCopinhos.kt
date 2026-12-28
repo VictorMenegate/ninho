@@ -57,6 +57,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
@@ -226,12 +227,7 @@ internal fun CopinhosConteudo(
 
         // ---- ele, atrás dos copos ----
         if (fim != null && bateu) ConfeteNoFundo()
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                if (deOuro) feixes(cabeca, relogio * 20, .3f, Creme)
-                sombra(pe() - Offset(0f, cao * .01f), cao * .62f)
-            },
-        )
+        if (deOuro) Spacer(Modifier.fillMaxSize().drawBehind { feixes(cabeca, relogio * 20, .3f, Creme) })
         CamadaDe(patio.atras, Modifier.fillMaxSize())
         val animacao by remember {
             derivedStateOf {
@@ -269,6 +265,7 @@ internal fun CopinhosConteudo(
                 else (interesse() - cabeca).let { Offset(it.x / (mesa * .3f), it.y / (cao * .45f)) }
             },
             boca = boca,
+            chao = NO_CHAO,
         )
 
         // ---- copos: quem passa pela frente é desenhado por cima ----

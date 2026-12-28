@@ -19,7 +19,6 @@ import com.victormenegate.ninho.filhote.casa.HORIZONTE
 import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.pedido
 import com.victormenegate.ninho.tela.pecas.figuraDe
-import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -87,8 +86,7 @@ internal fun cena(
     // Deitado ele ocupa só a metade de baixo do quadro: o balão não precisa de folga.
     val folga = if (animacao == Animacao.DORMINDO) 0f else emCima * k
     val lado = min(largura * 1f, (pe - folga) / (CHAO - altoDele(vestindo))).roundToInt().coerceIn(1, MAIOR_LADO)
-    tela.sombra(largura / 2f, pe - lado * .008f, lado * if (animacao == Animacao.DORMINDO) .78f else .62f)
-    val filhote = retratoDoFilhote(contexto, animacao, vestindo, lado)
+    val filhote = retratoDoFilhote(contexto, animacao, vestindo, lado, sombra = true)
     tela.drawBitmap(filhote, (largura - lado) / 2f, pe - lado * CHAO, null)
     return saida
 }

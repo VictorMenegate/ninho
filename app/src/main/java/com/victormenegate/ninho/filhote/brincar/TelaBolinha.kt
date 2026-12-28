@@ -262,7 +262,6 @@ internal fun BolinhaConteudo(
                 acesoEm?.let { (onde, raio) -> if (aceso.value > 0) drawPath(campo.circulo(onde, raio), Color.White, alpha = .8f * aceso.value) }
 
                 sombra(campo.em(alvo), campo.u * BALDE * .62f * e * (1 - jogo.balde().h * 1.5f), .8f)
-                sombra(campo.em(jogo.caoX, jogo.caoZ, .006f), campo.u * CAO * .56f * escalaEm(jogo.caoZ) * (1 - salto()))
                 if (!jogo.naBoca && jogo.fase != Fase.NO_BALDE && jogo.fase != Fase.PULANDO) {
                     val b = jogo.bola
                     val onde = if (jogo.podeLancar) Offset(naMao().x, campo.em(0f, 0f).y) else campo.em(b.x, b.z)
@@ -348,13 +347,14 @@ internal fun BolinhaConteudo(
         }
         val naBoca by remember { derivedStateOf { jogo.naBoca } }
         fun olharPara(o: Offset) = (o - cabecaDele()).let { it / it.getDistance().coerceAtLeast(campo.u * .1f) * 1.3f }
+        // Na meia-volta ele dá um pulinho.
+        fun noAr() = (1 - jogo.aparencia.largura) * .16f + salto()
         FilhoteAnimado(
             animacao,
             Modifier.pisando(with(densidade) { (campo.u * CAO).toDp() }, { campo.em(jogo.caoX, jogo.caoZ) }) {
                 val e = escalaEm(jogo.caoZ)
                 val (vista, largura) = jogo.aparencia
-                // Na meia-volta ele dá um pulinho.
-                translationY -= ((1 - largura) * .16f + salto()) * size.height * e
+                translationY -= noAr() * size.height * e
                 scaleX = if (vista == Vista.LADO && !jogo.paraDireita) -e * largura else e * largura
                 scaleY = e
                 if (vista == Vista.COSTAS || vista == Vista.FRENTE) rotationZ = 7 * jogo.rumo
@@ -372,6 +372,7 @@ internal fun BolinhaConteudo(
             // De costas a boca não está à vista.
             boca = boca.takeIf { animacao != Animacao.INDO },
             trecho = if (animacao == Animacao.ROLAR) DE_BARRIGA_PARA_CIMA else null,
+            chao = ::noAr,
         )
         Spacer(Modifier.fillMaxSize().drawBehind { brinquedos(atrasDele = false) })
 

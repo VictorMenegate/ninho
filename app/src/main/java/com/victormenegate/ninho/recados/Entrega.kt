@@ -69,7 +69,6 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.pintura
-import com.victormenegate.ninho.tela.pecas.sombra
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.cos
@@ -245,7 +244,6 @@ internal fun CenaDaEntrega(
             delay(130)
         }
     }
-    Spacer(Modifier.fillMaxSize().drawBehind { sombra(pe() - Offset(0f, ladoPx * escala() * .008f), ladoPx * escala() * .58f) })
     FilhoteAnimado(
         entrega.animacao,
         Modifier.size(lado).graphicsLayer {
@@ -258,6 +256,8 @@ internal fun CenaDaEntrega(
         },
         vestindo, vez,
         segurando = if (entrega.naBoca) "envelope" else null,
+        // Na meia-volta ele dá um pulinho.
+        chao = { (1 - entrega.largura.value) * .14f },
         aoAcabar = aoAcabar,
     )
     CamadaDe(soltas, Modifier.fillMaxSize())

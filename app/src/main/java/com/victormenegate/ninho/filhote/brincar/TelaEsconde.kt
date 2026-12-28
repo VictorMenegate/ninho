@@ -82,6 +82,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.Balao
 import com.victormenegate.ninho.filhote.casa.CamadaDe
@@ -325,8 +326,8 @@ internal fun EscondeConteudo(
                     val largura = jardim.base * jardim.escala(p) * if (p.qual == Esconderijo.ARVORE) .7f else .98f
                     sombra(jardim.chao(p) - Offset(0f, largura * .05f), largura * .86f)
                 }
-                val pousou = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
-                if (noMeio) sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .62f * pousou, pousou)
+                // Quem o acompanha é a sombra dele mesmo; no salto, que passa por cima das peças, ela espera no lugar em que ele vai pisar.
+                if (jogo.saltando) suave(jogo.tempo / SALTO_S).let { sombra(jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * .022f), jardim.base * CAO_NO_MEIO * .62f * it, it) }
                 if (jogo.caminho < 1) corrida(jardim, postoDele, jogo.caminho).let { (pe, lado) -> sombra(pe, lado * .6f) }
             },
         )
@@ -625,6 +626,8 @@ private fun corrida(jardim: Jardim, p: Posto, t: Float): Pair<Offset, Float> {
     return jardim.meio + (jardim.chao(p) - jardim.meio) * t to lado
 }
 
+private val Esconde.saltando get() = vez == Vez.ACHOU && tempo < SALTO_S
+
 /** O arco de onde ele foi achado até o meio da tela. */
 private fun salto(jardim: Jardim, p: Posto, j: Esconde): Pair<Offset, Float> {
     val t = (j.tempo / SALTO_S).coerceIn(0f, 1f)
@@ -635,6 +638,7 @@ private fun salto(jardim: Jardim, p: Posto, j: Esconde): Pair<Offset, Float> {
 @Composable
 private fun NoMeio(jardim: Jardim, p: Posto, jogo: () -> Esconde, animacao: Animacao, vestindo: Map<Lugar, String>) {
     val cheio = jardim.base * CAO_NO_MEIO
+    val saltando by remember { derivedStateOf { jogo().saltando } }
     FilhoteAnimado(
         animacao,
         Modifier.noCanto(cheio, LocalDensity.current.density).graphicsLayer {
@@ -649,6 +653,7 @@ private fun NoMeio(jardim: Jardim, p: Posto, jogo: () -> Esconde, animacao: Anim
             scaleY = lado / cheio * (1 - .14f * tombo)
         },
         vestindo,
+        chao = NO_CHAO.takeIf { !saltando },
     )
 }
 
@@ -710,7 +715,6 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>, cor: Color) = 
         clipPath(fresta) {
             // A pálpebra faz sombra no alto da fresta.
             drawRect(Brush.verticalGradient(0f to GRAMA_NA_SOMBRA, .4f to GRAMA, startY = borda, endY = borda + size.height * .16f))
-            sombra(Offset(correndo(t()).first * size.width, size.height * PISA_NA_ESPIADA), size.width * .55f)
             this@drawWithContent.drawContent()
         }
         // Cílios saindo da beira de cima, abertos em leque e curvados para fora.
@@ -741,6 +745,7 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>, cor: Color) = 
                 scaleX = if (indo) 1f else -1f
             },
             vestindo,
+            chao = NO_CHAO,
         )
     }
 }

@@ -21,7 +21,6 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.figuraDe
-import com.victormenegate.ninho.tela.pecas.sombra
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,11 +52,11 @@ fun revelar(contexto: Context, cena: Cena, largura: Int = LARGURA): Bitmap {
         Canvas(foto).apply {
             scale(largura / LARGURA.toFloat(), largura / LARGURA.toFloat())
             withClip(JANELA) {
-                desenharFundo(fundo, cena.pose, cena.enquadre)
+                desenharFundo(fundo)
                 val lado = JANELA.width() * LADO * cena.enquadre.zoom
                 val pe = pisa(cena.enquadre)
                 withTranslation(pe.first - lado / 2, pe.second - lado * CHAO) {
-                    desenharFilhote(contexto, this, cena.pose.animacao, cena.vestindo, lado, cena.pose.t)
+                    desenharFilhote(contexto, this, cena.pose.animacao, cena.vestindo, lado, cena.pose.t, sombra = true)
                 }
             }
             desenharMoldura(cena.moldura, cena.minha, cena.outra)
@@ -70,13 +69,11 @@ internal fun letra(contexto: Context): Typeface? = ResourcesCompat.getFont(conte
 
 internal fun pisa(e: Enquadre): Pair<Float, Float> = JANELA.left + JANELA.width() * e.x to JANELA.top + JANELA.height() * e.y
 
-/** O cenário, com o tapete ou a toalha onde ele começa sentado, e a sombra dele. */
-internal fun Canvas.desenharFundo(fundo: Bitmap, pose: PoseDaFoto, enquadre: Enquadre) {
+/** O cenário, com o tapete ou a toalha onde ele começa sentado. */
+internal fun Canvas.desenharFundo(fundo: Bitmap) {
     val escala = JANELA.width() / fundo.width
     val topo = JANELA.top + JANELA.height() * .87f - fundo.height * .75f * escala
     drawBitmap(fundo, null, RectF(JANELA.left, topo, JANELA.right, topo + fundo.height * escala), Paint(Paint.FILTER_BITMAP_FLAG))
-    val (x, y) = pisa(enquadre)
-    sombra(x, y, JANELA.width() * LADO * enquadre.zoom * pose.sombra * .84f)
 }
 
 internal fun Canvas.desenharMoldura(moldura: Moldura, minha: Paleta, outra: Paleta) {

@@ -3,7 +3,7 @@ import pathlib
 import subprocess
 import sys
 
-from cabeca import Desenho, cabeca
+from cabeca import MEIO, Desenho, cabeca
 from folha import FECHADA, olhos
 from tracado import caminho, elipse, suave
 from ver import svg
@@ -24,7 +24,7 @@ CARAS = {
 def so_cabeca():
     d = Desenho()
     d.osso("tudo", (330, 200))
-    cabeca(d, "tudo", [0, 0, -8, 330, 200, 1])
+    cabeca(d, "tudo", [0, 0, -4, MEIO, 200, 1], de_frente=True)
     d.osso("lagrima", (300, 206), "rosto")
     d.f("lagrima", "M288,196C300,214 302,226 288,230C274,226 276,214 288,196Z", "#6FB6FF")
     d.f("lagrima", elipse(284, 218, 3, 5), "#FFFFFF", alfa=.8)
@@ -32,7 +32,7 @@ def so_cabeca():
     for x, y, k in ((484, 42, 1), (520, 2, .7)):
         d.f("sono", caminho(suave([(x, y), (x + 34 * k, y)], False), False) + f"L{x},{y + 38 * k}L{x + 36 * k},{y + 38 * k}", "#5B8CFF", traco=10 * k)
     pronto = d.pronto(lagrima={"alfa": 0}, sono={"alfa": 0})
-    pronto["quadro"] = [94, -27, 476]
+    pronto["quadro"] = [MEIO - 248, -48, 496]
     return pronto
 
 
@@ -47,5 +47,5 @@ if __name__ == "__main__":
     for nome, pose in CARAS.items():
         gravar(rosto, pose, pasta / f"humor_{nome}.webp", 320)
     # A área segura do ícone adaptável é o círculo central de 66 dos 108 pontos.
-    rosto["quadro"] = [330 - 350, 206 - 350, 700]
+    rosto["quadro"] = [MEIO - 350, 204 - 350, 700]
     gravar(rosto, {}, pasta / "icone_frente.webp", 432)

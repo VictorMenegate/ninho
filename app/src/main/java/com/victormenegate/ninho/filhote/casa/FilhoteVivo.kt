@@ -1,7 +1,6 @@
 package com.victormenegate.ninho.filhote.casa
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -31,7 +30,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
@@ -48,10 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.HORA_DO_ESPIRRO
 import com.victormenegate.ninho.filhote.arte.Manias
+import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarMania
@@ -59,7 +57,6 @@ import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
-import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
@@ -72,7 +69,7 @@ val Noite = Color(0xFF111A45)
 private val REACOES = listOf(Animacao.LATIR, Animacao.PULO, Animacao.RODAR, Animacao.PATA, Animacao.INCLINAR, Animacao.SAPATEAR)
 
 /**
- * O filhote da casa: sombra, carinho com o dedo, reação ao toque, recado na boca, sono e, sem ninguém mexendo com ele,
+ * O filhote da casa: carinho com o dedo, reação ao toque, recado na boca, sono e, sem ninguém mexendo com ele,
  * uma das [manias] de vez em quando.
  * O modificador dá o tamanho do quadro, que é quadrado.
  */
@@ -147,22 +144,6 @@ fun FilhoteVivo(
         }
     }
 
-    // ---- recado: pulinhos ----
-    val pulo = remember { Animatable(0f) }
-    LaunchedEffect(comRecado, dormindo) {
-        if (!comRecado || dormindo) {
-            pulo.animateTo(0f)
-            return@LaunchedEffect
-        }
-        while (true) {
-            repeat(2) {
-                pulo.animateTo(1f, tween(210, easing = LinearOutSlowInEasing))
-                pulo.animateTo(0f, tween(190, easing = FastOutLinearInEasing))
-            }
-            delay(1_100)
-        }
-    }
-
     // ---- sono ----
     LaunchedEffect(dormindo) {
         while (dormindo) {
@@ -216,22 +197,15 @@ fun FilhoteVivo(
     }
 
     // ---- desenho ----
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            sombra(Offset(size.width / 2, size.height * (CHAO - .008f)), size.width * .62f * (1 - .28f * pulo.value))
-        },
-    )
-
     val mostra = when {
         dormindo -> Animacao.DORMINDO
         mimado || ensinando -> Animacao.CARINHO
-        comRecado -> Animacao.PARADO
+        comRecado -> Animacao.CHAMAR
         else -> reacao ?: mania ?: animacao
     }
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer {
-                translationY = -pulo.value * size.height * .11f
                 compositingStrategy = if (noite() > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
             .drawWithContent {
@@ -244,6 +218,7 @@ fun FilhoteVivo(
             segurando = if (comRecado && !dormindo) "envelope" else null,
             // Dormindo, é só a orelha que sente.
             atencao = { if (dormindo) .5f * atencao.value else atencao.value },
+            chao = NO_CHAO,
         ) { reacao = null }
     }
 
