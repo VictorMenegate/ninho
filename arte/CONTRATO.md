@@ -101,8 +101,9 @@ As dos jogos, em `Danca.kt`:
 
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 
-Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), então ele pode ser
-interrompido em qualquer ponto.
+Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), ou vira de corpo, então ele
+pode ser interrompido em qualquer ponto. Depois do carinho a volta é mais lenta. Com `atencao`, de 0 a 1, ele percebe
+alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o dedo encosta.
 
 ## O resto
 

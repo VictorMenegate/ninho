@@ -40,11 +40,12 @@ fun lembrarOlhar(): Olhar {
     val olhar = remember { Olhar() }
     LaunchedEffect(olhar) {
         val mola = spring<Offset>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
+        val ligeira = spring<Offset>(.8f, Spring.StiffnessMedium)
         snapshotFlow { olhar.dedo }.collectLatest { dedo ->
             if (dedo != null) {
                 val rumo = (dedo - olhar.meio) / olhar.alcance
                 val longe = rumo.getDistance().coerceAtLeast(1f)
-                olhar.mira.animateTo(rumo / longe, mola)
+                olhar.mira.animateTo(rumo / longe, ligeira)
                 return@collectLatest
             }
             delay(700)
