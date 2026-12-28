@@ -34,8 +34,8 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
 - `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
   caras de humor e o ícone. Os dois usam o ImageMagick.
-- Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`, e a
-  prévia do widget sai de `WidgetFotos`: `app/build/fotos/previa_filhote.png` vira `previa_filhote.webp`.
+- Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`. As
+  prévias dos widgets saem de `WidgetFotos`: copie `app/build/fotos/previa_*.webp` para `res/drawable-nodpi`.
 
 | Animação | Volta | O que acontece |
 | --- | --- | --- |

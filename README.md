@@ -12,7 +12,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 - **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, e truques ensinados por gestos.
 - **Tesouro do dia**: ele fareja, você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
 - **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
-- **Foto**: escolha a pose, o lugar e a moldura, e mande a polaroide dele para quem quiser.
+- **Foto**: escolha a pose, a moldura e a legenda. Ele leva a polaroide na boca até a outra pessoa, e dá para guardar na galeria ou mandar por outro app.
 - **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
 - **Recado**: um bilhete que o filhote entrega na boca.
 - **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme").
@@ -22,7 +22,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 
 ![Dar comida, banho, tesouro, passeio e cabo de guerra](docs/brincar.webp)
 
-![Pedidos, vales, nosso, loja e recado](docs/casal.webp)
+![Pedidos, nosso, loja, foto que chegou e álbum](docs/casal.webp)
 
 ![Widgets](docs/widgets.webp)
 
@@ -57,6 +57,8 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 **Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
 
 **Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A Function avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
+
+**A foto viaja como descrição.** A polaroide que vai num recado não é imagem: são a pose, o lugar, as roupas, a moldura e a legenda, e o outro celular a revela igual. O projeto não precisa guardar arquivo nenhum na nuvem.
 
 **Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
 
