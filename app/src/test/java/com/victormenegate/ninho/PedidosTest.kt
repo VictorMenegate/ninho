@@ -2,6 +2,7 @@ package com.victormenegate.ninho
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -133,6 +135,25 @@ class PedidosTest : Fotos() {
         fun feito(id: String, para: String, em: Long) = Pedido(id, "x", para, id, 10, Estado.CONFIRMADO, confirmadoEm = em)
         val lista = listOf(feito("visto", "ana", 100), feito("novo", "ana", 101), feito("dele", "beto", 200), Pedido("aberto", "beto", "ana", "a", 5))
         assertEquals(listOf("novo"), ganhosDesde(100, "ana", lista).map { it.id })
+    }
+
+    @Test fun `o pequeno paga no Fiz, e o medio espera quem pediu`() {
+        fun lista(estado: Map<String, Estado>) = listOf(
+            Pedido("p", "beto", "ana", "Comprar pão", 5, estado["p"] ?: Estado.ABERTO, confirmadoEm = if (estado["p"] == Estado.CONFIRMADO) 101 else 0),
+            Pedido("m", "beto", "ana", "Buscar o bolo", 10, estado["m"] ?: Estado.ABERTO),
+        )
+        val estado = mutableStateMapOf<String, Estado>()
+        val acoes = Acoes(fazer = { estado[it] = if (it == "p") Estado.CONFIRMADO else Estado.FEITO })
+        foto("pedidos-base") { PedidosConteudo(Fotos.ana, lista(estado), emptyList(), emptyList(), acoes, vistoAte = 100) }
+        tela.onAllNodesWithText("Fiz!")[0].performClick()
+        denovo("pedidos-pagou-na-hora", 1_200)
+        tela.onNodeWithText("+5 ossinhos!").assertIsDisplayed()
+        tela.onNodeWithText("Na hora!").assertExists()
+        tela.onNodeWithText("Beto já sabe").assertExists()
+
+        tela.onNodeWithText("Fiz!").performClick()
+        passar()
+        tela.onNodeWithText("Agora é com Beto").assertExists()
     }
 
     @Test fun `ganho que chega com a lista aberta aparece no alto, com ossinhos e nao estrelas`() {

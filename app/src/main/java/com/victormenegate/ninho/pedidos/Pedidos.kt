@@ -50,6 +50,9 @@ enum class Tamanho(val id: String, val nome: String, val ossinhos: Int) {
     GRANDE("grande", "Grande", 20),
 }
 
+/** No pequeno o “Fiz!” já paga, sem ninguém conferir. A mesma conta do servidor. */
+val Pedido.pagaNaHora get() = ossinhos == Tamanho.PEQUENO.ossinhos
+
 /** O que espera por uma pessoa agora, dos pedidos e dos vales. */
 data class ParaVoce(val cumprir: List<Guardado>, val conferir: List<Pedido>, val fazer: List<Pedido>) {
     val quantos get() = cumprir.size + conferir.size + fazer.size
@@ -82,7 +85,7 @@ suspend fun oQueEsperaAgora(s: Sessao.Juntos): List<Espera> {
     return paraVoce(s.uid, ler("pedidos", PEDIDO_PENDENTE, ::lerPedido), ler("guardados", VALE_PENDENTE, ::lerGuardado)).emLinhas()
 }
 
-/** Os meus pedidos que a outra pessoa confirmou depois de [vistoAte]: ainda não tiveram festa. */
+/** O que eu fiz e foi pago depois de [vistoAte]: ainda não teve festa. */
 fun ganhosDesde(vistoAte: Long, uid: String, pedidos: List<Pedido>): List<Pedido> =
     pedidos.filter { it.para == uid && it.estado == Estado.CONFIRMADO && it.confirmadoEm > vistoAte }
 

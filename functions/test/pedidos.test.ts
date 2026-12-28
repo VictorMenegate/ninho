@@ -11,6 +11,7 @@ import {
   criarPedido,
   cumprirVale,
   fazerPedido,
+  type Tamanho,
   usarVale,
 } from '../src/pedidos/pedidos.js';
 import { ana, banco, beto, caio } from './banco.js';
@@ -31,9 +32,9 @@ const colecao = async (nome: string) => (await db.collection(`casais/c/${nome}`)
 const ossinhos = async () => (await db.doc('casais/c').get()).get('ossinhos');
 
 describe('pedidos', () => {
-  const pedir = async () => {
+  const pedir = async (tamanho: Tamanho = 'medio') => {
     await casal();
-    await criarPedido(db, ana, 'p', 'Buscar o bolo', 'medio', avisar);
+    await criarPedido(db, ana, 'p', 'Buscar o bolo', tamanho, avisar);
     return (await colecao('pedidos'))[0]!;
   };
 
@@ -71,6 +72,42 @@ describe('pedidos', () => {
       ['beto', 'Beto fez! Confira'],
       ['ana', 'Você ganhou 10 ossinhos'],
     ]);
+  });
+
+  it('o pequeno paga no “Fiz!”, uma vez só, e avisa quem pediu', async () => {
+    const p = await pedir('pequeno');
+    const duas = await Promise.allSettled([fazerPedido(db, beto, p.id, avisar), fazerPedido(db, beto, p.id, avisar)]);
+    expect(duas.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await expect(fazerPedido(db, beto, p.id, avisar)).rejects.toThrow('ja-foi');
+    await expect(confirmarPedido(db, ana, p.id, true, avisar)).rejects.toThrow('ja-foi');
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    const depois = await p.ref.get();
+    expect(depois.get('estado')).toBe('confirmado');
+    expect(depois.get('feitoEm')).not.toBeNull();
+    expect(depois.get('confirmadoEm')).not.toBeNull();
+    expect(avisos.slice(1)).toEqual([['beto', { tipo: 'pedido', id: p.id, titulo: 'Beto fez!', texto: 'Buscar o bolo', tela: 'pedidos' }]]);
+  });
+
+  it('o grande continua esperando quem pediu', async () => {
+    const p = await pedir('grande');
+    await fazerPedido(db, beto, p.id, avisar);
+    expect((await p.ref.get()).get('estado')).toBe('feito');
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 0 });
+  });
+
+  it('o pequeno que já esperava confirmação segue pelo caminho de antes', async () => {
+    const p = await pedir('pequeno');
+    await p.ref.update({ estado: 'feito', feitoEm: new Date() });
+    await expect(fazerPedido(db, beto, p.id, avisar)).rejects.toThrow('ja-foi');
+    await confirmarPedido(db, ana, p.id, false, avisar);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 0 });
+    // Voltou para o Beto, e daqui em diante vale a regra nova.
+    await fazerPedido(db, beto, p.id, avisar);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+
+    await p.ref.update({ estado: 'feito' });
+    await confirmarPedido(db, ana, p.id, true, avisar);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
   });
 
   it('a chamada repetida com o mesmo id não pede nem avisa de novo', async () => {

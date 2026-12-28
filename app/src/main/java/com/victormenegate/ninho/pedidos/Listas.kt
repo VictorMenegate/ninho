@@ -37,12 +37,12 @@ internal class NosCartoes(
 /** Com mais que isso na tela, as ideias só empurrariam a lista. Um cartão para mim ocupa por dois. */
 private const val POUCOS = 2
 
-/** [ganhei] é o total da festa, e [ondeGanhei] marca de onde os ossinhos voam. */
+/** [ganhei] é o que está em festa, e [ondeGanhei] marca de onde os ossinhos voam. */
 internal fun LazyListScope.listaDePedidos(
     s: Sessao.Juntos,
     pedidos: List<Pedido>,
     paraVoce: ParaVoce,
-    ganhei: Int,
+    ganhei: List<Pedido>,
     ondeGanhei: Modifier,
     dobras: MutableState<Set<String>>,
     mao: NosCartoes,
@@ -52,10 +52,10 @@ internal fun LazyListScope.listaDePedidos(
     }
     val ocupado = paraVoce.quantos * 2 + comOutro.size
 
-    if (ganhei > 0) item(key = "ganhei") { Ganhei(ganhei, s, ondeGanhei) }
+    if (ganhei.isNotEmpty()) item(key = "ganhei") { Ganhei(ganhei, s, ondeGanhei) }
     if (paraVoce.quantos > 0) titulo("Para você")
     else if (pedidos.isEmpty()) item { Sossego(Animacao.SENTAR, "Peça algo.\n${s.outroNome} faz e ganha ossinhos.") }
-    else if (ganhei == 0) item { Sossego(Animacao.FELIZ, "Tudo em dia!", if (comOutro.size > POUCOS) 84.dp else 150.dp) }
+    else if (ganhei.isEmpty()) item { Sossego(Animacao.FELIZ, "Tudo em dia!", if (comOutro.size > POUCOS) 84.dp else 150.dp) }
 
     items(paraVoce.cumprir, key = { it.id }) { g ->
         Fazer("${s.outroNome} quer agora", g.titulo, s.corDoOutro, mao.estado(g.id), { mao.cumprir(g) }) {

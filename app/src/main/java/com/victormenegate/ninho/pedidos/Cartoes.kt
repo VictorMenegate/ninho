@@ -137,17 +137,20 @@ internal fun Esperando(p: Pedido, s: Sessao.Juntos, aoApagar: (() -> Unit)?) = C
     }
 }
 
-/** A minha festa: quem fez comemora quando a outra pessoa confirma. */
+/** A minha festa: quem fez comemora quando o pagamento cai. */
 @Composable
-internal fun Ganhei(ossinhos: Int, s: Sessao.Juntos, modifier: Modifier = Modifier) = Cartao(
+internal fun Ganhei(feitos: List<Pedido>, s: Sessao.Juntos, modifier: Modifier = Modifier) = Cartao(
     modifier, s.minhaCor.forte.face, Color.White, s.minhaCor.forte.quina, recuo = 12.dp,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         var vez by remember { mutableIntStateOf(0) }
         FilhoteAnimado(Animacao.PULO, Modifier.size(104.dp), vez = vez) { if (vez < 2) vez++ }
         Column(Modifier.weight(1f)) {
-            Text("+$ossinhos ossinhos!", style = MaterialTheme.typography.headlineSmall)
-            Text("${s.outroNome} confirmou", style = MaterialTheme.typography.titleMedium)
+            Text("+${feitos.sumOf { it.ossinhos }} ossinhos!", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (feitos.all { it.pagaNaHora }) "Na hora!" else "${s.outroNome} confirmou",
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }

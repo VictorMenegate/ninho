@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -121,7 +120,7 @@ fun PedidosConteudo(
     val dobras = rememberSaveable { mutableStateOf(emptySet<String>()) }
     var aviso by remember { mutableStateOf<String?>(null) }
     var festaDoVale by remember { mutableStateOf<FestaDoVale?>(null) }
-    var ganhei by remember { mutableIntStateOf(0) }
+    var ganhei by remember { mutableStateOf(emptyList<Pedido>()) }
     // O id do cartão que espera o servidor.
     var tocado by remember { mutableStateOf<String?>(null) }
     val tarefa = lembrarTarefa()
@@ -138,7 +137,7 @@ fun PedidosConteudo(
     val chegando = novos.sumOf { it.ossinhos }
     LaunchedEffect(novos.maxOfOrNull { it.confirmadoEm }) {
         if (novos.isEmpty()) return@LaunchedEffect
-        ganhei = chegando
+        ganhei = novos
         delay(100)
         // Quem entra no alto de uma lista com chaves fica escondido acima dela.
         if (parte == Parte.PEDIDOS) rolagem.animateScrollToItem(0)
@@ -201,8 +200,8 @@ fun PedidosConteudo(
             noCartao(p.id) {
                 acoes.fazer(p.id)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                Sons.tocar(Som.ENVIO)
-                aviso = "Agora é com ${s.outroNome}"
+                Sons.tocar(if (p.pagaNaHora) Som.PREMIO else Som.ENVIO)
+                aviso = if (p.pagaNaHora) "${s.outroNome} já sabe" else "Agora é com ${s.outroNome}"
             }
         },
         confirmar = { p, de ->

@@ -106,6 +106,10 @@ fun ColumnScope.NovoPedido(s: Sessao.Juntos, ideia: String, tarefa: Tarefa, pedi
                 }
             }
         }
+        Text(
+            if (tamanho == Tamanho.PEQUENO) "Fez, ganhou." else "Você confirma antes.",
+            Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca,
+        )
     }
     BotaoDaFolha("Pedir", tarefa, ligado = titulo.isNotBlank()) { pedir(id, titulo.trim(), tamanho) }
 }

@@ -66,13 +66,22 @@ export const criarPedido = (db: Firestore, eu: Pessoa, id: string, titulo: strin
     return { tipo: 'pedido', titulo: (nome) => `${nome} pediu uma coisa`, texto: titulo };
   });
 
+/** O pequeno paga aqui mesmo. Nos outros, quem pediu confere antes. */
 export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, id, avisar, async ({ ref }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('para') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'aberto') throw erro('ja-foi');
-    tx.update(p.ref, { estado: 'feito', feitoEm: FieldValue.serverTimestamp() });
-    return { tipo: 'pedido', titulo: (nome) => `${nome} fez! Confira`, texto: p.get('titulo') };
+    const texto = p.get('titulo') as string;
+    const ossinhos = p.get('ossinhos') as number;
+    const agora = FieldValue.serverTimestamp();
+    if (ossinhos === TAMANHOS.pequeno) {
+      mexerOssinhos(tx, doc, eu.uid, ossinhos);
+      tx.update(p.ref, { estado: 'confirmado', feitoEm: agora, confirmadoEm: agora });
+      return { tipo: 'pedido', titulo: (nome) => `${nome} fez!`, texto };
+    }
+    tx.update(p.ref, { estado: 'feito', feitoEm: agora });
+    return { tipo: 'pedido', titulo: (nome) => `${nome} fez! Confira`, texto };
   });
 
 export const confirmarPedido = (db: Firestore, eu: Pessoa, id: string, ok: boolean, avisar: Avisar) =>
