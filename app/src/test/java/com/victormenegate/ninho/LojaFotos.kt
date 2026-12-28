@@ -24,6 +24,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.foto.Cena
+import com.victormenegate.ninho.foto.Enquadre
+import com.victormenegate.ninho.foto.Moldura
+import com.victormenegate.ninho.foto.PoseDaFoto
 import com.victormenegate.ninho.loja.GanharMais
 import com.victormenegate.ninho.loja.LojaConteudo
 import com.victormenegate.ninho.loja.Prova
@@ -218,6 +222,35 @@ class LojaFotos : Fotos() {
         tela.mainClock.advanceTimeBy(2_000)
         assertEquals(listOf("Te amo"), mandados)
         assertEquals(1, saidas)
+    }
+
+    @Test fun recadoComFoto() {
+        fun polaroide(legenda: String, pose: PoseDaFoto, moldura: Moldura, cor: Paleta) = Cena(
+            "praia", mapOf(Lugar.CABECA to "coroa"), pose, Enquadre(), moldura, legenda, hoje, cor, if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
+        )
+        val lista = listOf(
+            Recado("7", "beto", "", agora, false, polaroide("Saudade de vocês", PoseDaFoto.PATA, Moldura.CORACOES, Paleta.ROXO)),
+            Recado("6", "ana", "", agora - 600_000, true, polaroide("Nosso bebê", PoseDaFoto.CONTENTE, Moldura.METADES, Paleta.AZUL)),
+        ) + bilhetes.takeLast(2)
+        foto("recado-foto") { Recados(ana, lista) }
+        fun revelar(nome: String) {
+            Thread.sleep(1_200)
+            tela.waitForIdle()
+            denovo(nome, 900)
+        }
+        revelar("recado-foto")
+        tela.onNodeWithText("Foto nova").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        revelar("recado-foto-aberta")
+        tela.onNodeWithText("Responder").assertExists()
+        tela.onNodeWithText("Fechar").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        // A que eu mandei abre de novo, sem ter a quem responder.
+        tela.onNodeWithContentDescription("Foto: Nosso bebê", useUnmergedTree = true).performClick()
+        tela.mainClock.advanceTimeBy(600)
+        revelar("recado-foto-minha")
+        tela.onNodeWithText("Para Beto").assertExists()
+        tela.onNodeWithText("Responder").assertDoesNotExist()
     }
 
     @Test fun recadoVazio() {

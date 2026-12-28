@@ -20,10 +20,12 @@ import com.victormenegate.ninho.foto.LADO
 import com.victormenegate.ninho.foto.Moldura
 import com.victormenegate.ninho.foto.PoseDaFoto
 import com.victormenegate.ninho.foto.alturaDoChapeu
+import com.victormenegate.ninho.foto.cenaDe
 import com.victormenegate.ninho.foto.dentro
 import com.victormenegate.ninho.foto.emprestar
 import com.victormenegate.ninho.foto.folhaDeMandar
 import com.victormenegate.ninho.foto.mexer
+import com.victormenegate.ninho.foto.paraMandar
 import com.victormenegate.ninho.foto.revelar
 import com.victormenegate.ninho.tela.Paleta
 import java.io.File
@@ -31,6 +33,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +47,20 @@ import org.robolectric.annotation.GraphicsMode
 class FotoTest {
     private val contexto = ApplicationProvider.getApplicationContext<Application>()
     private val sentado = PoseDaFoto.SENTADO
+
+    @Test fun `a foto descrita chega igual no outro celular`() {
+        val roupas = mapOf(Lugar.CABECA to "gorro", Lugar.ROSTO to "oculos")
+        for (p in PoseDaFoto.entries) for (m in Moldura.entries) {
+            val foto = Cena("praia", roupas, p, Enquadre(.4f, .9f, 1.5f), m, "Nosso bebê", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
+            assertEquals(foto, cenaDe(foto.paraMandar(), Paleta.ROXO, Paleta.AZUL))
+        }
+    }
+
+    @Test fun `de uma versao mais nova, a pose que este app nao conhece nao quebra nada`() {
+        val foto = Cena("sala", emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Oi", LocalDate.of(2026, 12, 23), Paleta.AZUL, Paleta.ROXO).paraMandar()
+        val estranhos = mapOf("pose" to "VOANDO", "moldura" to "FLORES", "dia" to "ontem", "cenario" to 7, "legenda" to 7, "x" to "a", "zoom" to null)
+        for (estranho in estranhos) assertNull(estranho.key, cenaDe(foto + estranho.toPair(), Paleta.AZUL, Paleta.ROXO))
+    }
 
     @Test fun `comeca num lugar valido em toda pose`() {
         for (p in PoseDaFoto.entries) assertEquals(p.nome, Enquadre(), Enquadre().dentro(p))

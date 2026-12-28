@@ -325,7 +325,7 @@ fun CasaConteudo(
     val fala = when {
         dizendo != null -> Fala(dizendo.orEmpty())
         ensinando -> Fala("Passe o dedo")
-        recado != null -> Fala("Recado!", R.drawable.obj_envelope)
+        recado != null -> Fala(if (recado.foto != null) "Foto!" else "Recado!", R.drawable.obj_envelope)
         pior != null -> pedido(pior)
         chama != null -> Fala("Tem ração?", chama.figura)
         temTesouro -> Fala("Farejei algo!", R.drawable.obj_pa)
@@ -392,7 +392,7 @@ fun CasaConteudo(
         label = "recado",
     ) { aberto ->
         if (aberto != null) CartaoDoRecado(
-            aberto.texto, s.outroNome, s.corDoOutro,
+            s, aberto,
             aoResponder = { lendo = null; abrir(Rota.RECADO) },
             aoFechar = { lendo = null },
         )

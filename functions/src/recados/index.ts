@@ -1,13 +1,15 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { avisar } from '../comum/avisos.js';
 import { chamavel, idDe, invalido } from '../comum/chamada.js';
+import { fotoDe } from './foto.js';
 import * as recados from './recados.js';
 
 export const mandarRecado = chamavel((eu, dados) => {
   const id = idDe(dados, 'id');
   const texto = typeof dados.texto === 'string' ? dados.texto.trim() : '';
-  if (!texto || texto.length > 140) throw invalido('recado de 1 a 140 letras');
-  return recados.mandarRecado(getFirestore(), eu, id, texto, avisar);
+  const foto = fotoDe(dados.foto);
+  if ((!texto && !foto) || texto.length > 140) throw invalido('recado de 1 a 140 letras');
+  return recados.mandarRecado(getFirestore(), eu, id, texto, avisar, foto);
 });
 
 export const verRecado = chamavel((eu, dados) => {

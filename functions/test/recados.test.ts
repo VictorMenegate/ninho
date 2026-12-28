@@ -2,6 +2,7 @@ import type { CallableRequest } from 'firebase-functions/v2/https';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Aviso } from '../src/comum/avisos.js';
 import * as chamaveis from '../src/recados/index.js';
+import { fotoDe } from '../src/recados/foto.js';
 import { mandarRecado, verRecado } from '../src/recados/recados.js';
 import { ana, banco, beto, caio } from './banco.js';
 
@@ -10,6 +11,18 @@ beforeEach(limpar);
 afterAll(fechar);
 
 const recados = () => db.collection('casais/c/recados').get();
+
+const foto = {
+  pose: 'PATA',
+  moldura: 'CORACOES',
+  legenda: 'Nosso bebê',
+  dia: '2026-12-23',
+  cenario: 'praia',
+  vestindo: { cabeca: 'gorro', pescoco: 'gravata' },
+  x: 0.4,
+  y: 0.9,
+  zoom: 1.5,
+};
 
 describe('recados', () => {
   it('guarda o recado, avisa o outro e só quem recebeu marca como visto', async () => {
@@ -52,6 +65,33 @@ describe('recados', () => {
     expect((await recados()).size).toBe(1);
   });
 
+  it('a foto vai junto, sem precisar de texto, e o aviso diz que é foto', async () => {
+    await casal();
+    let aviso: Aviso | undefined;
+    await mandarRecado(db, ana, 'r', '', async (_c, _a, montar) => void (aviso = montar('Ana')), fotoDe(foto));
+    expect(aviso?.titulo).toBe('Ana mandou uma foto');
+    expect((await recados()).docs[0]!.data()).toMatchObject({ autor: 'ana', texto: '', foto });
+  });
+
+  it('da foto só passa o que o app sabe revelar', () => {
+    expect(fotoDe(undefined)).toBeNull();
+    expect(fotoDe({ ...foto, vestindo: undefined, sobra: 'x' })).toEqual({ ...foto, vestindo: {} });
+    const ruins: Record<string, unknown>[] = [
+      { cenario: 'lua' },
+      { cenario: 'gorro' },
+      { vestindo: { cabeca: 'gravata' } },
+      { vestindo: { mao: 'gorro' } },
+      { legenda: '' },
+      { legenda: 'a'.repeat(29) },
+      { pose: '../x' },
+      { dia: 'ontem' },
+      { zoom: 40 },
+      { x: Number.NaN },
+    ];
+    for (const ruim of ruins) expect(() => fotoDe({ ...foto, ...ruim }), JSON.stringify(ruim)).toThrow('foto');
+    expect(() => fotoDe('foto')).toThrow('foto');
+  });
+
   it('recusa entrada malformada', async () => {
     const casos: [keyof typeof chamaveis, unknown][] = [
       ['mandarRecado', {}],
@@ -59,6 +99,7 @@ describe('recados', () => {
       ['mandarRecado', { id: 'r', texto: '   ' }],
       ['mandarRecado', { id: 'r', texto: 'a'.repeat(141) }],
       ['mandarRecado', { id: 'r', texto: 5 }],
+      ['mandarRecado', { id: 'r', texto: '', foto: {} }],
       ['verRecado', { recado: 'a/b' }],
       ['verRecado', {}],
     ];

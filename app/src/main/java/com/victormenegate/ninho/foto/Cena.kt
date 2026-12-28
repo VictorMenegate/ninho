@@ -96,3 +96,33 @@ data class Cena(
     val minha: Paleta,
     val outra: Paleta,
 )
+
+/** A foto descrita, para ir num recado: nenhuma imagem sobe, e o outro celular a revela igual. */
+fun Cena.paraMandar(): Map<String, Any> = mapOf(
+    "pose" to pose.name,
+    "moldura" to moldura.name,
+    "legenda" to legenda,
+    "dia" to dia.toString(),
+    "cenario" to cenario,
+    "vestindo" to vestindo.entries.associate { (lugar, item) -> lugar.id to item },
+    "x" to enquadre.x.toDouble(),
+    "y" to enquadre.y.toDouble(),
+    "zoom" to enquadre.zoom.toDouble(),
+)
+
+/** A foto que veio num recado, nas cores de quem tirou. `null` quando esta versão do app não a conhece. */
+fun cenaDe(dados: Map<*, *>, minha: Paleta, outra: Paleta): Cena? {
+    fun numero(campo: String) = (dados[campo] as? Number)?.toFloat()
+    val roupas = dados["vestindo"] as? Map<*, *>
+    return Cena(
+        cenario = dados["cenario"] as? String ?: return null,
+        vestindo = Lugar.entries.mapNotNull { l -> (roupas?.get(l.id) as? String)?.let { l to it } }.toMap(),
+        pose = PoseDaFoto.entries.firstOrNull { it.name == dados["pose"] } ?: return null,
+        enquadre = Enquadre(numero("x") ?: return null, numero("y") ?: return null, numero("zoom") ?: return null),
+        moldura = Moldura.entries.firstOrNull { it.name == dados["moldura"] } ?: return null,
+        legenda = dados["legenda"] as? String ?: return null,
+        dia = runCatching { LocalDate.parse(dados["dia"] as String) }.getOrNull() ?: return null,
+        minha = minha,
+        outra = outra,
+    )
+}

@@ -24,23 +24,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
-import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.foto.Polaroide
+import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.pintura
 
-/** O bilhete aberto, na cor de quem escreveu. */
+/** O bilhete aberto, na cor de quem mandou. */
 @Composable
-fun CartaoDoRecado(texto: String, de: String, cor: Paleta, aoResponder: () -> Unit, aoFechar: () -> Unit) {
+fun CartaoDoRecado(s: Sessao.Juntos, recado: Recado, aoResponder: () -> Unit, aoFechar: () -> Unit) {
+    val meu = recado.autor == s.uid
+    val cor = s.corDe(recado.autor)
+    val texto = recado.texto
     val abre = remember { Animatable(0f) }
     LaunchedEffect(Unit) { abre.animateTo(1f, spring(dampingRatio = .55f, stiffness = 380f)) }
     BackHandler(onBack = aoFechar)
     Box(
-        Modifier.fillMaxSize().background(Noite.copy(alpha = .62f)).pointerInput(aoFechar) { detectTapGestures { aoFechar() } },
+        Modifier.fillMaxSize().semantics { paneTitle = "Recado" }.background(Noite.copy(alpha = .62f)).pointerInput(aoFechar) { detectTapGestures { aoFechar() } },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -53,14 +60,15 @@ fun CartaoDoRecado(texto: String, de: String, cor: Paleta, aoResponder: () -> Un
         ) {
             Cartao(Modifier.padding(top = 62.dp).fillMaxWidth(), cor = cor.fundo, quina = cor.forte.face, recuo = 20.dp) {
                 Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("De $de", style = MaterialTheme.typography.labelLarge, color = cor.forte.quina, maxLines = 1)
-                    Text(
+                    Text(if (meu) "Para ${s.outroNome}" else "De ${s.outroNome}", style = MaterialTheme.typography.labelLarge, color = cor.forte.quina, maxLines = 1)
+                    recado.foto?.let { Polaroide(it, 216.dp, Modifier.padding(top = 10.dp, bottom = 22.dp).graphicsLayer { rotationZ = -2f }) }
+                    if (texto.isNotEmpty()) Text(
                         texto,
                         Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 20.dp),
                         style = if (texto.length <= 70) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                         color = cor.tinta, textAlign = TextAlign.Center,
                     )
-                    BotaoGordo("Responder", aoResponder, Modifier.fillMaxWidth(), icone = R.drawable.obj_lapis)
+                    if (!meu) BotaoGordo("Responder", aoResponder, Modifier.fillMaxWidth(), icone = R.drawable.obj_lapis)
                     BotaoTexto("Fechar", aoFechar, cor = cor.tintaFraca)
                 }
             }

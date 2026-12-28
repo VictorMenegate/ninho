@@ -1,26 +1,22 @@
 package com.victormenegate.ninho.recados
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -46,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,8 +49,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,17 +57,16 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.CartaoDoRecado
 import com.victormenegate.ninho.filhote.filhoteAoVivo
+import com.victormenegate.ninho.foto.Polaroide
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Papel
@@ -85,19 +77,14 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
-import com.victormenegate.ninho.tela.pecas.Som
-import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 
 private const val MAXIMO = 140
 
@@ -161,29 +148,18 @@ fun RecadoConteudo(
         tarefa.fazer {
             levando = recado
             try {
-                coroutineScope {
-                    // Grava enquanto ele corre; sem rede a chamada não pode prender a tela.
-                    val pedido = async { runCatching { withTimeout(15_000) { mandar(rascunho.id, recado) } } }
-                    entrega.correr()
-                    pedido.await().getOrElse {
-                        // O estouro do prazo é um cancelamento e passaria calado pela Tarefa.
-                        if (it is kotlinx.coroutines.TimeoutCancellationException) throw java.io.IOException(it)
-                        throw it
-                    }
-                }
-                Sons.tocar(Som.ENVIO)
+                entrega.levar { mandar(rascunho.id, recado) }
                 rascunho.limpar()
                 aoSair()
             } catch (e: Exception) {
                 levando = null
-                entrega.voltar()
                 throw e
             }
         }
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), lista,
+        Modifier.fillMaxSize().coberto(lendo != null || levando != null).statusBarsPadding().navigationBarsPadding().imePadding(), lista,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -231,7 +207,7 @@ fun RecadoConteudo(
             }
         }
         items(fechados, key = { it.id }) { Envelope(s, it) { aoAbrir(it); lendo = it } }
-        items((bilhetes - fechados.toSet()).take(12), key = { it.id }) { Bilhete(s, it) }
+        items((bilhetes - fechados.toSet()).take(12), key = { it.id }) { Bilhete(s, it) { lendo = it } }
     }
 
     AnimatedContent(
@@ -240,7 +216,7 @@ fun RecadoConteudo(
         label = "recado",
     ) { aberto ->
         if (aberto != null) CartaoDoRecado(
-            aberto.texto, s.outroNome, s.corDoOutro,
+            s, aberto,
             aoResponder = {
                 lendo = null
                 // Com a lista rolada o papel nem existe, e o foco não teria onde pousar.
@@ -249,7 +225,18 @@ fun RecadoConteudo(
             aoFechar = { lendo = null },
         )
     }
-    levando?.let { CenaDaEntrega(s, it, vestindo, entrega) }
+    levando?.let { CenaDaEntrega(vestindo, entrega) { Dobravel(s, it) } }
+}
+
+/** O bilhete escrito, no começo da entrega. */
+@Composable
+private fun Dobravel(s: Sessao.Juntos, texto: String) = Cartao(
+    Modifier.padding(horizontal = 32.dp).widthIn(max = 300.dp).fillMaxWidth().height(150.dp), cor = Creme, quina = s.minhaCor.forte.face,
+) {
+    Text(
+        texto, Modifier.fillMaxSize(), color = s.minhaCor.tinta, textAlign = TextAlign.Center,
+        style = if (texto.length <= 60) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable
@@ -303,124 +290,31 @@ private fun Envelope(s: Sessao.Juntos, recado: Recado, aoAbrir: () -> Unit) = Te
     ) {
         Image(pintura(R.drawable.obj_envelope), null, Modifier.size(52.dp).graphicsLayer { rotationZ = -8f })
         Column(Modifier.weight(1f)) {
-            Text("Recado novo", style = MaterialTheme.typography.titleMedium)
+            Text(if (recado.foto != null) "Foto nova" else "Recado novo", style = MaterialTheme.typography.titleMedium)
             Text("${s.outroNome} · ${quando(s, recado)}", style = MaterialTheme.typography.labelMedium)
         }
         Text("Abrir", style = MaterialTheme.typography.labelLarge)
     }
 }
 
+/** O que já foi lido. A foto é pequena aqui, e tocar nela abre de novo. */
 @Composable
-private fun Bilhete(s: Sessao.Juntos, recado: Recado) {
+private fun Bilhete(s: Sessao.Juntos, recado: Recado, aoVer: () -> Unit) {
     val meu = recado.autor == s.uid
     val cor = s.corDe(recado.autor)
     Box(Modifier.fillMaxWidth(), if (meu) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
             Modifier.widthIn(max = 280.dp)
                 .graphicsLayer { rotationZ = if (meu) 1.2f else -1.2f }
-                .clip(RoundedCornerShape(20.dp)).background(cor.macio).padding(horizontal = 16.dp, vertical = 10.dp),
+                .clip(RoundedCornerShape(20.dp)).background(cor.macio)
+                .then(if (recado.foto != null) Modifier.clickable(onClickLabel = "Ver a foto", onClick = aoVer) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalAlignment = if (meu) Alignment.End else Alignment.Start,
         ) {
-            Text(recado.texto, style = MaterialTheme.typography.titleMedium, color = cor.tinta)
+            recado.foto?.let { Polaroide(it, 148.dp, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            if (recado.texto.isNotEmpty()) Text(recado.texto, style = MaterialTheme.typography.titleMedium, color = cor.tinta)
             val estado = if (!meu) "" else if (recado.visto) " · lido" else " · não lido"
             Text("${s.nomeDe(recado.autor)} · ${quando(s, recado)}$estado", style = MaterialTheme.typography.labelMedium, color = cor.tintaFraca)
-        }
-    }
-}
-
-/** O tempo da entrega: o papel vira envelope, o envelope vai para a boca e ele sai correndo. */
-private class Entrega {
-    val dobra = Animatable(0f)
-    val voo = Animatable(0f)
-    val corrida = Animatable(0f)
-    var animacao by mutableStateOf(Animacao.PARADO)
-    var naBoca by mutableStateOf(false)
-
-    suspend fun correr() {
-        dobra.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-        delay(150)
-        voo.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
-        naBoca = true
-        delay(350)
-        animacao = Animacao.CORRENDO
-        delay(250)
-        corrida.animateTo(1f, tween(900, easing = FastOutLinearInEasing))
-    }
-
-    suspend fun voltar() {
-        dobra.snapTo(0f)
-        voo.snapTo(0f)
-        corrida.snapTo(0f)
-        animacao = Animacao.PARADO
-        naBoca = false
-    }
-}
-
-@Composable
-private fun CenaDaEntrega(s: Sessao.Juntos, texto: String, vestindo: Map<Lugar, String>, entrega: Entrega) {
-    // Enquanto ele leva, voltar e tocar não fazem nada.
-    BackHandler {}
-    val contexto = LocalContext.current
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(paleta.macio).pointerInput(Unit) { detectTapGestures {} }.clipToBounds(),
-    ) {
-        val lado = min(maxWidth * .86f, maxHeight * .46f)
-        val esquerda = (maxWidth - lado) / 2
-        val topo = maxHeight * .72f - lado * CHAO
-        val papel = min(maxWidth - 64.dp, 300.dp)
-
-        Text(
-            if (entrega.corrida.value < 1f) "Ele leva!" else "Entregando...",
-            Modifier.fillMaxWidth().padding(top = maxHeight * .80f),
-            style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
-        )
-        FilhoteAnimado(
-            entrega.animacao,
-            Modifier.offset(esquerda, topo).size(lado).graphicsLayer {
-                translationX = entrega.corrida.value * (this@BoxWithConstraints.maxWidth - esquerda).toPx()
-            },
-            vestindo,
-            segurando = if (entrega.naBoca) "envelope" else null,
-        )
-
-        // O bilhete encolhe no alto e vira o envelope, que desce até a boca.
-        val partida = Offset(.5f, .22f)
-        if (entrega.dobra.value < 1f) {
-            Box(Modifier.fillMaxWidth().padding(top = maxHeight * partida.y - 60.dp), Alignment.TopCenter) {
-                Cartao(
-                    Modifier.size(width = papel, height = 150.dp).graphicsLayer {
-                        val d = entrega.dobra.value
-                        scaleX = 1 - .6f * d
-                        scaleY = 1 - .7f * d
-                        rotationZ = -8f * d
-                        alpha = 1 - ((d - .55f) / .45f).coerceIn(0f, 1f)
-                    },
-                    cor = Creme, quina = s.minhaCor.forte.face,
-                ) {
-                    Text(
-                        texto, Modifier.fillMaxSize(), color = s.minhaCor.tinta, textAlign = TextAlign.Center,
-                        style = if (texto.length <= 60) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-        }
-        if (!entrega.naBoca && entrega.dobra.value > .5f) {
-            val grande = 150.dp
-            Image(
-                pintura(R.drawable.obj_envelope), null,
-                Modifier.size(grande).graphicsLayer {
-                    val v = entrega.voo.value
-                    val de = Offset(this@BoxWithConstraints.maxWidth.toPx() * partida.x, this@BoxWithConstraints.maxHeight.toPx() * partida.y)
-                    val ate = Offset((esquerda + lado * BOCA.x).toPx(), (topo + lado * BOCA.y).toPx())
-                    translationX = de.x + (ate.x - de.x) * v - size.width / 2
-                    translationY = de.y + (ate.y - de.y) * v - size.height / 2
-                    // Chega do tamanho que o envelope tem na boca dele.
-                    val escala = 1f + (lado * .22f / grande - 1f) * v
-                    scaleX = escala
-                    scaleY = escala
-                    alpha = ((entrega.dobra.value - .5f) / .5f).coerceIn(0f, 1f)
-                },
-            )
         }
     }
 }

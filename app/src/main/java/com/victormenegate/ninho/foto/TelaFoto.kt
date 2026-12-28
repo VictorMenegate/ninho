@@ -71,7 +71,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
@@ -92,6 +91,9 @@ import com.victormenegate.ninho.filhote.brincar.DedoDaDica
 import com.victormenegate.ninho.filhote.brincar.lembrarPrimeiraVez
 import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.recados.CenaDaEntrega
+import com.victormenegate.ninho.recados.Entrega
+import com.victormenegate.ninho.recados.mandarFoto
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
@@ -106,12 +108,14 @@ import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -125,7 +129,8 @@ fun TelaFoto(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, _ ->
     FotoConteudo(
         s, ele, lembrarHoje(s), nav::voltar,
         aoRevelar = { withContext(Dispatchers.Default) { revelar(contexto, it) } },
-        aoMandar = { contexto.startActivity(folhaDeMandar(emprestar(contexto, it))) },
+        aoMandar = ::mandarFoto,
+        aoCompartilhar = { contexto.startActivity(folhaDeMandar(emprestar(contexto, it))) },
         aoGuardar = if (guardaNaGaleria) { { guardar(contexto, it) } } else null,
         ensinar = licao.ensinar, aoAprender = licao::aprendeu,
     )
@@ -138,8 +143,11 @@ fun FotoConteudo(
     hoje: LocalDate,
     aoVoltar: () -> Unit,
     aoRevelar: suspend (Cena) -> Bitmap,
-    aoMandar: suspend (Bitmap) -> Unit,
-    /** `null` quando este Android só deixa mandar. */
+    /** Para a outra pessoa, num recado. */
+    aoMandar: suspend (id: String, foto: Cena) -> Unit,
+    /** Para outro app. */
+    aoCompartilhar: suspend (Bitmap) -> Unit,
+    /** `null` quando este Android só deixa compartilhar. */
     aoGuardar: (suspend (Bitmap) -> Unit)?,
     modifier: Modifier = Modifier,
     ensinar: Boolean = false,
@@ -150,7 +158,7 @@ fun FotoConteudo(
     var legenda by rememberSaveable { mutableStateOf("") }
     var enquadre by rememberSaveable { mutableStateOf(Enquadre()) }
     var escrevendo by rememberSaveable { mutableStateOf(false) }
-    var foto by remember { mutableStateOf<Bitmap?>(null) }
+    var foto by remember { mutableStateOf<Tirada?>(null) }
     var tirada by rememberSaveable { mutableStateOf(false) }
     val clarao = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
@@ -174,7 +182,8 @@ fun FotoConteudo(
         filhote.cenario, filhote.vestindo, pose, Enquadre(), moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
     )
     suspend fun tirar() {
-        foto = aoRevelar(cena.copy(enquadre = enquadre))
+        val nova = cena.copy(enquadre = enquadre)
+        foto = Tirada(nova, aoRevelar(nova))
         tirada = true
     }
     // Se o sistema fechou o app enquanto a foto ia para outro, ela é tirada de novo, igual.
@@ -183,7 +192,7 @@ fun FotoConteudo(
     Column(
         Modifier.fillMaxSize()
             // Com a foto pronta por cima, o leitor de tela só acha a foto.
-            .then(if (foto != null) Modifier.clearAndSetSemantics {} else Modifier)
+            .coberto(foto != null)
             .statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -236,7 +245,7 @@ fun FotoConteudo(
         // Guarda a última para ela não sumir antes da tela.
         var ultima by remember { mutableStateOf(foto) }
         if (foto != null) ultima = foto
-        ultima?.let { Pronta(it, aoMandar, aoGuardar) { foto = null; tirada = false } }
+        ultima?.let { Pronta(s, it, aoMandar, aoCompartilhar, aoGuardar) { foto = null; tirada = false } }
     }
     Spacer(Modifier.matchParentSize().drawBehind { drawRect(Color.White, alpha = clarao.value) })
 
@@ -368,14 +377,29 @@ private fun Poses(vestindo: Map<Lugar, String>, escolhida: PoseDaFoto, aoEscolhe
     }
 }
 
+/** O [id] é um por foto: mandar de novo depois de uma resposta perdida não manda em dobro. */
+private class Tirada(val cena: Cena, val imagem: Bitmap) {
+    val id = UUID.randomUUID().toString()
+}
+
 /** A foto cai na mesa e vai aparecendo, como a de máquina instantânea. */
 @Composable
-private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: (suspend (Bitmap) -> Unit)?, aoFechar: () -> Unit) {
-    val imagem = remember(foto) { foto.asImageBitmap() }
+private fun Pronta(
+    s: Sessao.Juntos,
+    foto: Tirada,
+    aoMandar: suspend (id: String, foto: Cena) -> Unit,
+    aoCompartilhar: suspend (Bitmap) -> Unit,
+    aoGuardar: (suspend (Bitmap) -> Unit)?,
+    aoFechar: () -> Unit,
+) {
+    val imagem = remember(foto) { foto.imagem.asImageBitmap() }
     val cai = remember { Animatable(0f) }
     val revela = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
     var guardada by rememberSaveable { mutableStateOf(false) }
+    var mandada by rememberSaveable { mutableStateOf(false) }
+    var levando by remember { mutableStateOf(false) }
+    val entrega = remember { Entrega() }
     val tremor = LocalHapticFeedback.current
     BackHandler(onBack = aoFechar)
     RelogioClaro()
@@ -390,7 +414,7 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
     }
     fun fazer(acao: suspend (Bitmap) -> Unit, depois: () -> Unit = {}) = tarefa.fazer {
         try {
-            acao(foto)
+            acao(foto.imagem)
             depois()
         } catch (e: CancellationException) {
             throw e
@@ -398,6 +422,15 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
             // Aqui não há servidor: a frase geral da tarefa falaria de internet.
             Log.w("Foto", "entregando a foto", e)
             tarefa.erro = "Não deu. Tente de novo."
+        }
+    }
+    fun mandar() = tarefa.fazer {
+        levando = true
+        try {
+            entrega.levar { aoMandar(foto.id, foto.cena) }
+            mandada = true
+        } finally {
+            levando = false
         }
     }
 
@@ -429,16 +462,25 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
             )
         }
         tarefa.erro?.let { Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
-        BotaoGordo("Compartilhar", { fazer(aoMandar) }, Modifier.fillMaxWidth(), Mel, R.drawable.obj_envelope, ligado = !tarefa.ocupada)
-        // Com a letra aumentada, dois botões lado a lado só têm lugar para a palavra.
-        val comFigura = LocalDensity.current.fontScale < 1.2f
+        BotaoGordo(
+            if (mandada) "Entregue" else "Mandar pra ${s.outroNome}", { if (!mandada) mandar() },
+            Modifier.fillMaxWidth(), if (mandada) Folha else Mel, R.drawable.obj_envelope, ligado = !tarefa.ocupada,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (aoGuardar != null) BotaoGordo(
-                if (guardada) "Guardada" else "Guardar",
+            val cada = Modifier.weight(1f)
+            if (aoGuardar != null) BotaoFigura(
+                R.drawable.obj_moldura, if (guardada) "Guardada" else "Guardar",
                 { if (!guardada) fazer(aoGuardar) { guardada = true; Sons.tocar(Som.CERTO) } },
-                Modifier.weight(1f), if (guardada) Folha else Papel, R.drawable.obj_moldura.takeIf { comFigura && !guardada },
+                cada, if (guardada) Folha else Papel, figuraDp = 40.dp,
             )
-            BotaoGordo("Outra", aoFechar, Modifier.weight(1f), Papel, R.drawable.obj_camera.takeIf { comFigura })
+            BotaoFigura(R.drawable.obj_passarinho, "Compartilhar", { fazer(aoCompartilhar) }, cada, figuraDp = 40.dp)
+            BotaoFigura(R.drawable.obj_camera, "Outra", aoFechar, cada, figuraDp = 40.dp)
+        }
+    }
+
+    AnimatedVisibility(levando, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
+        CenaDaEntrega(foto.cena.vestindo, entrega) {
+            Image(imagem, null, Modifier.size(150.dp, 150.dp * ALTURA / LARGURA).shadow(10.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp)))
         }
     }
 }

@@ -30,6 +30,7 @@ import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +44,9 @@ class FotoFotos : Fotos() {
         nome = "Golden", nasceu = 0, xp = 105, necessidades = emptyMap(), vestindo = mapOf(Lugar.PESCOCO to "gravata"),
     )
     private val tiradas = mutableListOf<Cena>()
-    private var mandadas = 0
+    private val mandadas = mutableListOf<Pair<String, Cena>>()
+    private var semRede = false
+    private var compartilhadas = 0
     private var guardadas = 0
 
     /** Os retratos das poses saem de outra linha. */
@@ -56,7 +59,8 @@ class FotoFotos : Fotos() {
 
     @Composable
     private fun Tela(s: Sessao.Juntos, f: Filhote = filhote, ensinar: Boolean = false) = FotoConteudo(
-        s, f, dia, {}, { tiradas += it; revelar(contexto, it) }, { mandadas++ }, { guardadas++ }, ensinar = ensinar,
+        s, f, dia, {}, { tiradas += it; revelar(contexto, it) }, { id, c -> mandadas += id to c; if (semRede) throw IOException() },
+        { compartilhadas++ }, { guardadas++ }, ensinar = ensinar,
     )
 
     private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
@@ -76,10 +80,33 @@ class FotoFotos : Fotos() {
         tela.onNodeWithText("Compartilhar").performClick()
         denovo("foto-guardada")
         tela.onNodeWithText("Guardada").assertExists()
-        assertEquals(1 to 1, guardadas to mandadas)
+        assertEquals(1 to 1, guardadas to compartilhadas)
         tela.onNodeWithText("Outra").performClick()
         tela.mainClock.advanceTimeBy(600)
         tela.onNodeWithText("Compartilhar").assertDoesNotExist()
+    }
+
+    /** Ele leva a polaroide na boca. Sem internet a foto continua ali, e tentar de novo não manda em dobro. */
+    @Test fun mandar() {
+        montar { Tela(ana, filhote.copy(vestindo = mapOf(Lugar.CABECA to "laco"))) }
+        tela.mainClock.advanceTimeBy(100)
+        tocar("Tirar foto")
+        tela.mainClock.advanceTimeBy(3_000)
+        semRede = true
+        tela.onNodeWithText("Mandar pra Beto").performClick()
+        denovo("foto-dobrando", 260)
+        denovo("foto-na-boca", 1_050)
+        tela.mainClock.advanceTimeBy(4_000)
+        tela.onNodeWithText("Sem internet. Tente de novo.").assertExists()
+        semRede = false
+        tela.onNodeWithText("Mandar pra Beto").performClick()
+        tela.mainClock.advanceTimeBy(4_000)
+        denovo("foto-entregue", 600)
+        tela.onNodeWithText("Entregue").performClick()
+        tela.mainClock.advanceTimeBy(4_000)
+        assertEquals(2, mandadas.size)
+        assertEquals(mandadas[0], mandadas[1])
+        assertEquals(tiradas.single(), mandadas[0].second)
     }
 
     /** Pinça e arrasto mudam o que sai na foto. */

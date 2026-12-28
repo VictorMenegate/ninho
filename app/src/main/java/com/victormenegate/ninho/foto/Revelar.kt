@@ -38,13 +38,19 @@ const val ALTURA = 1350
 internal val JANELA = RectF(54f, 54f, 1026f, 1134f)
 private const val CANTO = 30f
 
-/** A foto pronta, com moldura e legenda. */
-fun revelar(contexto: Context, cena: Cena): Bitmap {
+/** A foto pronta, com moldura e legenda, na [largura] em pixels em que ela vai aparecer. */
+fun revelar(contexto: Context, cena: Cena, largura: Int = LARGURA): Bitmap {
     val fundo = BitmapFactory.decodeResource(
-        contexto.resources, figuraDe(contexto, "cenario_" + cena.cenario), BitmapFactory.Options().apply { inScaled = false },
+        contexto.resources,
+        figuraDe(contexto, "cenario_" + cena.cenario),
+        BitmapFactory.Options().apply {
+            inScaled = false
+            if (largura <= LARGURA / 2) inSampleSize = 2
+        },
     )
-    return createBitmap(LARGURA, ALTURA).also { foto ->
+    return createBitmap(largura, largura * ALTURA / LARGURA).also { foto ->
         Canvas(foto).apply {
+            scale(largura / LARGURA.toFloat(), largura / LARGURA.toFloat())
             withClip(JANELA) {
                 desenharFundo(fundo, cena.pose, cena.enquadre)
                 val lado = JANELA.width() * LADO * cena.enquadre.zoom

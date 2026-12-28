@@ -9,15 +9,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.core.graphics.createBitmap
 import kotlin.math.roundToInt
 
+/** Um desenho pronto. A camada própria o pinta uma vez só: rolar a parede não refaz os traços de cada um. */
 @Composable
 fun Folha(desenho: Desenho, modifier: Modifier = Modifier) {
     val pintor = remember { Pintor() }
-    Canvas(modifier.aspectRatio(1f).clipToBounds()) {
+    Canvas(modifier.aspectRatio(1f).graphicsLayer(clip = true, compositingStrategy = CompositingStrategy.Offscreen)) {
         drawRect(Color(desenho.papel))
         drawIntoCanvas { pintor.pintar(it.nativeCanvas, desenho.tracos, size.width) }
     }

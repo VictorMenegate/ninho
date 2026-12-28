@@ -78,7 +78,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -106,6 +105,7 @@ import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.coberto
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
@@ -202,7 +202,7 @@ fun AlbumConteudo(
     }
 
     // Com uma figurinha na mão, o leitor de tela só acha a figurinha.
-    Column(Modifier.fillMaxSize().statusBarsPadding().then(if (aberta != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+    Column(Modifier.fillMaxSize().coberto(aberta != null).statusBarsPadding()) {
         Cabecalho("Álbum", Modifier.padding(horizontal = 16.dp), aoVoltar) {
             Etiqueta("${vistas.count { it in ganhas }} de ${todas.size}", cor = Color.White, icone = R.drawable.obj_estrela)
         }
