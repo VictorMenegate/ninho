@@ -9,6 +9,7 @@ import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.casa.contar
+import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -72,5 +73,10 @@ class ContratoTest {
         assertEquals(.25f, f.progresso(contrato), .001f)
         assertEquals(30 * 60_000L, f.esperaMs(Acao.BANHO, contrato, hora / 2))
         assertEquals(0, f.esperaMs(Acao.CARINHO, contrato, 0))
+    }
+
+    @Test fun `com o relogio do celular atrasado a espera nao passa da regra`() {
+        assertEquals("60\u00A0min", minutos(filhote().esperaMs(Acao.BANHO, contrato, -400)))
+        assertEquals(hora, filhote().esperaMs(Acao.BANHO, contrato, -15 * 60_000L))
     }
 }

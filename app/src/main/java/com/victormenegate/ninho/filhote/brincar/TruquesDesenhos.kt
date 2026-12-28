@@ -3,7 +3,6 @@ package com.victormenegate.ninho.filhote.brincar
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -20,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,60 +26,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import com.victormenegate.ninho.R
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-/** O gesto de cada truque em um desenho, para entender sem ler. */
-@Composable
-internal fun IconeDoTruque(truque: String, cor: Color, lado: Dp) {
-    if (truque == "pata") return Image(pintura(R.drawable.obj_pata), null, Modifier.size(lado))
-    Canvas(Modifier.size(lado)) {
-        val l = size.width
-        val traco = Stroke(l * .13f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        fun ponto(x: Float, y: Float) = Offset(l * x, l * y)
-        fun risco(p: List<Offset>) = drawPath(
-            Path().apply {
-                moveTo(p[0].x, p[0].y)
-                p.drop(1).forEach { lineTo(it.x, it.y) }
-            },
-            cor, style = traco,
-        )
-        when (truque) {
-            "sentar" -> {
-                risco(listOf(ponto(.5f, .14f), ponto(.5f, .82f)))
-                risco(listOf(ponto(.24f, .58f), ponto(.5f, .84f), ponto(.76f, .58f)))
-            }
-            "deitar" -> {
-                risco(listOf(ponto(.5f, .1f), ponto(.5f, .62f)))
-                risco(listOf(ponto(.27f, .42f), ponto(.5f, .64f), ponto(.73f, .42f)))
-                risco(listOf(ponto(.18f, .88f), ponto(.82f, .88f)))
-            }
-            "rolar" -> {
-                drawArc(cor, -50f, 290f, false, ponto(.17f, .19f), Size(l * .66f, l * .66f), style = traco)
-                risco(listOf(ponto(.34f, .1f), ponto(.36f, .29f), ponto(.17f, .33f)))
-            }
-            // Balão de fala.
-            else -> {
-                drawRoundRect(cor, ponto(.08f, .14f), Size(l * .84f, l * .56f), CornerRadius(l * .24f))
-                drawPath(
-                    Path().apply {
-                        moveTo(l * .26f, l * .64f)
-                        lineTo(l * .2f, l * .9f)
-                        lineTo(l * .5f, l * .68f)
-                        close()
-                    },
-                    cor,
-                )
-                for (x in listOf(.31f, .5f, .69f)) drawCircle(Color.White, l * .065f, ponto(x, .42f))
-            }
-        }
-    }
-}
 
 /** As [cheias] em amarelo; a que acabou de chegar dá um pulo. */
 @Composable

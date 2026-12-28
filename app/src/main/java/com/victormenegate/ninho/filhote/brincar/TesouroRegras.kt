@@ -42,6 +42,10 @@ data class Caca(
     /** Onde o dedo pediu para cheirar. */
     val destino: Offset? = null,
     val paraDireita: Boolean = true,
+    /** O x da última vez que deu para ver para que lado ele anda. */
+    val vinhaDe: Float = ele.x,
+    /** Segundos desde o último passo. */
+    val paradoHa: Float = 1f,
     /** De 0 a 1. */
     val cavado: Float = 0f,
 ) {
@@ -50,7 +54,8 @@ data class Caca(
     val temperatura: Temperatura
         get() = if (calor < .4f) Temperatura.FRIO else if (calor < .72f) Temperatura.MORNO else Temperatura.QUENTE
 
-    val andando: Boolean get() = etapa == EtapaDoTesouro.FAREJANDO && destino != null
+    /** Com folga: atrás de um dedo lento ele chega e sai de novo a cada quadro. */
+    val andando: Boolean get() = etapa == EtapaDoTesouro.FAREJANDO && paradoHa < .25f
 
     /** De 0 a 1, quanto o lugar já brilha para quem não acha. */
     val ajuda: Float get() = if (etapa == EtapaDoTesouro.FAREJANDO) ((tempo - AJUDA_EM_S) / 8).coerceIn(0f, 1f) else 0f
@@ -84,15 +89,17 @@ fun avancar(c: Caca, passo: Float): Caca {
 
 private fun farejar(c: Caca, dt: Float): Caca {
     val certo = distancia(c.ele, c.alvo) < CERTEZA
-    val para = if (certo) c.alvo else c.destino ?: return c
+    val para = if (certo) c.alvo else c.destino ?: return c.copy(paradoHa = c.paradoHa + dt)
     val falta = distancia(c.ele, para)
     val anda = PASSADA * dt
-    if (falta <= anda) return if (certo) c.copy(ele = c.alvo, etapa = EtapaDoTesouro.LATINDO, tempo = 0f, destino = null) else c.copy(ele = para, destino = null)
-    val dx = para.x - c.ele.x
-    // Indo reto para o fundo ele não fica virando de um lado para o outro.
+    val chega = falta <= anda
+    if (certo && chega) return c.copy(ele = c.alvo, etapa = EtapaDoTesouro.LATINDO, tempo = 0f, destino = null)
+    val ele = if (chega) para else c.ele + (para - c.ele) * (anda / falta)
+    // Só depois de um tanto para o lado: indo reto para o fundo ele não fica virando.
+    val rumou = abs(ele.x - c.vinhaDe) > .02f
     return c.copy(
-        ele = c.ele + (para - c.ele) * (anda / falta), destino = para,
-        paraDireita = if (abs(dx) > .02f) dx > 0 else c.paraDireita,
+        ele = ele, destino = para.takeUnless { chega }, paradoHa = 0f,
+        paraDireita = if (rumou) ele.x > c.vinhaDe else c.paraDireita, vinhaDe = if (rumou) ele.x else c.vinhaDe,
     )
 }
 

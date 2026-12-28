@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -142,6 +143,8 @@ fun BanhoConteudo(
     var passo by remember { mutableStateOf(Passo.ENSABOAR) }
     var espuma by remember { mutableStateOf(emptySet<Int>()) }
     var mao by remember { mutableStateOf<Offset?>(null) }
+    // O dedo muda [mao] a cada quadro: a tela só se refaz quando ele encosta e quando sai.
+    val segurando by remember { derivedStateOf { mao != null } }
     var premiado by remember { mutableStateOf(false) }
     /** O servidor recusou porque ele já está limpo: o outro deu banho antes, ou a resposta do nosso se perdeu. */
     var jaDado by remember { mutableStateOf(false) }
@@ -237,7 +240,7 @@ fun BanhoConteudo(
         }
     }
 
-    SomEnquanto(mao != null && passo == Passo.ENXAGUAR, Som.AGUA, .7f)
+    SomEnquanto(segurando && passo == Passo.ENXAGUAR, Som.AGUA, .7f)
 
     PalcoDoCuidado(
         filhote, contrato,
@@ -266,7 +269,7 @@ fun BanhoConteudo(
                         ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (mao == null && passo != Passo.SACUDIR) Ferramenta(passo)
+                        if (!segurando && passo != Passo.SACUDIR) Ferramenta(passo)
                     }
                     Passos(passo, if (passo == Passo.ENSABOAR) quantoEnsaboou(espuma) else quantoEnxaguou(espuma))
                 }
@@ -278,7 +281,7 @@ fun BanhoConteudo(
                 when {
                     passo == Passo.SACUDIR -> Animacao.SACUDIR
                     pronto -> Animacao.FELIZ
-                    mao != null && passo == Passo.ENSABOAR -> Animacao.CARINHO
+                    segurando && passo == Passo.ENSABOAR -> Animacao.CARINHO
                     else -> Animacao.PARADO
                 },
                 filhote.nome, filhote.vestindo,
@@ -307,20 +310,20 @@ fun BanhoConteudo(
         frente = { palco ->
             CamadaDe(soltas, Modifier.fillMaxSize())
             if (pronto && (premiado || jaCheiroso)) Brilhos(palco)
-            val dedo = mao
-            if (dedo != null) {
+            if (segurando) {
                 val chuveiro = passo == Passo.ENXAGUAR
-                if (chuveiro) Chuva(dedo)
+                if (chuveiro) Chuva { mao }
                 Image(
                     pintura(passo.figura), null,
                     Modifier.offset {
+                        val dedo = mao ?: Offset.Zero
                         val meio = 48.dp.toPx()
                         val sobe = if (chuveiro) 70.dp.toPx() else 0f
                         IntOffset((dedo.x - meio).roundToInt(), (dedo.y - meio - sobe).roundToInt())
                     }.size(96.dp),
                 )
             }
-            if (ensinar && passo == Passo.ENSABOAR && dedo == null && !jaCheiroso) {
+            if (ensinar && passo == Passo.ENSABOAR && !segurando && !jaCheiroso) {
                 DedoDaDica(2_000, de = { ferramentaEm }, ate = { palco.naTela(.45f, .6f) })
             }
             CamadaDaFesta(festa, vestindo = filhote.vestindo)
@@ -434,11 +437,12 @@ private fun escorrer(particulas: Particulas, de: Offset) {
 
 /** Gotas do chuveiro, todas tiradas do mesmo relógio. */
 @Composable
-private fun Chuva(dedo: Offset) {
+private fun Chuva(onde: () -> Offset?) {
     var relogio by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) withFrameMillis { relogio = it } }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
+            val dedo = onde() ?: return@drawBehind
             val queda = 190.dp.toPx()
             for (i in 0 until 18) {
                 val t = (relogio % 520 / 520f + i * .381f) % 1f

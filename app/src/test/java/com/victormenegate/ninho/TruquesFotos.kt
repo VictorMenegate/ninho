@@ -9,11 +9,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
@@ -21,6 +23,7 @@ import com.victormenegate.ninho.filhote.brincar.TruquesConteudo
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 class TruquesFotos : Fotos() {
@@ -33,7 +36,8 @@ class TruquesFotos : Fotos() {
             cuidar = {
                 treinos += it
                 filhote = filhote.copy(truques = filhote.truques + (it to (filhote.truques[it] ?: 0) + 1))
-                Premio(4, 0, subiu = false, aprendeu = aprende)
+                if (aprende) filhote = filhote.copy(xp = filhote.xp + 4)
+                Premio(4, 0, subiu = aprende, aprendeu = aprende)
             },
             voltar = {},
         )
@@ -79,7 +83,7 @@ class TruquesFotos : Fotos() {
     }
 
     @Test fun sabido() {
-        filhote = filhote.copy(xp = 170, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
+        filhote = filhote.copy(xp = 158, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
         abrir("truques-deita-roxo", Paleta.ROXO, aprende = true)
         denovo("truques-deita-anel", 1_500)
         val dele = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
@@ -88,7 +92,16 @@ class TruquesFotos : Fotos() {
         tela.mainClock.advanceTimeBy(900)
         assertEquals(listOf("deitar"), treinos)
         dele.performTouchInput { up() }
-        denovo("truques-aprendeu", 3_000)
+        denovo("truques-aprendeu", 4_600)
+        tela.onNodeWithText("Ele aprendeu!").assertExists()
+        // O prêmio espera a cena sair da frente, e a tela já passa para o próximo.
+        tela.onNodeWithText("Nível 5!").assertDoesNotExist()
+        tela.onNodeWithText("Oba!").performClick()
+        tela.mainClock.advanceTimeBy(1_600)
+        tela.onNodeWithText("Nível 5!").assertExists()
+        tela.onNodeWithText("Oba!").performClick()
+        denovo("truques-proximo", 600)
+        tela.onNodeWithText("Faça um círculo").assertExists()
         tela.onNodeWithContentDescription("Senta").performClick()
         tela.mainClock.advanceTimeBy(1_500)
         denovo("truques-mostrar", 600)
@@ -119,6 +132,28 @@ class TruquesFotos : Fotos() {
         abrir("truques-baixa")
         tela.onNodeWithContentDescription("Rola, travado").performClick()
         denovo("truques-travado", 500)
+        // Sem saber nada, no show ele só teria recusas para dar.
+        tela.mainClock.advanceTimeBy(2_500)
+        tela.onNodeWithContentDescription("Show, travado").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Aprenda um truque").assertExists()
+        tela.mainClock.advanceTimeBy(2_500)
+        tela.onNodeWithText("Arraste para baixo").assertExists()
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `em tela baixa o botao da festa cabe inteiro`() {
+        filhote = filhote.copy(truques = mapOf("sentar" to 4))
+        abrir("truques-aprendeu-baixa", aprende = true)
+        tela.onNodeWithContentDescription("Fazer um gesto em Golden").performTouchInput { descer(); up() }
+        denovo("truques-aprendeu-baixa", 3_500)
+        tela.onNodeWithText("Oba!").assertHeightIsAtLeast(58.dp)
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `letra grande`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        abrir("truques-letra-grande", Paleta.ROXO)
     }
 
     private fun hasText(padrao: Regex) = SemanticsMatcher("texto $padrao") { no ->

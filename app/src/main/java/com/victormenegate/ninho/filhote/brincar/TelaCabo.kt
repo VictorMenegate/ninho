@@ -1,14 +1,12 @@
 package com.victormenegate.ninho.filhote.brincar
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,22 +33,26 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
@@ -64,13 +66,12 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
-import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
-import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Mel
+import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Rosto
@@ -78,7 +79,7 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
 import kotlin.math.abs
-import kotlin.math.atan2
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
@@ -93,7 +94,6 @@ private const val PE_Y = .76f
 /** Quanto a disputa arrasta os dois, em larguras de tela. */
 private const val DESLIZA = .11f
 private const val VOLTA_S = 2.6f
-private const val CONFETE_S = 2.4f
 
 @Composable
 fun CaboConteudo(
@@ -128,7 +128,6 @@ fun CaboConteudo(
         val densidade = LocalDensity.current
         val escopo = rememberCoroutineScope()
         val tela = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val corda = pintura(R.drawable.obj_corda)
         val coracao = pintura(R.drawable.obj_coracao)
         val estrela = pintura(R.drawable.obj_estrela)
         /** O tranco que a mão acompanha quando o dedo puxa. */
@@ -136,6 +135,7 @@ fun CaboConteudo(
         var relogio by remember { mutableStateOf(0f) }
         var vibrouEm by remember { mutableStateOf(0f) }
         val boca = remember { PontoDaBoca() }
+        val vencedor by remember { derivedStateOf { cabo.vencedor } }
 
         // A volta da vitória: sai pela direita e reaparece pela esquerda.
         fun voltaDaVitoria(): Float? {
@@ -179,19 +179,12 @@ fun CaboConteudo(
                 val dele = novo.vencedor == Vencedor.ELE
                 Sons.tocar(if (dele) Som.LATIDO else Som.CERTO, volume = .8f)
                 if (!dele) patio.soltas.poeira(tela.ponto(.46f, PE_Y), 1.6f)
-                repeat(10) { i ->
-                    patio.soltas.soltar(1_100, i * 110L) { t ->
-                        val x = size.width * (.2f + .6f * (i * 37 % 10) / 10f)
-                        desenharFigura(
-                            if (dele) estrela else coracao,
-                            Offset(x, size.height * (.56f - .24f * t)), 34.dp.toPx(), sin(t * 6 + i) * 20, (1 - t) * 2,
-                        )
-                    }
-                }
+                patio.atras.explosao(peDele() - Offset(0f, tela.width * CAO * (CHAO - .33f)), tela.width * CAO * .2f, if (dele) estrela else coracao)
             }
         }
 
         // ---- sombra ----
+        if (vencedor == Vencedor.PESSOA) ConfeteNoFundo()
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 val pe = peDele()
@@ -201,6 +194,7 @@ fun CaboConteudo(
         )
 
         // ---- ele ----
+        CamadaDe(patio.atras, Modifier.fillMaxSize())
         val animacao by remember {
             derivedStateOf {
                 when (cabo.vencedor) {
@@ -240,24 +234,22 @@ fun CaboConteudo(
                 val mao = Offset(size.width * .8f + recuo, altura + size.height * .025f)
                 when (venceu) {
                     null -> {
-                        val barriga = if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx()
-                        corda(focinho, mao, barriga)
-                        // O nó acompanha a corda e balança a cada puxão. A figura já nasce uns 8 graus caída.
-                        val rumo = mao - focinho
-                        val graus = Math.toDegrees(atan2(rumo.y, rumo.x).toDouble()).toFloat()
-                        desenharFigura(corda, (focinho + mao) / 2f + Offset(0f, barriga), 62.dp.toPx(), graus - 8 - tranco.value * 200)
+                        // Mordida: a corda some dentro da boca, com nó e tudo.
+                        drawCircle(DENTRO_DA_BOCA, 13.dp.toPx(), focinho)
+                        corda(focinho, mao, if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx())
                         mao(mao, s)
                     }
+                    // Sobrou na mão, balançando.
                     Vencedor.PESSOA -> {
                         val sobe = Offset(size.width * .82f, size.height * .6f)
-                        corda(sobe + Offset(-size.width * .16f, size.height * .12f), sobe, 30.dp.toPx())
-                        desenharFigura(corda, sobe + Offset(-size.width * .16f, size.height * .12f), 62.dp.toPx())
+                        val balanca = sin(cabo.desdeOFim * 5f) / (1 + cabo.desdeOFim) * 40.dp.toPx()
+                        corda(sobe + Offset(-size.width * .1f + balanca, size.width * .3f), sobe, 12.dp.toPx(), noDe = true)
                         mao(sobe, s)
                     }
+                    // Ele leva o brinquedo atravessado na boca.
                     Vencedor.ELE -> {
-                        // Ele leva o brinquedo com o rabo da corda arrastando.
-                        corda(focinho - Offset(size.width * .2f, -40.dp.toPx()), focinho, 24.dp.toPx())
-                        desenharFigura(corda, focinho, 62.dp.toPx())
+                        val cai = Offset(0f, size.width * .05f)
+                        corda(focinho + cai - Offset(size.width * .17f, 0f), focinho + cai + Offset(size.width * .17f, 0f), -cai.y, noDe = true, noAte = true)
                     }
                 }
             },
@@ -265,7 +257,6 @@ fun CaboConteudo(
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
         val rosnando by remember { derivedStateOf { cabo.rosnando } }
-        val vencedor by remember { derivedStateOf { cabo.vencedor } }
         val fala = when {
             vencedor == Vencedor.PESSOA -> "Você ganhou!"
             vencedor == Vencedor.ELE -> "Ganhei!"
@@ -275,9 +266,6 @@ fun CaboConteudo(
         if (fala != null) Box(Modifier.fillMaxWidth().offset(y = maxHeight * PE_Y - maxWidth * CAO - 20.dp), Alignment.Center) {
             Balao(fala)
         }
-
-        val festejando by remember { derivedStateOf { cabo.vencedor == Vencedor.PESSOA && cabo.desdeOFim < CONFETE_S } }
-        AnimatedVisibility(festejando, enter = fadeIn(), exit = fadeOut()) { Confete(Modifier.fillMaxSize()) }
 
         // ---- dica ----
         if (ensinar && vencedor == null) DedoDaDica(1_200, de = { ponto(.42f, .86f) }, ate = { ponto(.86f, .86f) })
@@ -350,9 +338,16 @@ fun CaboConteudo(
 
 /** Do meio para quem está ganhando: a pata dele de um lado, você do outro. */
 @Composable
-private fun BarraDeForca(s: Sessao.Juntos, posicao: () -> Float, modifier: Modifier) = Pilula(
-    modifier.semantics { contentDescription = "Força" },
-) {
+private fun BarraDeForca(s: Sessao.Juntos, posicao: () -> Float, modifier: Modifier) {
+    val quem by remember { derivedStateOf { naFrente(posicao()) } }
+    Pilula(modifier.semantics { contentDescription = "Força"; stateDescription = quem; liveRegion = LiveRegionMode.Polite }) { Forca(s, posicao) }
+}
+
+/** Quem está ganhando, para o leitor de tela. No meio é empate: senão ele falaria a cada tranco. */
+internal fun naFrente(posicao: Float) = if (posicao > .15f) "Você na frente" else if (posicao < -.15f) "Ele na frente" else "Empatados"
+
+@Composable
+private fun RowScope.Forca(s: Sessao.Juntos, posicao: () -> Float) {
     Image(pintura(R.drawable.obj_pata), null, Modifier.size(28.dp))
     val trilho = paleta.fundo
     val minha = paleta.forte.face
@@ -376,34 +371,71 @@ private fun BarraDeForca(s: Sessao.Juntos, posicao: () -> Float, modifier: Modif
     Rosto(s.meuNome, s.minhaCor, lado = 30.dp)
 }
 
-/** Corda trançada de [de] até [ate], com [barriga] de folga. */
-private fun DrawScope.corda(de: Offset, ate: Offset, barriga: Float) {
-    val meio = (de + ate) / 2f + Offset(0f, barriga * 2)
+private val AZUL_DA_CORDA = Tom(Color(0xFF6CC3F5), Color(0xFF3D93CB))
+private val DENTRO_DA_BOCA = Color(0xFF4A1A1C)
+private val FIOS = listOf(Coral.face, Creme, AZUL_DA_CORDA.face, Creme)
+
+/** O brinquedo: fios trançados de [de] até [ate], com [barriga] de folga e um nó nas pontas soltas. */
+private fun DrawScope.corda(de: Offset, ate: Offset, barriga: Float, noDe: Boolean = false, noAte: Boolean = false) {
+    val puxa = (de + ate) / 2f + Offset(0f, barriga * 2)
+    val passo = 8.dp.toPx()
+    val voltas = ((ate - de).getDistance() * 1.08f / passo).roundToInt().coerceAtLeast(2)
+    fun onde(t: Float) = de * ((1 - t) * (1 - t)) + puxa * (2 * t * (1 - t)) + ate * (t * t)
+    fun rumo(t: Float) = ((puxa - de) * (1 - t) + (ate - puxa) * t).let { it / it.getDistance().coerceAtLeast(1f) }
     val caminho = Path().apply {
         moveTo(de.x, de.y)
-        quadraticTo(meio.x, meio.y, ate.x, ate.y)
+        quadraticTo(puxa.x, puxa.y, ate.x, ate.y)
     }
-    val traco = 8.dp.toPx()
-    drawPath(caminho, Coral.quina, style = Stroke(16.dp.toPx(), cap = StrokeCap.Round))
-    drawPath(caminho, Coral.face, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
-    drawPath(caminho, Creme, style = Stroke(12.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(traco, traco * 1.4f))))
+    drawPath(caminho, Coral.quina, style = Stroke(20.dp.toPx(), cap = StrokeCap.Round))
+    for (i in 0..voltas) {
+        val t = i / voltas.toFloat()
+        val r = rumo(t)
+        // Cada fio cruza a corda inclinado: é o que faz a trança.
+        val cruza = (Offset(-r.y, r.x) - r) * 4.5.dp.toPx()
+        drawLine(FIOS[i % FIOS.size], onde(t) - cruza, onde(t) + cruza, passo * 1.05f, StrokeCap.Round)
+    }
+    translate(0f, 5.dp.toPx()) { drawPath(caminho, Color.Black, alpha = .12f, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round)) }
+    translate(0f, -4.dp.toPx()) { drawPath(caminho, Color.White, alpha = .3f, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round)) }
+    if (noDe) no(de, -rumo(0f))
+    if (noAte) no(ate, rumo(1f))
 }
 
-/** A mão da pessoa, com a manga na cor dela, saindo pela direita. */
+/** O nó da ponta, com os fios desfiados saindo para [fora]. */
+private fun DrawScope.no(onde: Offset, fora: Offset) {
+    val u = 1.dp.toPx()
+    val lado = Offset(-fora.y, fora.x)
+    for (i in -1..1) drawLine(if (i == 0) Creme else Coral.face, onde + lado * (i * 4 * u), onde + fora * (20 * u) + lado * (i * 9 * u), 7 * u, StrokeCap.Round)
+    for (volta in 0..1) {
+        val meio = onde + fora * ((volta * 9 - 4) * u)
+        drawLine(AZUL_DA_CORDA.quina, meio - lado * (8 * u), meio + lado * (8 * u), 12 * u, StrokeCap.Round)
+        drawLine(AZUL_DA_CORDA.face, meio - lado * (8 * u), meio + lado * (6.5f * u), 9.5f * u, StrokeCap.Round)
+        drawLine(Color.White, meio - lado * (7 * u), meio - lado * (3 * u), 3 * u, StrokeCap.Round, alpha = .55f)
+    }
+}
+
+private val LUVA = Tom(Color.White, Color(0xFFB9C7E4))
+
+/** A mão da pessoa fechada na corda: a luva branca que ensina os gestos, com a manga na cor dela. */
 private fun DrawScope.mao(onde: Offset, s: Sessao.Juntos) {
     val u = 1.dp.toPx()
-    val pele = Color(0xFFF2B98B)
-    val sombra = Color(0xFFD4946A)
-    rotate(12f, onde) {
-        drawRoundRect(s.minhaCor.forte.quina, onde + Offset(30 * u, -28 * u), Size(size.width, 66 * u), CornerRadius(30 * u))
-        drawRoundRect(s.minhaCor.forte.face, onde + Offset(30 * u, -28 * u), Size(size.width, 58 * u), CornerRadius(28 * u))
-        drawRoundRect(sombra, onde + Offset(-28 * u, -30 * u), Size(70 * u, 66 * u), CornerRadius(28 * u))
-        drawRoundRect(pele, onde + Offset(-28 * u, -30 * u), Size(70 * u, 60 * u), CornerRadius(26 * u))
-        // Dedos fechados em volta da corda.
-        repeat(3) { i ->
-            drawRoundRect(sombra, onde + Offset((-26 + i * 17) * u, -4 * u), Size(17 * u, 36 * u), CornerRadius(9 * u), style = Stroke(2.5f * u))
+    fun bloco(x: Float, y: Float, w: Float, h: Float, raio: Float, claro: Color, escuro: Color) = drawRoundRect(
+        Brush.verticalGradient(0f to claro, .45f to claro, 1f to escuro, startY = onde.y + y * u, endY = onde.y + (y + h) * u),
+        onde + Offset(x, y) * u, Size(w, h) * u, CornerRadius(raio * u),
+    )
+    rotate(10f, onde) {
+        bloco(44f, -30f, 400f, 62f, 24f, s.minhaCor.forte.face, s.minhaCor.forte.quina)
+        bloco(52f, -23f, 400f, 9f, 4.5f, Color.White.copy(alpha = .28f), Color.White.copy(alpha = .28f))
+        bloco(-24f, -33f, 72f, 66f, 28f, LUVA.face, LUVA.quina)
+        bloco(33f, -37f, 22f, 74f, 11f, LUVA.face, LUVA.quina)
+        // Quatro dedos por cima da corda, cada um com a sombra que faz no vizinho.
+        for (i in 3 downTo 0) {
+            val x = -33f + i * 15f
+            val desce = if (i == 0 || i == 3) 0f else 3f
+            bloco(x + 2.5f, -17f, 18f, 48f + desce, 9f, LUVA.quina, LUVA.quina)
+            bloco(x, -18f, 17f, 46f + desce, 8.5f, LUVA.face, Color(0xFFDCE4F4))
         }
-        drawRoundRect(pele, onde + Offset(-12 * u, -40 * u), Size(40 * u, 24 * u), CornerRadius(12 * u))
-        drawRoundRect(sombra, onde + Offset(-12 * u, -40 * u), Size(40 * u, 24 * u), CornerRadius(12 * u), style = Stroke(2.5f * u))
+        // O polegar fecha por cima.
+        bloco(-22f, -34f, 50f, 24f, 12f, LUVA.quina, LUVA.quina)
+        bloco(-23f, -37f, 50f, 24f, 12f, LUVA.face, Color(0xFFDCE4F4))
     }
 }

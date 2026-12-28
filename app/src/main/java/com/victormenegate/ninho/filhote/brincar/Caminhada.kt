@@ -86,6 +86,9 @@ data class Caminhada(
     val noChao: Boolean get() = h <= 0f
 
     fun quantos(trilha: Trilha, tipo: Achado): Int = feitas.count { trilha.coisas[it].tipo == tipo }
+
+    /** O que conta para o recorde. */
+    fun pegas(trilha: Trilha): Int = quantos(trilha, Achado.BOLINHA) + quantos(trilha, Achado.CORACAO)
 }
 
 /** [apertou] é o dedo que acabou de encostar; [segurando], o dedo ainda na tela. */
