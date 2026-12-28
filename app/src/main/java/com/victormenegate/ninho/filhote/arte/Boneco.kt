@@ -8,10 +8,12 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.toColorInt
+import kotlin.math.ceil
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -52,13 +54,21 @@ class Boneco(json: JSONObject) {
         var alfa = 1f
     }
 
-    private class Forma(val osso: Osso, val caminho: Path, val pincel: Paint, val recorte: Path?, val alfa: Float)
+    private class Forma(val caminho: Path, val pincel: Paint, val recorte: Path?, val alfa: Float)
+
+    /** Formas seguidas do mesmo osso, e a figura delas já pintadas, quando houver. */
+    private class Peca(val osso: Osso, val formas: List<Forma>) {
+        @Volatile var figura: Figura? = null
+    }
+
+    /** [caixa] é o lugar da imagem nas medidas do desenho. */
+    private class Figura(val imagem: Bitmap, val caixa: RectF)
 
     private val quadroX: Float
     private val quadroY: Float
     private val lado: Float
     private val ossos = LinkedHashMap<String, Osso>()
-    private val formas: List<Forma>
+    private val pecas: List<Peca>
     private val primeiraDaCabeca: Int
     private val repouso: Map<String, Junta>
 
@@ -77,18 +87,17 @@ class Boneco(json: JSONObject) {
             ossos[nome] = Osso(nome, ossos[o.optString("pai")], pivo.numero(0), pivo.numero(1), base)
         }
         val porId = HashMap<String, Path>()
-        formas = json.getJSONArray("formas").objetos().map { f ->
+        val juntas = ArrayList<Pair<Osso, MutableList<Forma>>>()
+        for (f in json.getJSONArray("formas").objetos()) {
+            val osso = ossos.getValue(f.getString("osso"))
             val caminho = PathParser.createPathFromPathData(f.getString("d"))
             if (f.has("id")) porId[f.getString("id")] = caminho
-            Forma(
-                ossos.getValue(f.getString("osso")),
-                caminho,
-                pincel(f),
-                f.optString("dentro").takeIf { it.isNotEmpty() }?.let(porId::getValue),
-                f.optDouble("alfa", 1.0).toFloat(),
-            )
+            if (juntas.lastOrNull()?.first !== osso) juntas += osso to mutableListOf()
+            val recorte = f.optString("dentro").takeIf { it.isNotEmpty() }?.let(porId::getValue)
+            juntas.last().second += Forma(caminho, pincel(f), recorte, f.optDouble("alfa", 1.0).toFloat())
         }
-        primeiraDaCabeca = formas.indexOfFirst { f -> generateSequence(f.osso) { it.pai }.any { it.nome == "cabeca" } }
+        pecas = juntas.map { (osso, formas) -> Peca(osso, formas) }
+        primeiraDaCabeca = pecas.indexOfFirst { p -> generateSequence(p.osso) { it.pai }.any { it.nome == "cabeca" } }
         val r = json.getJSONObject("repouso")
         repouso = ossos.keys.associateWith { nome ->
             val j = r.optJSONObject(nome) ?: JSONObject()
@@ -151,24 +160,81 @@ class Boneco(json: JSONObject) {
         return Offset(p[0], p[1])
     }
 
-    /** A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. */
+    /**
+     * Pinta cada peça uma vez, no tamanho de um quadro de [largura] pixels. Daí em diante a tela só gira as figuras,
+     * que custa bem menos que refazer traço, degradê e recorte a cada quadro. Leva um tempo: chame fora da linha da tela.
+     */
+    fun figurar(largura: Int) {
+        val escala = largura / lado
+        for (p in pecas) if (p.figura == null) p.figura = synchronized(this) { figura(p.formas, escala) }
+    }
+
+    private fun figura(formas: List<Forma>, escala: Float): Figura {
+        val tudo = RectF()
+        val uma = RectF()
+        val dentro = RectF()
+        for (f in formas) {
+            f.caminho.computeBounds(uma, true)
+            uma.inset(-f.pincel.strokeWidth / 2, -f.pincel.strokeWidth / 2)
+            f.recorte?.computeBounds(dentro, true)
+            if (f.recorte == null || uma.intersect(dentro)) tudo.union(uma)
+        }
+        // A sobra vazia em volta é o que deixa o contorno macio quando a figura gira.
+        val x = tudo.left - 2 / escala
+        val y = tudo.top - 2 / escala
+        val largura = ceil(tudo.width() * escala).toInt() + 4
+        val altura = ceil(tudo.height() * escala).toInt() + 4
+        val imagem = Bitmap.createBitmap(largura, altura, Bitmap.Config.ARGB_8888)
+        val tela = Canvas(imagem)
+        tela.scale(escala, escala)
+        tela.translate(-x, -y)
+        for (f in formas) pintar(tela, f, 1f)
+        imagem.setHasMipMap(true)
+        imagem.prepareToDraw()
+        return Figura(imagem, RectF(x, y, x + largura / escala, y + altura / escala))
+    }
+
+    private fun pintar(tela: Canvas, f: Forma, alfa: Float) {
+        f.pincel.alpha = (alfa * f.alfa * 255).toInt()
+        if (f.recorte == null) return tela.drawPath(f.caminho, f.pincel)
+        tela.save()
+        tela.clipPath(f.recorte)
+        tela.drawPath(f.caminho, f.pincel)
+        tela.restore()
+    }
+
+    /**
+     * A roupa do pescoço entra atrás da cabeça; a da cabeça e a do rosto, por cima de tudo. As figuras prontas só
+     * servem à tela: widget, aviso e figurinha saem dos traços, nítidos em qualquer tamanho.
+     */
     @Synchronized
-    fun desenhar(tela: Canvas, tamanho: Float, pose: Pose, roupas: List<RoupaPosta> = emptyList()) {
+    fun desenhar(
+        tela: Canvas,
+        tamanho: Float,
+        pose: Pose,
+        roupas: List<RoupaPosta> = emptyList(),
+        prontas: Boolean = tela.isHardwareAccelerated,
+    ) {
         articular(tamanho, pose)
-        formas.forEachIndexed { i, f ->
+        pecas.forEachIndexed { i, p ->
             if (i == primeiraDaCabeca) vestir(tela, roupas, noTronco = true)
-            val alfa = f.osso.alfa * f.alfa
+            val alfa = p.osso.alfa
             if (alfa <= .01f) return@forEachIndexed
             tela.save()
-            tela.concat(f.osso.matriz)
-            f.recorte?.let(tela::clipPath)
-            f.pincel.alpha = (alfa * 255).toInt()
-            tela.drawPath(f.caminho, f.pincel)
+            tela.concat(p.osso.matriz)
+            val figura = if (prontas) p.figura else null
+            if (figura == null) {
+                for (f in p.formas) pintar(tela, f, alfa)
+            } else {
+                pincelDaFigura.alpha = (alfa * 255).toInt()
+                tela.drawBitmap(figura.imagem, null, figura.caixa, pincelDaFigura)
+            }
             tela.restore()
         }
         vestir(tela, roupas, noTronco = false)
     }
 
+    private val pincelDaFigura = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val pincelDaRoupa = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private fun vestir(tela: Canvas, roupas: List<RoupaPosta>, noTronco: Boolean) {

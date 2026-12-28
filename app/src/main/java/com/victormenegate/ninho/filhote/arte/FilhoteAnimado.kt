@@ -35,6 +35,9 @@ enum class Animacao(val id: String) {
     FAREJANDO("farejando"),
 }
 
+/** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
+private const val PASSO_NS = 10_000_000L
+
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
 const val CHAO = .92f
 
@@ -91,8 +94,12 @@ fun FilhoteAnimado(
             return@LaunchedEffect
         }
         val inicio = withFrameNanos { it }
+        var ultimo = inicio
         while (true) {
-            val voltas = (withFrameNanos { it } - inicio) / 1e9f / cena.segundos
+            val agora = withFrameNanos { it }
+            if (agora - ultimo < PASSO_NS) continue
+            ultimo = agora
+            val voltas = (agora - inicio) / 1e9f / cena.segundos
             if (trecho == null && !cena.volta && voltas >= 1f) break
             t = if (trecho == null) voltas % 1f else trecho.em(voltas)
             acharBoca()

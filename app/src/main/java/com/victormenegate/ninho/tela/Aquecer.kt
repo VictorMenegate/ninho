@@ -13,9 +13,14 @@ private val DA_CASA = listOf(
     R.drawable.obj_fogo, R.drawable.obj_engrenagem, R.drawable.obj_sacola, R.drawable.obj_bolinha, R.drawable.obj_envelope,
 )
 
+/** Os três corpos pintados neste tamanho ocupam uns 13 MB. */
+private const val MAIOR_FIGURA = 1080
+
 /** Enquanto a sessão é lida, o filhote e a casa já vão sendo abertos fora da linha principal. */
 fun aquecer(contexto: Context) {
     Corpo.entries.forEach { Boneco.de(contexto, it) }
     Contrato.de(contexto)
     DA_CASA.forEach { abrirImagem(contexto, it) }
+    val largura = contexto.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }
+    Corpo.entries.forEach { Boneco.de(contexto, it).figurar(largura.coerceAtMost(MAIOR_FIGURA)) }
 }
