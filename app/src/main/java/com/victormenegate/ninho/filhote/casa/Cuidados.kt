@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.filhote.casa
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,6 +8,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,16 +73,31 @@ import com.victormenegate.ninho.tela.pecas.pintura
 /** Abaixo disto ele pede, e o medidor chama. */
 const val POUCO = 30
 
-/** Os quatro medidores, que são também os botões de cuidar. O do que ele pede, em [pior], se mexe para chamar. */
+/** Quantos medidores a casa mostra, no máximo. */
+private const val NA_CASA = 2
+
+/**
+ * O que ele pede agora, do mais urgente. Antes do primeiro cuidado ele não precisa de nada, mas é pela comida que se
+ * começa.
+ */
+fun Filhote.pede(contrato: Contrato, agora: Long): List<Necessidade> =
+    porUrgencia(contrato, agora).filter { it.second < POUCO }.take(NA_CASA).map { it.first }
+        .ifEmpty { if (xp == 0) listOf(Necessidade.BARRIGA) else emptyList() }
+
+/** Os medidores do que ele pede, o mais urgente em cima e chamando. Cada lugar é reservado: nada se mexe quando um enche. */
 @Composable
-fun Medidores(quanto: Map<Necessidade, Int>, pior: Necessidade?, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-) {
-    for (n in listOf(Necessidade.BARRIGA, Necessidade.BANHO, Necessidade.ENERGIA, Necessidade.CARINHO)) {
-        Medidor(n, quanto.getValue(n), chamando = n == pior) { aoTocar(n) }
+fun Medidores(pede: List<Necessidade>, quanto: Map<Necessidade, Int>, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier, lado: Dp = 78.dp) =
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(NA_CASA) { i ->
+            AnimatedContent(
+                pede.getOrNull(i), Modifier.size(width = lado + 2.dp, height = alturaDoMedidor(lado)),
+                transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .7f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(160), .7f)) using null },
+                label = "medidor",
+            ) { n -> if (n != null) Medidor(n, quanto.getValue(n), chamando = i == 0, lado) { aoTocar(n) } }
+        }
     }
-}
+
+private fun alturaDoMedidor(lado: Dp) = lado + 15.dp
 
 /** Uma sacudida de vez em quando, em graus, em quem está [chamando]. */
 @Composable
@@ -90,33 +112,14 @@ internal fun lembrarBalanco(chamando: Boolean): () -> Float {
 }
 
 @Composable
-private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -> Unit) {
-    val cheio by animateFloatAsState(valor / 100f, spring(dampingRatio = .8f, stiffness = 90f), label = "medidor")
-    val cor by animateColorAsState(if (valor >= 60) Folha.face else if (valor >= POUCO) Mel.face else Coral.face, label = "cor do medidor")
+private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, lado: Dp, aoTocar: () -> Unit) {
     val balanco = lembrarBalanco(chamando)
-    val trilho = paleta.fundo
-
-    Box(
-        Modifier.width(80.dp).graphicsLayer { rotationZ = balanco() },
-        contentAlignment = Alignment.BottomCenter,
-    ) {
+    Box(Modifier.width(lado + 2.dp).graphicsLayer { rotationZ = balanco() }, contentAlignment = Alignment.BottomCenter) {
         Tecla(
             aoTocar,
-            Modifier.padding(bottom = 9.dp).size(width = 78.dp, height = 84.dp).semantics { contentDescription = "${n.nome}, $valor de 100" },
+            Modifier.padding(bottom = 9.dp).size(width = lado, height = lado + 6.dp).semantics { contentDescription = "${n.nome}, $valor de 100" },
             Papel, CircleShape,
-        ) {
-            Box(
-                Modifier.fillMaxSize().drawBehind {
-                    val grosso = 8.dp.toPx()
-                    val borda = 4.dp.toPx() + grosso / 2
-                    val canto = Offset(borda, borda)
-                    val tamanho = Size(size.width - 2 * borda, size.height - 2 * borda)
-                    drawArc(trilho, 0f, 360f, false, canto, tamanho, style = Stroke(grosso))
-                    drawArc(cor, -90f, 360 * cheio.coerceIn(.03f, 1f), false, canto, tamanho, style = Stroke(grosso, cap = StrokeCap.Round))
-                },
-                contentAlignment = Alignment.Center,
-            ) { Image(pintura(n.figura), null, Modifier.size(42.dp)) }
-        }
+        ) { Anel(n, valor, Modifier.fillMaxSize().padding(4.dp)) }
         Text(
             n.nome,
             Modifier.height(24.dp).clip(CircleShape).background(if (valor < POUCO) Coral.quina else Color.White)
@@ -130,20 +133,37 @@ private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -
     }
 }
 
-/** Brincar é o botão da tela; loja e recado ficam de lado, menores. */
+/** A figura da necessidade, com o quanto dela em volta: verde, amarelo e, quando ele pede, vermelho. */
 @Composable
-fun LinhaDeAcoes(aoBrincar: () -> Unit, abrir: (Rota) -> Unit, modifier: Modifier = Modifier) = Row(
+internal fun Anel(n: Necessidade, valor: Int, modifier: Modifier = Modifier) {
+    val cheio by animateFloatAsState(valor / 100f, spring(dampingRatio = .8f, stiffness = 90f), label = "medidor")
+    val cor by animateColorAsState(if (valor >= 60) Folha.face else if (valor >= POUCO) Mel.face else Coral.face, label = "cor do medidor")
+    val trilho = paleta.fundo
+    Box(
+        modifier.drawBehind {
+            val grosso = size.width * .114f
+            val canto = Offset(grosso / 2, grosso / 2)
+            val tamanho = Size(size.width - grosso, size.height - grosso)
+            drawArc(trilho, 0f, 360f, false, canto, tamanho, style = Stroke(grosso))
+            drawArc(cor, -90f, 360 * cheio.coerceIn(.03f, 1f), false, canto, tamanho, style = Stroke(grosso, cap = StrokeCap.Round))
+        },
+        contentAlignment = Alignment.Center,
+    ) { Image(pintura(n.figura), null, Modifier.fillMaxSize(.6f)) }
+}
+
+/** Brincar é o botão da tela; a loja fica de lado, menor. */
+@Composable
+fun LinhaDeAcoes(aoBrincar: () -> Unit, aoAbrirLoja: () -> Unit, modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().height(IntrinsicSize.Max),
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
-    BotaoFigura(R.drawable.obj_sacola, "Loja", { abrir(Rota.LOJA) }, Modifier.weight(1f), figuraDp = 36.dp)
-    Tecla(aoBrincar, Modifier.weight(2.5f).fillMaxHeight(), altura = 8.dp) {
+    BotaoFigura(R.drawable.obj_sacola, "Loja", aoAbrirLoja, Modifier.weight(1f), figuraDp = 36.dp)
+    Tecla(aoBrincar, Modifier.weight(2.8f).fillMaxHeight(), altura = 8.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(44.dp))
             Text("Brincar", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
         }
     }
-    BotaoFigura(R.drawable.obj_envelope, "Recado", { abrir(Rota.RECADO) }, Modifier.weight(1f), figuraDp = 36.dp)
 }
 
 private class Brincadeira(val rota: Rota, val nome: String, val figura: Int, val acao: Acao)

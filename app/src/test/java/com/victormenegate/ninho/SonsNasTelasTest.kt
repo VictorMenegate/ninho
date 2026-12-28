@@ -155,7 +155,9 @@ class SonsNasTelasTest : Fotos() {
     @Test fun `dormindo ele ronca espacado, e o nivel novo toca a musica`() {
         montar { Casa(Premio(8, 0, subiu = true, aprendeu = false)) }
         passar(500)
-        no("Energia, 50 de 100").performTouchInput { click() }
+        tela.onNodeWithContentDescription("nível", substring = true).performTouchInput { click() }
+        passar(800)
+        tela.onNodeWithText("Dormir").performTouchInput { click() }
         passar(4_700)
         val roncos = tocou.filter { it.som == Som.RONCO }
         assertEquals(2, roncos.size)

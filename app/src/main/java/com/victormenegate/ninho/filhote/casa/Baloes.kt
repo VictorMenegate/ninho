@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -108,18 +110,18 @@ private fun FiguraDaIdeia(ideia: Ideia, lado: Dp) = Box(Modifier.size(lado)) {
     )
 }
 
-/** Balão de pensamento, com as bolinhas descendo para a cabeça dele, à esquerda. */
+/** Balão de pensamento, com as bolinhas descendo para a cabeça dele, que fica à esquerda ou, com [daDireita], do outro lado. */
 @Composable
-fun Pensamento(ideia: Ideia, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun Pensamento(ideia: Ideia, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier, daDireita: Boolean = false) {
     val boia by rememberInfiniteTransition(label = "pensamento").animateFloat(
         -1f, 1f, infiniteRepeatable(tween(1_500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "boia",
     )
-    Column(modifier.graphicsLayer { translationY = boia * 3.dp.toPx() }) {
+    Column(modifier.graphicsLayer { translationY = boia * 3.dp.toPx() }, horizontalAlignment = if (daDireita) Alignment.End else Alignment.Start) {
         val dentro = @Composable { Box(Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) { FiguraDaIdeia(ideia, 42.dp) } }
         if (aoTocar != null) Tecla(aoTocar, tom = Papel, altura = 4.dp) { dentro() }
         else Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).border(2.dp, paleta.macio, RoundedCornerShape(24.dp))) { dentro() }
         Spacer(
-            Modifier.size(30.dp, 26.dp).drawBehind {
+            Modifier.size(30.dp, 26.dp).graphicsLayer { scaleX = if (daDireita) -1f else 1f }.drawBehind {
                 drawCircle(Color.White, 7.dp.toPx(), Offset(20.dp.toPx(), 10.dp.toPx()))
                 drawCircle(Color.White, 4.dp.toPx(), Offset(8.dp.toPx(), 21.dp.toPx()))
             },
@@ -162,43 +164,52 @@ fun Modifier.saindoDe(ponta: Offset): Modifier = layout { medivel, limites ->
     }
 }
 
-/** O humor de hoje do outro. Se eu ainda não contei o meu, o mesmo balão convida. [curto] fica sem as palavras. */
+/** O balão da casa: o que ele traz na boca é pensamento dele; o resto vem de quem fez ou sentiu. [curto] fica só com as figuras. */
 @Composable
-fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier, curto: Boolean = false) {
-    val convite = doOutro == null && !conteiMeu
-    val conta = when {
-        doOutro != null -> "${s.outroNome}, ${doOutro.nome}" + if (conteiMeu) "" else ". E você?"
-        convite -> "Contar meu humor"
-        else -> "${s.outroNome} ainda não contou o humor"
-    }
-    Box(modifier) {
-        Tecla(
-            aoTocar,
-            Modifier.padding(start = 26.dp, bottom = 10.dp).semantics { contentDescription = conta },
-            Papel, RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp), altura = 4.dp,
-        ) {
-            Row(
-                Modifier.padding(start = 18.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (doOutro != null) Image(pintura(doOutro.figura), null, Modifier.size(46.dp))
-                if (convite) Image(pintura(R.drawable.ic_mais), null, Modifier.padding(vertical = 9.dp).size(22.dp))
-                if (!convite && doOutro == null) Reticencias(s.corDoOutro)
-                if (convite && !curto) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
-                if (doOutro != null && !conteiMeu && !curto) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)
-            }
+fun BalaoDaCasa(s: Sessao.Juntos, novidade: Novidade, aoTocar: () -> Unit, modifier: Modifier = Modifier, curto: Boolean = false) = when (novidade) {
+    is Novidade.Chegou -> Pensamento(
+        if (novidade.recado.foto != null) Ideia(R.drawable.obj_camera, "Trouxe uma foto") else Ideia(R.drawable.obj_envelope, "Trouxe um recado"),
+        aoTocar, modifier, daDireita = true,
+    )
+    is Novidade.Cuidou -> {
+        val (fez, figura) = oQueFez(novidade.cuidado.acao) ?: ("" to R.drawable.obj_pata)
+        Fala(s.outroNome, s.corDoOutro, "${s.outroNome} $fez", aoTocar, modifier) {
+            Image(pintura(figura), null, Modifier.size(42.dp))
+            if (!curto) Palavras(fez.replaceFirstChar { it.uppercase() })
         }
-        Rosto(
-            if (convite) s.meuNome else s.outroNome, if (convite) s.minhaCor else s.corDoOutro,
-            Modifier.align(Alignment.BottomStart).border(3.dp, Color.White, CircleShape), 40.dp,
-        )
+    }
+    is Novidade.Sente -> Fala(s.outroNome, s.corDoOutro, "${s.outroNome}, ${novidade.humor.nome}", aoTocar, modifier) {
+        Image(pintura(novidade.humor.figura), null, Modifier.size(46.dp))
+    }
+    Novidade.Convida -> Fala(s.meuNome, s.minhaCor, "Contar meu humor", aoTocar, modifier) {
+        Box {
+            Image(pintura(Humor.FELIZ.figura), null, Modifier.size(46.dp), alpha = .55f)
+            Image(
+                pintura(R.drawable.ic_mais), null,
+                Modifier.align(Alignment.BottomEnd).offset(5.dp, 2.dp).size(22.dp).background(Color.White, CircleShape).padding(3.dp),
+            )
+        }
+        if (!curto) Palavras("Meu humor")
     }
 }
 
+/** Balão de uma pessoa, com o rosto dela no canto. */
 @Composable
-private fun Reticencias(cor: Paleta) = Spacer(
-    Modifier.offset(x = 4.dp).size(44.dp, 40.dp).drawBehind {
-        repeat(3) { drawCircle(cor.macio, 4.dp.toPx(), Offset((10 + it * 12).dp.toPx(), center.y)) }
-    },
-)
+private fun Fala(nome: String, cor: Paleta, descricao: String, aoTocar: () -> Unit, modifier: Modifier, conteudo: @Composable RowScope.() -> Unit) = Box(modifier) {
+    Tecla(
+        aoTocar,
+        Modifier.padding(start = 26.dp, bottom = 10.dp).semantics { contentDescription = descricao },
+        Papel, RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp), altura = 4.dp,
+    ) {
+        Row(
+            Modifier.heightIn(min = 56.dp).padding(start = 18.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = conteudo,
+        )
+    }
+    Rosto(nome, cor, Modifier.align(Alignment.BottomStart).border(3.dp, Color.White, CircleShape), 40.dp)
+}
+
+@Composable
+private fun Palavras(texto: String) = Text(texto, style = MaterialTheme.typography.labelMedium, color = paleta.tinta, maxLines = 1, softWrap = false)

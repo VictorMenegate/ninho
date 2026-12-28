@@ -15,7 +15,7 @@ import roupas  # noqa: E402
 
 TODOS = icones.OBJETOS | cuidados.OBJETOS | comidas.OBJETOS | roupas.OBJETOS | jardim.OBJETOS | jogos.OBJETOS
 DE_FRENTE = set(roupas.OBJETOS) | {"moldura", "copo", "bolha"}
-NO_CHAO = {"buraco", "xis"}
+NO_CHAO = {"buraco", "xis", "livro"}
 
 a = argparse.ArgumentParser()
 a.add_argument("pasta")

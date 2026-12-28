@@ -40,6 +40,7 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.casa.Brincadeiras
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
+import com.victormenegate.ninho.filhote.casa.Ficha
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.Moldura
@@ -103,11 +104,18 @@ class CasaFotos : Fotos() {
         BarraDeBaixo(Rota.CASA, {})
     }
 
+    /** Mesmo sem ele precisar, todo cuidado fica a dois toques: o nível e o botão. */
     @Test fun cheia() {
         foto("casa-cheia") { Casa(ana, filhote()) }
-        tela.onNodeWithContentDescription("Energia, 91 de 100").performTouchInput { click() }
+        abrirFicha()
+        tela.onNodeWithText("Dormir").performTouchInput { click() }
         denovo("casa-dormindo", 3_000)
         assertEquals(listOf(Acao.DORMIR), cuidados)
+    }
+
+    private fun abrirFicha() {
+        tela.onNodeWithContentDescription("nível", substring = true).performTouchInput { click() }
+        tela.mainClock.advanceTimeBy(800)
     }
 
     @Test fun vazia() = foto("casa-vazia-roxo", Paleta.ROXO) {
@@ -153,8 +161,9 @@ class CasaFotos : Fotos() {
     /** Dormir tem espera: enquanto ela dura ele não pede o que ninguém pode dar. */
     @Test fun `com sono e sem poder dormir ele nao pede`() {
         foto("casa-sem-sono") { Casa(ana, filhote(energia = 12).copy(ultimas = mapOf("dormir" to agora - 600_000))) }
-        tela.onNodeWithContentDescription("Com sono").assertDoesNotExist()
-        tela.onNodeWithContentDescription("Energia, 12 de 100").performTouchInput { click() }
+        tela.onNodeWithContentDescription("Energia", substring = true).assertDoesNotExist()
+        abrirFicha()
+        tela.onNodeWithText("Dormir").performTouchInput { click() }
         denovo("casa-sem-sono", 600)
         tela.onNodeWithText("Sono em 80\u00A0min").assertExists()
         tela.onNodeWithContentDescription("Sem sono").assertExists()
@@ -201,21 +210,17 @@ class CasaFotos : Fotos() {
         tela.onNodeWithContentDescription("Tesouro do dia").assertDoesNotExist()
     }
 
-    /** Sem precisar de nada ele ainda diz por onde ir: a primeira comida e, depois, o tesouro do dia. */
+    /** Sem precisar de nada ele ainda diz por onde começar, e depois do primeiro cuidado o medidor sai. */
     @Test fun `na primeira vez ele diz por onde comecar`() {
         var ele by mutableStateOf(filhote(barriga = 60, carinho = 55, banho = 80).copy(xp = 0, ultimo = null))
         foto("casa-comeco") {
             Casa(ana.copy(ossinhos = 0, cuidados = DiasCuidados()), ele, desenho = null, data = null, humor = null, contei = false)
         }
-        tela.onNodeWithContentDescription("Com fome").performTouchInput { click() }
+        tela.onNodeWithContentDescription("Barriga, 60 de 100").performTouchInput { click() }
         assertEquals(listOf(Rota.COMER), abertas)
         ele = ele.copy(xp = 3)
-        denovo("casa-farejou", 600)
-        tela.onNodeWithContentDescription("Farejou um tesouro").performTouchInput { click() }
-        assertEquals(listOf(Rota.COMER, Rota.TESOURO), abertas)
-        ele = ele.copy(tesouro = Tesouro("2026-12-23", "ana", 5, null))
-        tela.mainClock.advanceTimeBy(400)
-        tela.onNodeWithContentDescription("Farejou um tesouro").assertDoesNotExist()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithContentDescription("Barriga", substring = true).assertDoesNotExist()
     }
 
     /** Em tela baixa o lado dele depende do topo e do pé, que só se medem depois do primeiro quadro. */
@@ -244,15 +249,39 @@ class CasaFotos : Fotos() {
         tela.onNodeWithText("13 dias cuidados!").assertDoesNotExist()
     }
 
-    /** Com a letra do Android em 130% as quatro palavras ainda cabem. */
+    /** Com a letra do Android em 130% o nome de cada medidor e o de cada cuidado ainda cabem. */
     @Test fun letraGrande() {
+        var ele by mutableStateOf(filhote(barriga = 9, energia = 12))
         foto("casa-letra-grande") {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Casa(ana, filhote(), contei = false) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Casa(ana, ele, contei = false) }
         }
-        for (n in Necessidade.entries) {
+        fun cabe(texto: String) {
             val textos = mutableListOf<TextLayoutResult>()
-            tela.onNodeWithText(n.nome, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { ver -> ver(textos) }
-            assertEquals(n.nome, false, textos.single().hasVisualOverflow)
+            tela.onNodeWithText(texto, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { ver -> ver(textos) }
+            assertEquals(texto, false, textos.single().hasVisualOverflow)
+        }
+        cabe("Barriga")
+        cabe("Energia")
+        ele = filhote(banho = 9, carinho = 12)
+        tela.mainClock.advanceTimeBy(600)
+        cabe("Limpeza")
+        cabe("Carinho")
+    }
+
+    @Test fun ficha() = foto("casa-ficha") { Ficha(barriga = 18, dias = 12) }
+
+    /** A tela mais estreita com a letra em 130%. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun fichaApertada() = foto("casa-ficha-apertada", Paleta.ROXO) {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Ficha(barriga = 82, dias = 1_340) }
+    }
+
+    @Composable
+    private fun Ficha(barriga: Int, dias: Int) = Box(Modifier.background(Color.White)) {
+        ConteudoDaFolha("Golden") {
+            Ficha(
+                3, .62f, mapOf(Necessidade.BARRIGA to barriga, Necessidade.BANHO to 64, Necessidade.ENERGIA to 91, Necessidade.CARINHO to 45), dias, {}, {},
+            )
         }
     }
 

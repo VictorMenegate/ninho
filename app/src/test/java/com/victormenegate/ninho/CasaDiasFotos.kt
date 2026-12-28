@@ -85,7 +85,7 @@ class CasaDiasFotos : Fotos() {
     }
 
     @Test fun lugares() {
-        val lojas = listOf("quintal", "praia", "neve", "estrelas")
+        val lojas = listOf("quintal", "praia", "neve", "estrelas", "cerejeiras", "outono", "parque", "lua", "arraial", "quarto")
         var lugar by mutableStateOf(lojas.first())
         foto("dia-em-${lojas.first()}") { Casa(ana, tranquilo.copy(cenario = lugar)) }
         for (id in lojas.drop(1)) {

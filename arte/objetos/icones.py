@@ -93,6 +93,15 @@ def lista():
     return prancheta + papel + clipe + visto + linhas + coracao((-.36, -.27, -.44), .36, CORAL)
 
 
+def fogo():
+    fora = curva([(.12, 1.25), (.3, .75), (.52, .5), (.68, .62), (.9, .1), (.78, -.55), (.35, -.92), (-.35, -.92), (-.78, -.55),
+                  (-.86, 0), (-.62, .5), (-.18, .85)], fechado=True)
+    dentro = curva([(.08, .32), (.3, .02), (.5, -.3), (.4, -.68), (0, -.82), (-.4, -.68), (-.52, -.3), (-.28, .02)], fechado=True)
+    chama = inflar(fora, .42, "FF6B35", borda=.35)
+    miolo = mover(inflar(dentro, .16, "FFD04F", borda=.35), (0, -.36, 0))
+    return chama + miolo + carinha((0, -.52, -.42), .62)
+
+
 def mala():
     corpo = caixa((0, 0, 0), (2.05, .8, 1.4), .26, AZUL)
     cintas = caixa((-.55, 0, 0), (.24, .86, 1.45), .1, MEL) + caixa((.55, 0, 0), (.24, .86, 1.45), .1, MEL)
@@ -176,13 +185,27 @@ def camera():
     return corpo + lente + esfera((.74, -.36, .36), (.13, .1, .1), "FFE9A8")
 
 
+def _figurinha():
+    borda = inflar(contorno_estrela(5, .74, .42, .2), .14, BRANCO, borda=.6)
+    return borda + mover(inflar(contorno_estrela(5, .56, .3, .16), .17, MEL, borda=.4), (0, -.08, 0))
+
+
 def album():
     capa = placa(retangulo(1.72, 2.06, .24), .52, .1, CEU)
     folhas = mover(placa(retangulo(1.62, 1.92, .16), .36, .05, BRANCO), (.1, 0, 0))
     lombada = mover(placa(retangulo(.36, 2.08, .14), .56, .1, AZUL), (-.74, 0, 0))
-    figurinha = mover(inflar(contorno_estrela(5, .74, .42, .2), .14, BRANCO, borda=.6), (.16, -.26, .02))
-    figurinha += mover(inflar(contorno_estrela(5, .56, .3, .16), .17, MEL, borda=.4), (.16, -.34, .02))
-    return capa + folhas + lombada + mover(figurinha, giro=(0, 8, 0))
+    return capa + folhas + lombada + mover(mover(_figurinha(), (.16, -.26, .02)), giro=(0, 8, 0))
+
+
+def livro():
+    """O álbum deitado no chão da casa, com as folhas à mostra."""
+    capas = []
+    for y in (-.22, .22):
+        capas += mover(placa(retangulo(1.8, 2.06, .2), .13, .06, CEU), (.04, y, 0))
+    folhas = mover(placa(retangulo(1.62, 1.86, .1), .34, .03, "FFF6E4"), (.04, 0, 0))
+    lombada = mover(placa(retangulo(.34, 2.08, .14), .6, .13, AZUL), (-.8, 0, 0))
+    figurinha = mover(mover(_figurinha(), giro=(0, 8, 0)), (.16, -.27, .02))
+    return mover(mover(capas + folhas + lombada + figurinha, giro=(-90, 0, 0)), giro=(0, 0, 24))
 
 
 def aviao():
@@ -195,7 +218,7 @@ def aviao():
     return asas + folha((-.5, -.12), (-.36, -1.02), AZUL, 0) + mover(coracao((0, 0, 0), .32, CORAL), (-.34, .02, .33), (0, -14, 0))
 
 
-OBJETOS = dict(pata=pata, lapis=lapis, ossinho=ossinho, calendario=calendario, coracao=coracao_grande, estrela=estrela, sacola=sacola,
+OBJETOS = dict(pata=pata, lapis=lapis, ossinho=ossinho, fogo=fogo, calendario=calendario, coracao=coracao_grande, estrela=estrela, sacola=sacola,
                envelope=envelope, presente=presente, engrenagem=engrenagem, lista=lista, mala=mala, alianca=alianca,
                lua=lua, sol=sol, balao=balao, borboleta=borboleta, moldura=moldura,
-               camera=camera, album=album, aviao=aviao)
+               camera=camera, album=album, livro=livro, aviao=aviao)

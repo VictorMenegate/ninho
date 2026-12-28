@@ -28,19 +28,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
-import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
 
@@ -50,7 +48,7 @@ fun contar(quantos: Int, um: String, varios: String): String = "$quantos " + if 
 /** Quanto falta, com o número preso ao "min" quando a linha quebra. */
 fun minutos(ms: Long): String = "${(ms + 59_999) / 60_000}\u00A0min"
 
-/** Plaquinha chata é só para ler; com quina embaixo, dá para tocar. */
+/** O nível, que abre a [Ficha] dele, e os ossinhos, que abrem a loja. */
 @Composable
 fun Topo(
     nome: String,
@@ -58,39 +56,43 @@ fun Topo(
     progresso: Float,
     ossinhos: Int,
     festa: Festa,
-    abrir: (Rota) -> Unit,
+    aoAbrirFicha: () -> Unit,
+    aoAbrirLoja: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Row(
     modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(7.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Row(
-        Modifier.weight(1f).height(48.dp).clip(CircleShape).background(Color.White).padding(horizontal = 5.dp)
-            .clearAndSetSemantics { contentDescription = "$nome, nível $nivel" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL).size(38.dp).clip(CircleShape).background(Mel.face),
-            contentAlignment = Alignment.Center,
-        ) { Text("$nivel", style = MaterialTheme.typography.titleMedium, color = Mel.texto) }
-        Column(Modifier.weight(1f).padding(end = 6.dp)) {
-            val letra = MaterialTheme.typography.labelLarge
-            Text(
-                nome, style = letra, color = paleta.tinta, autoSize = TextAutoSize.StepBased(8.sp, letra.fontSize),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))
+    Tecla(aoAbrirFicha, Modifier.weight(1f).height(52.dp).semantics { contentDescription = "$nome, nível $nivel" }, Papel, CircleShape, altura = 4.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 5.dp, end = 16.dp).clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Nivel(nivel, Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL), 38.dp)
+            Column(Modifier.weight(1f)) {
+                val letra = MaterialTheme.typography.labelLarge
+                Text(
+                    nome, style = letra, color = paleta.tinta, autoSize = TextAutoSize.StepBased(8.sp, letra.fontSize),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))
+            }
         }
     }
     val contados by animateIntAsState(ossinhos, spring(stiffness = 120f), label = "ossinhos")
     Contador(
         R.drawable.obj_ossinho, contados, contar(ossinhos, "ossinho", "ossinhos") + ", abrir a loja",
-        { abrir(Rota.LOJA) }, Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS),
+        aoAbrirLoja, Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS),
     )
-    BotaoRedondo(R.drawable.obj_engrenagem, "Ajustes", { abrir(Rota.AJUSTES) }, lado = 48.dp)
 }
+
+@Composable
+internal fun Nivel(nivel: Int, modifier: Modifier = Modifier, lado: Dp = 48.dp) = Box(
+    modifier.size(lado).clip(CircleShape).background(Mel.face),
+    contentAlignment = Alignment.Center,
+) { Text("$nivel", style = MaterialTheme.typography.titleMedium, color = Mel.texto) }
 
 @Composable
 private fun Contador(
@@ -111,7 +113,7 @@ private fun Contador(
 }
 
 @Composable
-private fun Progresso(quanto: Float, modifier: Modifier) {
+internal fun Progresso(quanto: Float, modifier: Modifier) {
     val cheio by animateFloatAsState(quanto, spring(dampingRatio = .7f, stiffness = 200f), label = "progresso")
     val trilho = paleta.macio
     val cor = paleta.forte.face

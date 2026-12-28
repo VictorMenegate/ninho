@@ -12,15 +12,18 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,12 +43,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
@@ -60,8 +65,10 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Jeito
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.ALTO_DELE
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.Manias
@@ -80,7 +87,6 @@ import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.recados.lembrarAbertos
 import com.victormenegate.ninho.recados.recados
 import com.victormenegate.ninho.tela.aoVivo
-import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Faixa
@@ -121,10 +127,10 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     val filhote by filhoteAoVivo(s)
     val desenho by aoVivo<DesenhoGuardado?>(s, "desenho do outro", null) { Nuvem.desenhoDoOutro(s) }
     val datas by aoVivo(s, "datas", emptyList()) { datasDe(s) }
-    // `null` enquanto não chegou, para o convite não piscar em quem já contou.
+    // `null` enquanto não chegaram: até lá o balão espera, para não mostrar uma coisa e trocar logo por outra mais importante.
     val humoresDeHoje by aoVivo<List<HumorDoDia>?>(s, "humores $hoje", null) { humores(s, dias = 1) }
-    val bilhetes by aoVivo(s, "recados", emptyList()) { recados(s) }
-    val abertos = lembrarAbertos(s, bilhetes)
+    val bilhetes by aoVivo<List<Recado>?>(s, "recados", null) { recados(s) }
+    val abertos = lembrarAbertos(s, bilhetes.orEmpty())
 
     val ele = filhote
     if (ele == null) {
@@ -140,21 +146,24 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
         data = datas.porPerto(hoje).firstOrNull { it.proxima(hoje) != null },
         humorDoOutro = humoresDeHoje?.firstOrNull { it.autor == s.outroUid && it.dia == hoje }?.humor,
         conteiMeuHumor = humoresDeHoje?.any { it.autor == s.uid && it.dia == hoje } ?: true,
-        recado = bilhetes.fechados(s, abertos.ids).lastOrNull(),
+        recado = bilhetes.orEmpty().fechados(s, abertos.ids).lastOrNull(),
         aoLerRecado = abertos::abrir,
+        esperando = humoresDeHoje == null || bilhetes == null,
     )
 }
 
 private fun diaDe(agora: Long, s: Sessao.Juntos): LocalDate = Instant.ofEpochMilli(agora).atZone(ZoneId.of(s.fuso)).toLocalDate()
 
-/** O outro cuidou dele "há pouco" até aqui. */
-private const val HA_POUCO_MS = 3 * 3_600_000L
 private const val SONECA_MS = 4_800L
 
+/** Tempo de ver um balão que só conta uma coisa. Aí ele dá lugar ao próximo. */
+private const val DE_VISTA_MS = 6_000L
+
+/** O chão à frente das patas, onde ficam a pá e o álbum. */
+private val PISO = 26.dp
+
 /** O que o app conta no alto da tela, com palavras. O que é do filhote vai em [ideia], no balão dele. */
-private data class Legenda(
-    val texto: String, @param:DrawableRes val figura: Int? = null, val ideia: Ideia? = null, val doOutro: Boolean = false,
-)
+private data class Legenda(val texto: String, @param:DrawableRes val figura: Int? = null, val ideia: Ideia? = null)
 
 private val SEM_SONO = Ideia(R.drawable.obj_almofada, "Sem sono", nao = true)
 private val LICAO = Legenda("Passe o dedo nele")
@@ -178,15 +187,17 @@ fun CasaConteudo(
     recado: Recado? = null,
     aoLerRecado: (Recado) -> Unit = {},
     figurinhaNova: Boolean = false,
+    /** Ainda não se sabe se há recado ou humor novo: o balão não aparece. */
+    esperando: Boolean = false,
+    vistas: Vistas = lembrarVistas(),
     olhar: Olhar = lembrarOlhar(),
 ) = BoxWithConstraints(modifier.fillMaxSize().preferredFrameRate(CALMO).chamarOlhar(olhar)) {
     val hoje = diaDe(agora, s)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
     val temTesouro = filhote.temTesouro(hoje)
-    val pior = filhote.maisPrecisa(contrato, agora).takeIf { it.second < POUCO }?.first
-    // Antes do primeiro cuidado ele não precisa de nada, mas é por aqui que se começa.
-    val chama = pior ?: Necessidade.BARRIGA.takeIf { filhote.xp == 0 }
+    val pede = filhote.pede(contrato, agora)
+    val novidade = if (esperando) null else novidade(s.outroUid, recado, filhote.ultimo, humorDoOutro, conteiMeuHumor, vistas.marcas, agora, hoje)
 
     val festa = lembrarFesta()
     val sono = lembrarTarefa()
@@ -195,6 +206,7 @@ fun CasaConteudo(
     var ensinando by remember { mutableStateOf(false) }
     var contando by remember { mutableStateOf<Legenda?>(null) }
     var brincando by remember { mutableStateOf(false) }
+    var vendoFicha by remember { mutableStateOf(false) }
     var lendo by remember { mutableStateOf<Recado?>(null) }
     // Só é lido na hora de comemorar; estado aqui redesenharia a tela à toa.
     val meioDele = remember { arrayOf(Offset.Unspecified) }
@@ -219,6 +231,16 @@ fun CasaConteudo(
             delay(LICAO_MS.toLong())
             ensinando = false
         }
+    }
+
+    val app by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val aVista = app == Lifecycle.State.RESUMED && !dormindo && lendo == null && !brincando && !vendoFicha
+    // Quem pede mais tempo nos ajustes de acessibilidade do celular tem mais tempo aqui.
+    val deVista = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(DE_VISTA_MS, containsText = true, containsControls = true) ?: DE_VISTA_MS
+    LaunchedEffect(novidade, aVista) {
+        if (novidade?.marca == null || !aVista) return@LaunchedEffect
+        delay(deVista)
+        vistas.ver(novidade)
     }
 
     fun dormir() {
@@ -263,25 +285,31 @@ fun CasaConteudo(
     val densidade = LocalDensity.current
     // Guardadas em dp: na volta a casa já nasce arrumada.
     var medidaDoTopo by rememberSaveable { mutableFloatStateOf(84f) }
-    var medidaDeBaixo by rememberSaveable { mutableFloatStateOf(190f) }
+    var medidaDeBaixo by rememberSaveable { mutableFloatStateOf(96f) }
     val alturaDoTopo = medidaDoTopo.dp
     val alturaDeBaixo = medidaDeBaixo.dp
-    val pe = maxHeight - alturaDeBaixo - 14.dp
-    val vao = pe - alturaDoTopo
-    val baixa = vao < 360.dp
-    val cheio = minOf(maxWidth * .95f, vao * .74f)
+    val fundo = maxHeight - alturaDeBaixo
+    val vao = fundo - PISO - alturaDoTopo
+    val baixa = vao < 430.dp
+    // Com altura, a parede guarda uma linha para a legenda.
+    val barbante = alturaDoTopo + if (vao >= 460.dp) 38.dp else 10.dp
+    val apertado = vao < 520.dp || maxWidth < 380.dp
+    val peca = if (apertado) 84.dp else 110.dp
+    val cheio = minOf(maxWidth * 1.12f, vao * .74f)
+    // Ele fica no meio do que sobra entre a parede e os botões, com lugar para um balão em cima.
+    val parede = barbante + peca * 1.1f
+    val altura = cheio * (CHAO - ALTO_DELE)
+    val pe = minOf(maxOf((parede + fundo + altura) / 2, parede + 60.dp + altura), fundo - PISO)
     // Só crescer tem mola. Com o lado inteiro nela, ele se ajeitava quicando a cada entrada na casa.
     val porte by animateFloatAsState(tamanhoNoNivel(nivel), spring(dampingRatio = .5f, stiffness = 200f), label = "porte dele")
     val lado = cheio * porte
     val alto = pe - lado * CHAO
-    // Com altura, a parede guarda uma linha para a etiqueta de quem cuidou.
-    val cabeEtiqueta = vao >= 380.dp
-    val barbante = alturaDoTopo + if (cabeEtiqueta) 38.dp else 10.dp
-    val apertado = vao < 440.dp || maxWidth < 380.dp
-    // Em tela estreita com a letra aumentada, as palavras dos balões cobririam o rosto dele e o calendário.
-    val soFigura = maxWidth < 380.dp && densidade.fontScale > 1.15f
-    val peca = if (apertado) 84.dp else 110.dp
-    val pertoDaCabeca = maxHeight - alto - lado * if (baixa) .36f else if (apertado) .21f else .17f
+    val medidor = if (baixa) 64.dp else 78.dp
+    val livro = if (baixa) 66.dp else 78.dp
+    // Com chapéu, ou com pouco espaço, as palavras do balão cobririam a cabeça dele.
+    val deChapeu = Lugar.CABECA in filhote.vestindo
+    val curto = baixa || deChapeu || (maxWidth < 380.dp && densidade.fontScale > 1.15f)
+    val altoDaCabeca = alto + lado * if (baixa) ALTO_DELE + .06f else ALTO_DELE
 
     val cenario = imagem(figura("cenario_" + filhote.cenario))
     val noite by animateFloatAsState(if (dormindo) 1f else 0f, tween(800), label = "noite")
@@ -309,7 +337,7 @@ fun CasaConteudo(
     val deDia = Modifier.graphicsLayer { alpha = 1 - noite }
     FilhoteVivo(
         animacaoDo(filhote.jeito(contrato, agora)),
-        descricao = filhote.nome + (pior?.let { ". " + pedido(it).descricao } ?: ""),
+        descricao = filhote.nome + pede.joinToString("") { ". " + pedido(it).descricao },
         Modifier.offset((maxWidth - lado) / 2, alto).size(lado).onGloballyPositioned { meioDele[0] = it.boundsInRoot().center },
         filhote.vestindo,
         Manias.de(filhote.jeito(contrato, agora)),
@@ -322,77 +350,59 @@ fun CasaConteudo(
         aoFazerCarinho = ::carinho,
     )
 
-    HumorDeHoje(
-        s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
-        Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
-        curto = soFigura,
-    )
-    Lembrancas(
-        figurinhaNova, abrir,
-        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = alturaDeBaixo + 6.dp).then(deDia),
-    )
-    if (temTesouro) SinalDoTesouro(
-        { abrir(Rota.TESOURO) },
-        Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = alturaDeBaixo + 2.dp).then(deDia),
-    )
-    // No alto da cabeça, do lado de fora do chapéu.
-    val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .2f).toPx()) }
-    val ideia = contando?.ideia ?: when {
-        ensinando -> pedido(Necessidade.CARINHO)
-        recado != null -> if (recado.foto != null) Ideia(R.drawable.obj_camera, "Trouxe uma foto") else Ideia(R.drawable.obj_envelope, "Trouxe um recado")
-        chama != null -> pedido(chama)
-        temTesouro -> Ideia(R.drawable.obj_pa, "Farejou um tesouro")
-        else -> null
-    }
+    // Um balão por vez, acima da cabeça. O que ele pensa sai de perto dela; o que é de alguém, do canto da tela.
     AnimatedContent(
-        ideia,
-        Modifier.saindoDe(nuca).then(deDia),
-        transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
+        contando?.ideia ?: novidade,
+        Modifier.align(Alignment.TopStart).offset(y = altoDaCabeca - ALTURA_DO_BALAO).height(ALTURA_DO_BALAO).then(deDia),
+        transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) using null },
         contentAlignment = Alignment.BottomStart,
-        label = "pensamento",
-    ) { i ->
-        if (i != null) Pensamento(
-            i,
-            aoTocar = when {
-                contando?.ideia != null || ensinando -> null
-                recado != null -> { { lendo = recado; aoLerRecado(recado) } }
-                chama != null -> { { atender(chama) } }
-                temTesouro -> { { abrir(Rota.TESOURO) } }
-                else -> null
-            },
-        )
+        label = "balão",
+    ) { no ->
+        Box(Modifier.width(maxWidth / 2 - lado * if (deChapeu) .17f else .13f).fillMaxHeight(), if (no is Novidade && no !is Novidade.Chegou) Alignment.BottomStart else Alignment.BottomEnd) {
+            when (no) {
+                is Ideia -> Pensamento(no, null, Modifier.offset(y = 12.dp), daDireita = true)
+                is Novidade.Chegou -> BalaoDaCasa(s, no, { lendo = no.recado; aoLerRecado(no.recado) }, Modifier.offset(y = 12.dp))
+                is Novidade -> BalaoDaCasa(
+                    s, no, { vistas.ver(no); if (no !is Novidade.Cuidou) abrir(Rota.HUMOR) },
+                    Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = 12.dp), curto,
+                )
+                else -> {}
+            }
+        }
     }
 
-    val doOutro = filhote.ultimo?.takeIf { cabeEtiqueta && it.uid == s.outroUid && agora - it.em < HA_POUCO_MS }
-        ?.let { oQueFez(it.acao) }?.let { (fez, figura) -> Legenda("${s.outroNome} $fez", figura, doOutro = true) }
+    if (temTesouro) SinalDoTesouro(
+        { abrir(Rota.TESOURO) },
+        Modifier.align(Alignment.BottomStart).padding(bottom = alturaDeBaixo - 2.dp).then(deDia),
+    )
+    LivroDoAlbum(
+        figurinhaNova, { abrir(Rota.ALBUM) },
+        Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = alturaDeBaixo - 6.dp).then(deDia), livro,
+    )
+    Medidores(
+        pede, quanto, ::atender,
+        Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = alturaDeBaixo + livro).then(deDia), medidor,
+    )
+
     AnimatedContent(
-        contando ?: LICAO.takeIf { ensinando } ?: doOutro,
+        contando ?: LICAO.takeIf { ensinando },
         Modifier.align(Alignment.TopCenter).offset(y = alturaDoTopo + 2.dp).then(deDia),
         transitionSpec = { (fadeIn() + slideInVertically { -it }) togetherWith fadeOut(tween(120)) },
         contentAlignment = Alignment.TopCenter,
         label = "legenda",
-    ) { dita ->
-        if (dita != null) Etiqueta(
-            dita.texto, icone = dita.figura,
-            cor = if (dita.doOutro) s.corDoOutro.macio else Color.White,
-            corDoTexto = if (dita.doOutro) s.corDoOutro.tinta else paleta.tinta,
-        )
-    }
+    ) { dita -> if (dita != null) Etiqueta(dita.texto, icone = dita.figura, cor = Color.White) }
 
     Topo(
-        filhote.nome, nivel, filhote.progresso(contrato), s.ossinhos,
-        festa, abrir,
+        filhote.nome, nivel, filhote.progresso(contrato), s.ossinhos, festa,
+        { vendoFicha = true }, { abrir(Rota.LOJA) },
         Modifier.align(Alignment.TopCenter).onSizeChanged { medidaDoTopo = with(densidade) { it.height.toDp().value } }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).then(deDia),
     )
-    Column(
+    LinhaDeAcoes(
+        { brincando = true }, { abrir(Rota.LOJA) },
         Modifier.align(Alignment.BottomCenter).onSizeChanged { medidaDeBaixo = with(densidade) { it.height.toDp().value } }
             .padding(start = 14.dp, end = 14.dp, bottom = 12.dp).then(deDia),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Medidores(quanto, chama, ::atender)
-        LinhaDeAcoes({ brincando = true }, abrir)
-    }
+    )
 
     // Dormindo, nada responde: um toque aqui abriria outra tela sem a pessoa ver o botão.
     if (dormindo) Spacer(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
@@ -412,12 +422,18 @@ fun CasaConteudo(
         )
     }
 
+    if (vendoFicha) FolhaDeBaixo({ vendoFicha = false }, filhote.nome) {
+        Ficha(nivel, filhote.progresso(contrato), quanto, s.cuidados.total, { vendoFicha = false; atender(it) }) { vendoFicha = false; abrir(Rota.AJUSTES) }
+    }
     if (brincando) FolhaDeBaixo({ brincando = false }, "Brincar") {
         Brincadeiras(filhote, contrato, agora, temTesouro) { brincando = false; abrir(it) }
     }
 }
 
 private const val ACORDADO = "Ele está sem sono"
+
+/** Reservada para o balão mais alto; ele encosta embaixo. */
+private val ALTURA_DO_BALAO = 96.dp
 
 /** De 86% a 100% até o nível 8: dá para ver que ele cresceu, e ele nunca some na tela. */
 internal fun tamanhoNoNivel(nivel: Int): Float = .86f + .14f * ((nivel - 1) / 7f).coerceIn(0f, 1f)
