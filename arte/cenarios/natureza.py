@@ -25,6 +25,11 @@ def clarao(em, raio, cor, forca=.6):
     return sem_sombra([ob])
 
 
+def dourado():
+    """Mel que segue amarelo na luz roxa da noite, em vez de virar mostarda."""
+    return material("FFC94F", .4, brilho=.32)
+
+
 def terreno(altura, x, y, cor, passos=(140, 140)):
     """Chão feito de `altura(x, y)`, que recebe e devolve matrizes."""
     gx, gy = np.meshgrid(np.linspace(*x, passos[0]), np.linspace(*y, passos[1]))

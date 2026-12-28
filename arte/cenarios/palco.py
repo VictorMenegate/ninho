@@ -72,9 +72,9 @@ def olhar_reto(largura, meio, tomba):
             type="ORTHO", ortho_scale=largura, clip_end=400)
 
 
-def sol(de, forca, cor, tamanho):
+def sol(de, forca, cor, tamanho, sombra=True):
     luz = bpy.data.lights.new("luz", "SUN")
-    luz.energy, luz.color, luz.angle = forca, cor, math.radians(tamanho)
+    luz.energy, luz.color, luz.angle, luz.use_shadow = forca, cor, math.radians(tamanho), sombra
     ob = bpy.data.objects.new("luz", luz)
     ob.matrix_basis = Vector(de).to_track_quat("Z", "Y").to_matrix().to_4x4()
     bpy.context.collection.objects.link(ob)
