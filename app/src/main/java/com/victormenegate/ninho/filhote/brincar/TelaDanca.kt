@@ -276,12 +276,13 @@ internal fun DancaConteudo(
 
         // ---- ele ----
         val agoraFaz = faz
+        val noFim = comemorando(fim?.jeito?.id ?: "danca", fim?.pontos.takeIf { !posando }, bateu)
         FilhoteAnimado(
             when {
                 jeito == null -> Animacao.PARADO
                 agoraFaz != null -> agoraFaz
                 dancando -> Animacao.DANCAR
-                else -> Animacao.FELIZ
+                else -> noFim
             },
             // A pose é o alto de um passo: sem descer, ele ficaria parado no ar.
             Modifier.pisando(with(densidade) { cao.toDp() }, ::pe) { if (posando) translationY += size.height * .028f },

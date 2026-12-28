@@ -218,6 +218,8 @@ internal fun PasseioConteudo(
     if (passada == Passada.FESTA) key(chegou) { ConfeteNoFundo() }
 
     // ---- ele ----
+    val fim by remember { derivedStateOf { if (estado.chegou) estado.pontos(trilha) else null } }
+    val noFim = comemorando("passeio", fim, bateu)
     Box(
         Modifier
             .offset { IntOffset((meio - lado.toPx() / 2).toInt(), (pe - lado.toPx() * CHAO - estado.h * density).toInt()) }
@@ -225,7 +227,7 @@ internal fun PasseioConteudo(
     ) {
         FilhoteAnimado(
             when {
-                chegou -> Animacao.FELIZ
+                chegou -> noFim
                 saiu -> Animacao.CORRENDO
                 else -> Animacao.PARADO
             },

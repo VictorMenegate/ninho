@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -22,6 +24,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.Boneco
 import com.victormenegate.ninho.filhote.arte.Corpo
@@ -32,6 +37,12 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.Pose
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
 import com.victormenegate.ninho.filhote.arte.encenar
+import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
+import com.victormenegate.ninho.filhote.brincar.Bolhas
+import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
+import com.victormenegate.ninho.filhote.brincar.Recorde
+import com.victormenegate.ninho.filhote.brincar.comemorando
+import com.victormenegate.ninho.filhote.brincar.foiVitoria
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.FilhoteVivo
 import com.victormenegate.ninho.filhote.casa.Festa
@@ -43,6 +54,7 @@ import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.util.ReflectionHelpers
@@ -180,9 +192,60 @@ class FestejosTest : Fotos() {
         }
     }
 
+    @Test fun `tres estrelas ou recorde dao um pulo de vitoria, e so um`() {
+        assertTrue(foiVitoria("bolinha", 25, bateu = false))
+        assertFalse(foiVitoria("bolinha", 24, bateu = false))
+        assertTrue(foiVitoria("bolinha", 3, bateu = true))
+        var pontos by mutableStateOf<Int?>(null)
+        var bateu by mutableStateOf(false)
+        montar { FilhoteAnimado(comemorando("bolinha", pontos, bateu), Modifier.size(300.dp)) }
+        tela.mainClock.advanceTimeBy(300)
+        assertEquals(listOf(Animacao.FELIZ), fazendo())
+        mudar { pontos = 20 }
+        tela.mainClock.advanceTimeBy(300)
+        assertEquals("duas estrelas sem recorde", listOf(Animacao.FELIZ), fazendo())
+        mudar { pontos = null }
+        tela.mainClock.advanceTimeBy(300)
+        mudar {
+            pontos = 20
+            bateu = true
+        }
+        tela.mainClock.advanceTimeBy(1_000)
+        assertEquals("recorde", listOf(Animacao.VITORIA), fazendo())
+        tela.mainClock.advanceTimeBy(400)
+        assertEquals(listOf(Animacao.FELIZ), fazendo())
+        tela.mainClock.advanceTimeBy(3_000)
+        assertEquals(listOf(Animacao.FELIZ), fazendo())
+    }
+
+    @Test fun `no fim do jogo ele pula com recorde e so abana sem ele`() {
+        var recorde by mutableStateOf(300)
+        montar {
+            key(recorde) {
+                BolhasConteudo(
+                    ana, Filhote("Golden", 0, 45, emptyMap()), Contrato.de(LocalContext.current), 0L, {}, { Premio(2, 0, subiu = false, aprendeu = false) },
+                    recorde = remember { Recorde(recorde) {} },
+                    inicio = Bolhas(5, alto = 1.8f, comecou = true, tempo = BOLHAS_S - .1f, pontos = 40),
+                )
+            }
+        }
+        fun noFim(): List<Animacao> {
+            val fez = mutableListOf<Animacao>()
+            repeat(120) {
+                tela.mainClock.advanceTimeBy(50)
+                fazendo().single().let { if (fez.lastOrNull() != it) fez += it }
+            }
+            return fez
+        }
+        assertEquals(listOf(Animacao.FELIZ), noFim().filter { it == Animacao.FELIZ || it == Animacao.VITORIA })
+        mudar { recorde = 10 }
+        assertEquals(listOf(Animacao.VITORIA, Animacao.FELIZ), noFim().filter { it == Animacao.FELIZ || it == Animacao.VITORIA })
+    }
+
     private companion object {
         val FESTEJOS = listOf(
             Animacao.FESTA,
+            Animacao.VITORIA,
         )
     }
 }

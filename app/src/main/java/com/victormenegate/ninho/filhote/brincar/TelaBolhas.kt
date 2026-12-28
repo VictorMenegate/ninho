@@ -235,8 +235,9 @@ internal fun BolhasConteudo(
         CamadaDe(patio.atras, Modifier.fillMaxSize())
         val voando by remember { derivedStateOf { jogo.voando } }
         val latindo by remember { derivedStateOf { jogo.latindo } }
+        val noFim = comemorando("bolhas", fim, bateu)
         FilhoteAnimado(
-            if (acabou) Animacao.FELIZ else if (voando) Animacao.CORRENDO else if (latindo) Animacao.LATIR else Animacao.PARADO,
+            if (acabou) noFim else if (voando) Animacao.CORRENDO else if (latindo) Animacao.LATIR else Animacao.PARADO,
             Modifier.pisando(with(densidade) { (campo * CAO).toDp() }, { naTela(jogo.x, jogo.h) }) {
                 if (!voando) return@pisando
                 val lado = if (jogo.paraDireita) 1 else -1

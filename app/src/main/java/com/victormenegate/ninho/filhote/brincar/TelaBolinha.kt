@@ -348,8 +348,10 @@ internal fun BolinhaConteudo(
         }
         val naBoca by remember { derivedStateOf { jogo.naBoca } }
         fun olharPara(o: Offset) = (o - cabecaDele()).let { it / it.getDistance().coerceAtLeast(campo.u * .1f) * 1.3f }
+        val livre by remember { derivedStateOf { jogo.pontos.takeIf { jogo.acabou && jogo.fase == Fase.FIM } } }
+        val noFim = comemorando("bolinha", livre, bateu)
         FilhoteAnimado(
-            animacao,
+            if (livre != null) noFim else animacao,
             Modifier.pisando(with(densidade) { (campo.u * CAO).toDp() }, { campo.em(jogo.caoX, jogo.caoZ) }) {
                 val e = escalaEm(jogo.caoZ)
                 val (vista, largura) = jogo.aparencia

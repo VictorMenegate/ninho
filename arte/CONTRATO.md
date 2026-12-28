@@ -104,6 +104,7 @@ As comemorações, em `Festejos.kt`. Desligadas as animações do celular, cada 
 | Animação | Volta? | O que acontece |
 | --- | --- | --- |
 | festa | sim | nível novo: agacha tremendo, salta dando uma volta inteira, cai amassado, sapateia, joga uma pata para cada lado e senta de peito estufado. Só o final se repete (`refrao`) |
+| vitoria | não | jogo ganho: um pulo com as duas patas para o alto |
 
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 

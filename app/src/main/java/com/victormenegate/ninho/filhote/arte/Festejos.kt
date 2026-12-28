@@ -96,3 +96,27 @@ internal val festa = Encenacao(FESTA, true, corpoNaFesta, refrao = FESTA_SENTOU 
     // Só no ar ele gira: de pé, e de novo sentado antes de tocar o chão.
     if (virado > 0 && virado < 360) darAVolta(corpo, virado, janela(s, FESTA_SALTA, FESTA_CAI - .06f, .14f))
 }
+
+// ---- jogo ganho ----
+
+private const val VITORIA = 1.2f
+private val vitoriaEsmaga = Trilha(0f, 0f, .14f, .15f, .22f, .16f, .31f, -.13f, .44f, -.03f, .66f, -.05f, .76f, 0f, .85f, .16f, .98f, -.04f, 1.12f, 0f)
+private val vitoriaCabeca = Trilha(0f, 0f, .15f, 15f, .22f, 15f, .32f, -12f, .5f, -6f, .68f, -8f, .88f, 17f, 1.02f, -4f, 1.16f, 0f)
+
+/** Um pulo só, com as duas patas para o alto; no fim ele continua sorrindo. */
+internal val vitoria = Encenacao(VITORIA, false, parada = .97f / VITORIA) { t ->
+    val s = t * VITORIA
+    val patas = janela(s, .2f, 1.12f, .17f)
+    this["tudo"].y = -128 * arco(s, .26f, .78f)
+    esmagar(vitoriaEsmaga.em(s))
+    this["tronco"].graus = 1.5f * vaivem(s, .03f, .26f, 2, .06f)
+    this["cabeca"].y = vitoriaCabeca.em(s)
+    this["cabeca"].graus = -6 * patas + 5 * vaivem(s, .3f, 1.1f, 2, .15f)
+    abanarPata(patas)
+    abanarADireita(patas)
+    this["coxa"].y = -9 * janela(s, .26f, .8f, .1f)
+    this["rabo"].graus = 28 * vaivem(s, 0f, VITORIA, 5, .15f)
+    this["queixo"].sy = 1 + .12f * patas
+    orelhas(20 * patas)
+    olhos("contente", rampa(s, .06f, .18f))
+}

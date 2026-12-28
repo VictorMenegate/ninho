@@ -281,13 +281,15 @@ internal fun CaboConteudo(
                 }
             }
         }
+        val livre by remember { derivedStateOf { cabo.pontos.takeIf { cabo.acabou && animacao == Animacao.FELIZ } } }
+        val noFim = comemorando("cabo", livre, bateu)
         val quantas by remember { derivedStateOf { cabo.quedas.size } }
         fun passaro(): Offset {
             val k = (cabo.tempo - cabo.trecho.de) / (cabo.trecho.ate - cabo.trecho.de)
             return Offset(tela.width * (-.1f + 1.2f * k), tela.height * PE_Y - u * CAO * (.9f + .06f * sin(k * 13)))
         }
         FilhoteAnimado(
-            animacao,
+            if (livre != null) noFim else animacao,
             Modifier.pisando(with(densidade) { (u * CAO).toDp() }, ::peDele) {
                 if (corrida() != null) translationY -= abs(sin(cabo.desdeOFim * 13f)) * size.height * .06f
                 // Cai sentado: achata e volta.

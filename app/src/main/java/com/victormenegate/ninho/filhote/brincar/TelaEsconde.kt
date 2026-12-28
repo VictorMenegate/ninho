@@ -382,12 +382,15 @@ internal fun EscondeConteudo(
         CamadaDe(patio.atras, Modifier.fillMaxSize())
         if (correndo == true) Atrasado(jardim, postoDele, { jogo.caminho }, filhote.vestindo) { procurarEm(postoDele) }
         val caprichou by remember { derivedStateOf { jogo.erros == 0 } }
+        val fim by remember { derivedStateOf { jogo.pontos.takeIf { jogo.vez == Vez.FIM } } }
+        val noFim = comemorando("esconde", fim, bateu)
         if (noMeio) NoMeio(
             jardim, postoDele, { jogo },
             when {
                 vez == Vez.COMECO -> Animacao.PARADO
+                vez == Vez.FIM -> noFim
                 // Achado sem errar, ele se rende; com erro, fez a pessoa de boba e acha graça.
-                vez == Vez.FIM || caprichou -> Animacao.FELIZ
+                caprichou -> Animacao.FELIZ
                 else -> Animacao.CARETA
             },
             filhote.vestindo,
