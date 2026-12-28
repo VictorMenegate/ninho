@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -35,6 +36,19 @@ private fun arco(t: Float, de: Float, ate: Float): Float {
     val k = ((t - de) / (ate - de)).coerceIn(0f, 1f)
     return 4 * k * (1 - k)
 }
+
+/** Pares (quando, quanto), com passagem suave de um para o outro. Antes do primeiro e depois do último, fica parado. */
+private class Trilha(private vararg val pares: Float) {
+    fun em(t: Float): Float {
+        for (i in 0..<pares.size - 2 step 2) {
+            if (t < pares[i + 2]) return pares[i + 1] + (pares[i + 3] - pares[i + 1]) * rampa(t, pares[i], pares[i + 2])
+        }
+        return pares.last()
+    }
+}
+
+/** Esquerda e direita dele no desenho, e para que lado cada uma vai. */
+private val LADOS = listOf("e" to -1, "d" to 1)
 
 /** Nomes prontos: isto roda a cada quadro, em toda tela com ele. */
 private val OLHOS = listOf("aberto", "contente", "fechado", "coracao").map { Triple(it, "${it}_e", "${it}_d") }
@@ -109,7 +123,7 @@ private val triste = Encenacao(5f, true) { t ->
     this["queixo"].alfa = 0f
     this["sorriso"].alfa = 0f
     this["boca_triste"].alfa = 1f
-    for ((l, s) in listOf("e" to -1, "d" to 1)) {
+    for ((l, s) in LADOS) {
         this["palpebra_$l"].sy = .38f
         this["palpebra_$l"].graus = 18f * s
         this["testa_$l"].graus = 22f * s
@@ -254,25 +268,69 @@ private const val MEIO_DEITADO = 190f
 
 /** Do meio dele deitado até o alto da cabeça, que encosta no chão de barriga para cima, e até o lado do corpo. */
 private const val CABECA_DEITADO = 256f
-private const val LADO_DEITADO = 225f
+private const val LADO_DEITADO = 245f
 
-private val rolar = Encenacao(2.2f, false, { t -> if (t in .12f..<.88f) Corpo.DEITADO else Corpo.FRENTE }) { t ->
-    val giro = rampa(t, .2f, .78f)
-    esmagar(.24f * janela(t, .02f, .24f, .1f) + .2f * janela(t, .76f, .98f, .1f))
+private val rolarCorpo = Trilha(.10f, 0f, .19f, -11f, .37f, 186f, .42f, 180f, .62f, 180f, .67f, 172f, .83f, 368f, .89f, 360f)
+private val rolarAnda = Trilha(.08f, 0f, .19f, -34f, .30f, 12f, .40f, 24f, .62f, 24f, .76f, 46f, .88f, 20f, .95f, 0f)
+private val rolarCabeca = Trilha(.10f, 0f, .17f, -9f, .25f, 16f, .33f, 0f, .62f, 0f, .71f, 16f, .84f, -10f, .92f, 0f)
+private val rolarOrelhaE = Trilha(.12f, 0f, .20f, 14f, .28f, -20f, .40f, 26f, .62f, 26f, .69f, -14f, .76f, 8f, .84f, -14f, .92f, 0f)
+private val rolarOrelhaD = Trilha(.12f, 0f, .20f, 6f, .25f, -10f, .29f, 24f, .34f, 8f, .41f, -36f, .62f, -36f, .74f, 10f, .84f, 18f, .92f, 0f)
+private val rolarRabo = Trilha(.08f, 0f, .19f, 40f, .27f, 74f, .36f, 74f, .44f, -8f, .60f, -8f, .68f, 78f, .79f, 78f, .90f, 0f)
+
+/** Pega impulso para um lado, vira com a cabeça na frente, rema de barriga para cima e completa a volta. */
+private val rolar = Encenacao(3.2f, false, { t -> if (t in .08f..<.92f) Corpo.DEITADO else Corpo.FRENTE }) { t ->
+    val esmaga = .24f * janela(t, 0f, .17f, .07f) + .1f * janela(t, .8f, .92f, .05f) + .2f * janela(t, .86f, 1f, .06f)
+    if (t !in .08f..<.92f) {
+        esmagar(esmaga)
+        this["tudo"].x = rolarAnda.em(t)
+        this["rabo"].graus = 14 * onda(t, 8)
+        return@Encenacao
+    }
+    val deCostas = janela(t, .36f, .68f, .06f)
+    val coca = if (t in .36f..<.68f) onda((t - .4f) / .24f * 2.5f) * deCostas else 0f
+    val giro = rolarCorpo.em(t) + 7 * coca
+    val r = giro * PI.toFloat() / 180
+    val lateral = abs(sin(r))
+
     // Ele gira encolhido e sobe o bastante para não entrar no chão: embaixo é quadrado, na cabeça é redondo.
-    val r = giro * 2 * PI
-    val encolhe = 1 - .3f * abs(sin(r)).toFloat()
-    this["tudo"].sx *= encolhe
-    val lado = LADO_DEITADO * encolhe * abs(sin(r))
+    val encolhe = 1 - .3f * lateral
+    val lado = LADO_DEITADO * encolhe * lateral
     val alto = if (cos(r) > 0) lado + MEIO_DEITADO * cos(r) else hypot(lado, CABECA_DEITADO * cos(r))
-    this["tudo"].graus = 360 * giro
-    this["tudo"].x = (-MEIO_DEITADO * sin(r)).toFloat()
-    this["tudo"].y = (MEIO_DEITADO * cos(r) - alto).toFloat()
-    // O rabo recolhe, e a orelha de baixo dobra para dentro em vez de atravessar o chão.
-    this["rabo"].graus = 72 * janela(giro, 0f, 1f, .1f)
-    this["orelha_e"].graus = 30 * onda(giro)
-    this["orelha_d"].graus = 15 * onda(giro)
-    if (t in .16f..<.84f) olhos("contente")
+    val salto = 16 * (arco(t, .21f, .36f) + arco(t, .68f, .82f))
+    with(this["tudo"]) {
+        graus = giro
+        x = -MEIO_DEITADO * sin(r) + rolarAnda.em(t)
+        y = MEIO_DEITADO * cos(r) - alto - salto
+        sx = encolhe * (1 + .7f * esmaga)
+        sy = (1 - esmaga) * (1 + .02f * coca)
+    }
+
+    // Deitado ele é reto embaixo. Virando, aparece o que o chão escondia: a barriga e as patas de trás.
+    val vira = rampa(giro, 20f, 120f) * (1 - rampa(giro, 240f, 340f))
+    val inclina = abs(if (giro < 180) giro else 360 - giro)
+    val barriga = max(vira, .26f * min(1f, inclina / 8))
+    this["barriga"].alfa = if (barriga > 0) 1f else 0f
+    this["barriga"].sy = barriga
+    this["pe"].alfa = (1 - 3 * vira).coerceAtLeast(0f)
+    val rema = onda(t, 11) * deCostas
+    for ((l, s) in LADOS) {
+        with(this["sola_$l"]) {
+            alfa = if (vira > .05f) 1f else 0f
+            y = -150 * (1 - vira)
+            graus = -8 * s + 12 * rema
+        }
+        with(this["braco_$l"]) {
+            x = 6 * s * vira
+            y = 46 * vira - 16 * s * rema
+            graus = 16 * s * vira - 10 * rema
+        }
+    }
+    this["rabo"].graus = rolarRabo.em(t) + 18 * onda(t, 14) * deCostas
+    this["cabeca"].graus = rolarCabeca.em(t) - 6 * coca
+    this["orelha_e"].graus = rolarOrelhaE.em(t) + 5 * rema
+    this["orelha_d"].graus = rolarOrelhaD.em(t) - 5 * rema
+    if (t in .19f..<.88f) olhos("contente")
+    else if (t < .19f) for ((l, _) in LADOS) this["pupila_$l"].x = 4 * rampa(t, .1f, .15f)
 }
 
 private val latir = Encenacao(1.2f, false) { t ->

@@ -82,6 +82,7 @@ import com.victormenegate.ninho.filhote.Truque
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
@@ -132,12 +133,7 @@ private fun animacaoDo(truque: String, dePe: Boolean) = when (truque) {
 }
 
 /** Quanto cada animação leva, para o petisco chegar quando ele termina. */
-private fun duracaoMs(truque: String) = when (truque) {
-    "pata" -> 2_000L
-    "deitar" -> 2_600L
-    "rolar" -> 2_200L
-    else -> 1_200L
-}
+private fun duracaoMs(truque: String, dePe: Boolean) = (encenar(animacaoDo(truque, dePe)).segundos * 1_000).toLong()
 
 /** O truque aprendido e a comemoração que espera a cena dele fechar. */
 private class Aprendido(val truque: Truque, val comemorar: () -> Unit)
@@ -196,7 +192,7 @@ fun TruquesConteudo(
     }
     LaunchedEffect(vez) {
         // Folga para o caso de a animação não avisar que acabou.
-        delay(3_500)
+        delay(4_500)
         fazendo = null
     }
     LaunchedEffect(tarefa.erro) { tarefa.erro?.let { fala = it } }
@@ -236,7 +232,7 @@ fun TruquesConteudo(
                 festa.comemorar(premio, nivel, boca)
             }
             petiscoNoAr = true
-            soltas.soltar(600, duracaoMs(id), aoAcabar = {
+            soltas.soltar(600, duracaoMs(id, estavaEmPe), aoAcabar = {
                 petiscoNoAr = false
                 Sons.tocar(if (premio.aprendeu) Som.PREMIO else Som.MORDIDA)
                 if (premio.aprendeu) aprendido = Aprendido(contrato.truques.first { it.id == id }, ::comemorar) else comemorar()
