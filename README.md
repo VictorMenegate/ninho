@@ -8,16 +8,16 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 
 ## O que faz
 
-- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre.
+- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre. Se o dia passa sem ninguém cuidar, ele chama uma vez, no começo da noite.
 - **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, e truques ensinados por gestos.
 - **Tesouro do dia**: ele fareja, você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
-- **Álbum**: 36 figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
+- **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
 - **Foto**: escolha a pose, o lugar e a moldura, e mande a polaroide dele para quem quiser.
 - **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
 - **Recado**: um bilhete que o filhote entrega na boca.
 - **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme").
 - **Nosso**: humor do dia dos dois, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
-- **Widgets**: desenho do outro, filhote com botões de cuidar, e humor com a próxima data.
+- **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
 
 ![Pedidos, vales, nosso, loja e recado](docs/casal.webp)
@@ -42,7 +42,7 @@ adb reverse tcp:9099 tcp:9099 && adb reverse tcp:8080 tcp:8080 && adb reverse tc
 ./gradlew :app:installDebug
 ```
 
-Com um celular só, `functions/scripts/parceiro.mjs` faz o papel da outra pessoa: `node scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
+Com um celular só, um script faz o papel da outra pessoa: `node functions/scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. Sem nada depois do nome, ele lista as ações. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
 
 Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.md).
 
@@ -52,15 +52,15 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 
 **Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
 
-**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. O que não vale ponto (datas, humor, afazeres, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
 
 **Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A Function avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
 
-**Conectar por código.** Seis números que valem dez minutos e um uso. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
+**Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
 
-**Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender, sem arquivo de modelo no repositório. Rodar `arte/objetos/render.py` refaz todos.
+**Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender (`arte/objetos/render.py` e `arte/cenarios/render.py`), sem arquivo de modelo no repositório. Os comandos que refazem cada imagem estão em [arte/CONTRATO.md](arte/CONTRATO.md).
 
-**Sons por script, com regra de quando calar.** Os 21 efeitos são síntese pura (`arte/sons/gerar.py`): nenhum arquivo gravado. No app eles só confirmam o que a mão fez. O que se repete tem intervalo mínimo e muda um pouco de tom, o quique da bolinha segue a força da batida, e nada toca com o app atrás, na abertura ou pelo que a outra pessoa fez. Os testes mexem nas telas e conferem a lista do que tocaria.
+**Sons por script, com regra de quando calar.** Os efeitos são síntese pura (`arte/sons/gerar.py`): nenhum arquivo gravado. No app eles só confirmam o que a mão fez. O que se repete tem intervalo mínimo e muda um pouco de tom, o quique da bolinha segue a força da batida, e nada toca com o app atrás, na abertura ou pelo que a outra pessoa fez. Os testes mexem nas telas e conferem a lista do que tocaria.
 
 O que não há: versão para iPhone, mais de duas pessoas por ninho, e um jeito de separar o casal pelo app.
 
@@ -74,7 +74,10 @@ app/                     o app, um pacote por assunto
   album, foto            as figurinhas do casal e a polaroide do filhote
   desenho, widget, aviso do dedo no papel até a tela inicial do outro
   pedidos, nosso, humor, datas, afazeres, recados, loja
-functions/               Cloud Functions em TypeScript, regras em arquivos sem Firebase no nome
+  tela                   tema, entrada, navegação e as peças que todas as telas usam
+  ajustes                nome, cores, widgets, avisos e sons
+  nuvem                  a conversa com o Firebase: sessão, leituras e chamadas
+functions/               Cloud Functions em TypeScript: `index.ts` publica, o arquivo ao lado tem a regra e recebe o banco
 arte/                    scripts que geram tudo o que é imagem e som
 firestore.rules          quem lê e escreve o quê
 ```
