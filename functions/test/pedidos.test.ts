@@ -91,7 +91,7 @@ describe('pedidos', () => {
     expect(depois.get('estado')).toBe('aberto');
     expect(depois.get('feitoEm')).not.toBeNull();
     expect(await ossinhos()).toEqual({ ana: 0, beto: 0 });
-    expect(avisos.at(-1)![1]).toEqual({ tipo: 'pedido', titulo: 'Ana disse: ainda não', texto: 'Buscar o bolo', tela: 'pedidos' });
+    expect(avisos.at(-1)![1]).toEqual({ tipo: 'pedido', id: p.id, titulo: 'Ana disse: ainda não', texto: 'Buscar o bolo', tela: 'pedidos' });
   });
 
   it('só quem pediu apaga, e só enquanto está aberto', async () => {
@@ -143,7 +143,7 @@ describe('vales', () => {
     await usarVale(db, ana, g!.id, avisar);
     await expect(usarVale(db, ana, g!.id, avisar)).rejects.toThrow('ja-foi');
     expect((await g!.ref.get()).get('usadoEm')).not.toBeNull();
-    expect(avisos.at(-1)).toEqual(['ana', { tipo: 'vale', titulo: 'Ana quer usar um vale', texto: 'Massagem', tela: 'pedidos' }]);
+    expect(avisos.at(-1)).toEqual(['ana', { tipo: 'vale', id: g!.id, titulo: 'Ana quer usar um vale', texto: 'Massagem', tela: 'pedidos' }]);
 
     // Usado o primeiro, dá para comprar outro.
     await comprarVale(db, ana, 'massagem', avisar);
@@ -164,7 +164,7 @@ describe('vales', () => {
     await cumprirVale(db, beto, g!.id, avisar);
     await expect(cumprirVale(db, beto, g!.id, avisar)).rejects.toThrow('ja-foi');
     expect(await pendentes()).toBe(0);
-    expect(avisos.at(-1)).toEqual(['beto', { tipo: 'vale', titulo: 'Beto cumpriu um vale', texto: 'Massagem', tela: 'pedidos' }]);
+    expect(avisos.at(-1)).toEqual(['beto', { tipo: 'vale', id: g!.id, titulo: 'Beto cumpriu um vale', texto: 'Massagem', tela: 'pedidos' }]);
   });
 
   it('vale usado antes de existir o cumprir não é cobrado', async () => {

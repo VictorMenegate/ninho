@@ -3,6 +3,7 @@ package com.victormenegate.ninho
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -145,9 +146,8 @@ class PresosTest {
 
     @Test fun `o que acabou de chegar toca na propria presa, e vem primeiro`() {
         espera(massagem, louca)
-        val antes = Retrato.ler(contexto)!!.esperando
         reler(massagem, louca, bolo)
-        assertTrue(tocarPresos(contexto, antes))
+        assertTrue(tocarPresos(contexto, bolo.id))
         assertEquals("um aviso só", 1, shadowOf(gaveta).size())
         assertEquals("quem toca é o canal que faz barulho", CASAL, presa!!.channelId)
         assertEquals("3 coisas esperando você", presa!!.titulo)
@@ -159,21 +159,51 @@ class PresosTest {
 
     @Test fun `o que nao espera por mim deixa o aviso comum falar`() {
         espera(louca, bolo)
-        val antes = Retrato.ler(contexto)!!.esperando
-        assertFalse("nada mudou", tocarPresos(contexto, antes))
         reler(bolo)
-        assertFalse("um saiu da lista, e ninguém pediu nada", tocarPresos(contexto, antes))
-        ligarPresos(contexto, false)
+        assertFalse("um saiu da lista, e ninguém pediu nada", tocarPresos(contexto, louca.id))
+        assertEquals("e o que já se sabia não toca de novo", PRESOS, presa!!.channelId)
         reler(bolo, massagem)
-        assertFalse("desligada, o aviso comum continua valendo", tocarPresos(contexto, antes))
+        assertFalse("o prêmio de um não se cala porque outro chegou", tocarPresos(contexto, louca.id))
+        assertEquals(CASAL, presa!!.channelId)
+        ligarPresos(contexto, false)
+        assertFalse("desligada, o aviso comum continua valendo", tocarPresos(contexto, massagem.id))
+    }
+
+    @Test fun `dois avisos juntos tocam uma vez so`() {
+        reler(louca, bolo)
+        assertTrue(tocarPresos(contexto, louca.id))
+        assertEquals(CASAL, presa!!.channelId)
+        assertTrue("o segundo já está nela", tocarPresos(contexto, bolo.id))
+        assertEquals("e não toca outra vez", PRESOS, presa!!.channelId)
+        assertEquals(1, shadowOf(gaveta).size())
+    }
+
+    @Test fun `o que a releitura calada mostrou ainda toca quando o aviso dele chega`() {
+        reler(louca)
+        prenderPedidos(contexto)
+        assertEquals(PRESOS, presa!!.channelId)
+        assertTrue(tocarPresos(contexto, louca.id))
+        assertEquals(CASAL, presa!!.channelId)
+    }
+
+    @Test fun `com o canal desligado no celular ela nao volta por outro`() {
+        gaveta.createNotificationChannel(NotificationChannel(PRESOS, "Pedidos esperando", NotificationManager.IMPORTANCE_NONE))
+        reler(louca)
+        assertFalse(tocarPresos(contexto, louca.id))
+        assertNull(presa)
     }
 
     @Test fun `pedido que voltou toca de novo`() {
-        espera(louca)
-        val antes = Retrato.ler(contexto)!!.esperando
-        reler(louca.copy(tipo = Tipo.REFAZER))
-        assertTrue(tocarPresos(contexto, antes))
-        assertEquals("Beto disse: ainda não", presa!!.titulo)
+        val voltou = louca.copy(tipo = Tipo.REFAZER)
+        for (vez in 1..2) {
+            espera(louca)
+            // Feito, ele some da lista até o outro conferir.
+            espera()
+            reler(voltou)
+            assertTrue(tocarPresos(contexto, louca.id))
+            assertEquals("Beto disse: ainda não", presa!!.titulo)
+            assertEquals("na $vez vez", CASAL, presa!!.channelId)
+        }
     }
 
     // ---- o que ela diz ----

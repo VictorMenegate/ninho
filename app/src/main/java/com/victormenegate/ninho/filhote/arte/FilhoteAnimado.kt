@@ -116,8 +116,9 @@ fun FilhoteAnimado(
         if (!ValueAnimator.areAnimatorsEnabled()) {
             // Quem desligou as animações do celular vê a pose parada, mas a brincadeira segue no mesmo tempo.
             acharBoca()
-            if (!cena.volta) delay((cena.segundos * 1000).toLong())
-            if (trecho == null) acabou()
+            if (cena.volta || trecho != null) return@LaunchedEffect
+            delay((cena.segundos * 1000).toLong())
+            acabou()
             return@LaunchedEffect
         }
         val inicio = withFrameNanos { it }

@@ -30,13 +30,13 @@ async function comAparelhos() {
 describe('avisos', () => {
   it('manda só para o outro e apaga aparelho morto', async () => {
     await comAparelhos();
-    const n = await avisarOutro(db, enviar, 'c', 'ana', (nome) => ({ tipo: 'pedido', titulo: `${nome} pediu`, tela: 'pedidos' }));
+    const n = await avisarOutro(db, enviar, 'c', 'ana', (nome) => ({ tipo: 'pedido', id: 'p', titulo: `${nome} pediu`, texto: 'Bolo', tela: 'pedidos' }));
 
     expect(n).toBe(1);
     expect(enviadas).toHaveLength(1);
     const [m] = enviadas;
     expect([...m!.fids].sort()).toEqual(['morto', 'vivo']);
-    expect(m!.data).toEqual({ tipo: 'pedido', titulo: 'Ana pediu', tela: 'pedidos', casalId: 'c', para: 'beto', deNome: 'Ana' });
+    expect(m!.data).toEqual({ tipo: 'pedido', id: 'p', titulo: 'Ana pediu', texto: 'Bolo', tela: 'pedidos', casalId: 'c', para: 'beto', deNome: 'Ana' });
     expect(m!.android).toEqual({ priority: 'high', ttl: 24 * 3_600_000 });
     const restantes = await db.collection('usuarios/beto/aparelhos').get();
     expect(restantes.docs.map((d) => d.id)).toEqual(['vivo']);

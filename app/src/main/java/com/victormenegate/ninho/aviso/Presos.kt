@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.aviso
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,6 +23,10 @@ internal const val PRESOS = "presos"
 /** Mais que isso o Android corta. */
 private const val LINHAS = 6
 
+/** Do que espera por mim, o que já tocou ou já vi no app. Dois avisos que chegam juntos não falam duas vezes do mesmo. */
+private const val SABIDOS = "sabidos"
+private val Espera.chave get() = "$tipo:$id"
+
 private fun notas(c: Context) = c.getSharedPreferences("avisos", Context.MODE_PRIVATE)
 
 fun prendePedidos(c: Context): Boolean = notas(c).getBoolean("prender", true)
@@ -31,6 +36,9 @@ fun ligarPresos(c: Context, sim: Boolean) {
     prenderPedidos(c)
 }
 
+/** Quem a desliga pelos ajustes do celular também não a quer. */
+private fun NotificationManagerCompat.presosDesligados() = getNotificationChannel(PRESOS)?.importance == NotificationManager.IMPORTANCE_NONE
+
 /**
  * A notificação que fica no celular enquanto houver pedido ou vale esperando por quem o usa. Sai da cópia no
  * aparelho, então volta depois de reiniciar mesmo sem internet. Com [novos], os ids do que acabou de chegar, ela
@@ -39,7 +47,10 @@ fun ligarPresos(c: Context, sim: Boolean) {
 fun prenderPedidos(c: Context, novos: Set<String> = emptySet()): Boolean {
     val gaveta = NotificationManagerCompat.from(c)
     val retrato = Retrato.ler(c)?.takeIf { it.esperando.isNotEmpty() }
-    if (retrato == null || !prendePedidos(c) || !podeAvisar(c)) {
+    val sabidos = notas(c).getStringSet(SABIDOS, null).orEmpty()
+    val ainda = retrato?.esperando.orEmpty().filter { it.id in novos || it.chave in sabidos }.map { it.chave }.toSet()
+    if (ainda != sabidos) notas(c).edit { putStringSet(SABIDOS, ainda) }
+    if (retrato == null || !prendePedidos(c) || !podeAvisar(c) || gaveta.presosDesligados()) {
         gaveta.cancel(PRESOS, 0)
         return false
     }
@@ -73,13 +84,20 @@ fun prenderPedidos(c: Context, novos: Set<String> = emptySet()): Boolean {
 /** Com o app aberto, a lista vem da tela, que a ouve ao vivo. */
 suspend fun prenderPedidos(c: Context, esperando: List<Espera>) = withContext(Dispatchers.IO) {
     Retrato.esperam(c, esperando)
+    notas(c).edit { putStringSet(SABIDOS, esperando.map { it.chave }.toSet()) }
     prenderPedidos(c)
 }
 
-/** Depois de reler: se entrou na espera algo que não estava em [antes], a presa toca. Devolve se foi ela que avisou. */
-internal fun tocarPresos(c: Context, antes: List<Espera>): Boolean {
-    val novos = Retrato.ler(c)?.esperando.orEmpty() - antes.toSet()
-    return novos.isNotEmpty() && !MainActivity.naFrente && prenderPedidos(c, novos.map { it.id }.toSet())
+/**
+ * Chegou o aviso do pedido ou do vale [id], e a cópia já foi relida: o que espera por mim e ainda não tocou toca na
+ * presa. Devolve se ela já diz o que o aviso diria.
+ */
+internal fun tocarPresos(c: Context, id: String?): Boolean {
+    if (MainActivity.naFrente) return false
+    val esperando = Retrato.ler(c)?.esperando.orEmpty()
+    val sabidos = notas(c).getStringSet(SABIDOS, null).orEmpty()
+    val novos = esperando.filter { it.chave !in sabidos }.map { it.id }.toSet()
+    return prenderPedidos(c, novos) && esperando.any { it.id == id }
 }
 
 internal fun tituloDosPresos(outro: String, esperando: List<Espera>): String {

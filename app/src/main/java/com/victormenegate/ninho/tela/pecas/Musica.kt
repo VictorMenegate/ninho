@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RawRes
 import androidx.compose.runtime.Composable
@@ -18,7 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -37,7 +40,7 @@ enum class Faixa(@param:RawRes internal val arquivo: Int, internal val volume: F
 internal interface Vitrola {
     /** Troca para [faixa] ou, com `null`, para o silêncio: a de antes some e a nova cresce. */
     fun tocar(faixa: Faixa?)
-    /** Repara se já há música de outro app. Quem chegou primeiro fica. */
+    /** O app voltou para a frente: se perdeu a vez para a música de outro app, pode tentar de novo. */
     fun escutar()
     /** Em que ponto está, em ms, ou `null` enquanto nada sai. */
     fun onde(): Int?
@@ -117,8 +120,7 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
         .setOnAudioFocusChangeListener { mudou ->
             when (mudou) {
                 AudioManager.AUDIOFOCUS_GAIN -> cedeu = false
-                // Alguém pôs outra música: a daqui só volta quando o app voltar para a frente.
-                AudioManager.AUDIOFOCUS_LOSS -> { outra = true; temFoco = false }
+                AudioManager.AUDIOFOCUS_LOSS -> { perdeu = true; temFoco = false }
                 else -> cedeu = true
             }
             respeitar()
@@ -129,9 +131,14 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
     private var naAgulha: Faixa? = null
     private var volume = 0f
     private var parouEm = 0
-    private var outra = false
+    /** A que horas a dança se calou no meio, ou 0. */
+    private var calouAs = 0L
+    /** Alguém pôs outra música depois desta: a daqui só volta quando o app voltar para a frente. */
+    private var perdeu = false
     private var cedeu = false
     private var temFoco = false
+    /** Até quando esperar calado: entre uma música e outra o outro app também para um instante. */
+    private var esperaAte = 0L
 
     init {
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
@@ -141,11 +148,17 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
                     tirar()
                     // Trocar de disco no meio perderia o tocador aberto.
                     if (faixa != null) withContext(NonCancellable) { por(faixa) }
+                    // Quem já saiu do app não pode calar o som do outro para que foi.
+                    currentCoroutineContext().ensureActive()
                 }
                 if (faixa == null || disco == null) return@collectLatest
                 respeitar()
-                if (faixa == Faixa.DANCA) volume(faixa.volume) else levar(faixa.volume, 1_400)
-                // O botão do silencioso não avisa: é preciso olhar.
+                if (faixa == Faixa.DANCA) {
+                    volume(faixa.volume)
+                    // O jogo já conta o tempo sem ela: se entrasse no meio, ele voltaria ao começo.
+                    if (disco?.isPlaying != true) return@collectLatest
+                } else levar(faixa.volume, 1_400)
+                // Nem o botão do silencioso nem a música que para em outro app avisam: é preciso olhar.
                 while (true) {
                     delay(1_000)
                     respeitar()
@@ -159,7 +172,14 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
     }
 
     override fun escutar() {
-        if (disco == null) outra = audio.isMusicActive
+        perdeu = false
+    }
+
+    /** Música ou vídeo de outro app, que não se corta. Os efeitos daqui não contam: são som de jogo. */
+    private fun outroToca(): Boolean {
+        val agora = SystemClock.elapsedRealtime()
+        if (audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }) esperaAte = agora + 4_000
+        return agora < esperaAte
     }
 
     override fun onde(): Int? = disco?.takeIf { naAgulha == quer.value && it.isPlaying }?.currentPosition
@@ -188,6 +208,7 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
         }
         disco = null
         naAgulha = null
+        calouAs = 0
         if (temFoco) audio.abandonAudioFocusRequest(foco)
         temFoco = false
         cedeu = false
@@ -196,15 +217,22 @@ private class VitrolaDoCelular(private val c: Context) : Vitrola {
     /** Toca ou se cala, conforme o que se passa no celular. */
     private fun respeitar() {
         val disco = disco ?: return
-        val pode = !outra && !cedeu && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
+        val pode = !perdeu && !cedeu && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && (temFoco || !outroToca())
         if (!pode) {
-            if (disco.isPlaying) disco.pause()
+            if (disco.isPlaying) {
+                disco.pause()
+                calouAs = SystemClock.elapsedRealtime()
+            }
             return
         }
         val acabou = !disco.isLooping && disco.currentPosition > disco.duration - 300
         if (disco.isPlaying || acabou) return
         if (!temFoco) temFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        if (temFoco) disco.start()
+        if (!temFoco) return
+        // A dança seguiu sem a música, e é a música que alcança o jogo.
+        if (naAgulha == Faixa.DANCA && calouAs > 0) disco.seekTo(disco.currentPosition + (SystemClock.elapsedRealtime() - calouAs).toInt())
+        calouAs = 0
+        disco.start()
     }
 
     private fun volume(novo: Float) {

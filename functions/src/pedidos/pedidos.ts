@@ -22,6 +22,7 @@ const erro = (motivo: Motivo) => new ErroDeRegra<Motivo>(motivo);
 async function passo(
   db: Firestore,
   eu: Pessoa,
+  id: string,
   avisar: Avisar,
   fazer: (casal: Casal, tx: Transaction) => Promise<Recado | null>,
 ) {
@@ -33,7 +34,7 @@ async function passo(
   // O passo já está gravado: um erro aqui faria a pessoa repetir o que deu certo.
   await avisar(casalId, eu.uid, (nome): Aviso => {
     if (recado.tipo === 'retrato') return recado;
-    return { tipo: recado.tipo, titulo: recado.titulo(nome), texto: recado.texto, tela: 'pedidos' };
+    return { tipo: recado.tipo, id, titulo: recado.titulo(nome), texto: recado.texto, tela: 'pedidos' };
   }).catch((e) => console.warn('aviso', recado.tipo, e));
 }
 
@@ -45,7 +46,7 @@ async function ler(tx: Transaction, ref: DocumentReference) {
 
 /** Sorteado pelo aparelho, uma vez por rascunho: repetir a chamada que ficou sem resposta não pede de novo. */
 export const criarPedido = (db: Firestore, eu: Pessoa, id: string, titulo: string, tamanho: Tamanho, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref, outro }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref, outro }, tx) => {
     const novo = ref.collection('pedidos').doc(id);
     const jaFoi = await tx.get(novo);
     if (jaFoi.exists) {
@@ -66,7 +67,7 @@ export const criarPedido = (db: Firestore, eu: Pessoa, id: string, titulo: strin
   });
 
 export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('para') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'aberto') throw erro('ja-foi');
@@ -75,7 +76,7 @@ export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisa
   });
 
 export const confirmarPedido = (db: Firestore, eu: Pessoa, id: string, ok: boolean, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref, doc }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('de') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'feito') throw erro('ja-foi');
@@ -93,7 +94,7 @@ export const confirmarPedido = (db: Firestore, eu: Pessoa, id: string, ok: boole
 
 /** Só quem pediu desiste, e só enquanto o outro não disse que fez. O celular do outro se acerta calado. */
 export const apagarPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('de') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'aberto') throw erro('ja-foi');
@@ -102,7 +103,7 @@ export const apagarPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avis
   });
 
 export const comprarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref, doc }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
     const vale = await ler(tx, ref.collection('vales').doc(id));
     if (vale.get('de') === eu.uid) throw erro('nao-e-seu');
     // Um de cada por vez: é o que impede uma chamada repetida de cobrar de novo.
@@ -125,7 +126,7 @@ export const comprarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisa
   });
 
 export const usarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref }, tx) => {
     const g = await ler(tx, ref.collection('guardados').doc(id));
     if (g.get('para') !== eu.uid) throw erro('nao-e-seu');
     if (g.get('usadoEm') !== null) throw erro('ja-foi');
@@ -136,7 +137,7 @@ export const usarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) 
 
 /** Quem ofereceu diz que fez o mimo. */
 export const cumprirVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
-  passo(db, eu, avisar, async ({ ref }, tx) => {
+  passo(db, eu, id, avisar, async ({ ref }, tx) => {
     const g = await ler(tx, ref.collection('guardados').doc(id));
     if (g.get('de') !== eu.uid) throw erro('nao-e-seu');
     if (!g.get('usadoEm') || g.get('cumpridoEm') !== null) throw erro('ja-foi');

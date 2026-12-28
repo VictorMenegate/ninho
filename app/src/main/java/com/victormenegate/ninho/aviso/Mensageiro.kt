@@ -71,9 +71,8 @@ class Mensageiro : FirebaseMessagingService() {
             "humor" -> if (aindaTemHumor(this, releu = atualizar())) avisar()
             // O que passou a esperar por mim toca na notificação presa: um aviso à parte diria o mesmo duas vezes.
             "pedido", "vale" -> {
-                val antes = Retrato.ler(this)?.esperando.orEmpty()
                 atualizar()
-                if (!tocarPresos(this, antes)) avisar()
+                if (!tocarPresos(this, dados["id"])) avisar()
             }
             else -> {
                 avisar()
