@@ -28,7 +28,9 @@ import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.widget.Retrato
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,7 +111,10 @@ class AvisoTest {
             return avisos.single().timeoutAfter
         }
         for ((tipo, canal) in listOf("humor" to "casal", LEMBRETES to LEMBRETES, "filhote" to CHAMADO)) {
-            assertTrue(tipo, some(tipo, canal) in 1..24 * 3_600_000L)
+            val fica = some(tipo, canal)
+            val agora = ZonedDateTime.now(ZoneId.of("America/Sao_Paulo"))
+            val falta = Duration.between(agora, agora.toLocalDate().plusDays(1).atStartOfDay(agora.zone)).toMillis()
+            assertTrue("$tipo fica $fica ms, e faltam $falta", fica - falta in 0..60_000)
         }
         assertEquals("o recado espera por quem vai ler", 0, some("recado", "casal"))
     }
