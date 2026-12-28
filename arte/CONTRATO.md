@@ -9,8 +9,8 @@ modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta p
 pé vindo para cá (`vindo`), com o focinho no chão (`rastro`) e de barriga para cima, visto de lado (`barriga`). De costas só há a
 nuca e as orelhas. **A cara é uma só:** corpo novo usa `cabeca()` e nunca desenha outro rosto, senão parece outro cachorro.
 De frente ela olha reto e tudo nela e no corpo é espelhado: desenhe um lado e use `par`, `espelhar` ou `inteiro`. No perfil e
-no `rastro` ela está em três quartos; no `rastro`, abaixada: `rosto` e `nariz` descem no desenho e o queixo some. O `nariz` tem
-osso próprio, para cheirar sem levar a cara junto.
+no `rastro` ela está em três quartos; no `rastro`, abaixada e de boca fechada: `rosto` e `nariz` descem um pouco, mas a mandíbula
+continua inteira, senão o focinho parece cortado. O `nariz` tem osso próprio, para cheirar sem levar a cara junto.
 As pernas e o peito do sentado e do de pé estão em `corpo.py`; as pernas de duas partes, o rabo e as tintas dos de lado, em
 `de_lado.py`.
 `python3 arte/filhote/publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:

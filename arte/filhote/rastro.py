@@ -28,18 +28,15 @@ tras(d, "tras", 0, True)
 frente(d, "frente", 0, True)
 
 
-# ---- a cabeça de sempre, olhando para o chão: a testa cresce, a cara desce e o queixo some atrás do focinho ----
+# ---- a cabeça de sempre, olhando para o chão: a testa cresce, a cara desce, o queixo encurta e a boca fica fechada ----
 osso("apoio", (612, 452), "tronco", base=[596 - 361, 510 - 200, 0, 0, 0, 1])
 cabeca(d, "apoio", [0, 0, GIRO, 361, 200, CABECA])
 for forma in d.formas:
     if forma["osso"] == "cabeca":
-        forma["d"] = re.sub(r"(-?[\d.]+),(-?[\d.]+)", lambda m: f"{m[1]},{min(float(m[2]), 190 + (float(m[2]) - 190) * .68):.1f}", forma["d"])
-# De cabeça baixa as covinhas do riso cairiam fora da bochecha.
-covinhas = [forma for forma in d.formas if forma["osso"] == "sorriso" and "traco" not in forma]
-d.formas = [forma for forma in d.formas if forma not in covinhas]
+        forma["d"] = re.sub(r"(-?[\d.]+),(-?[\d.]+)", lambda m: f"{m[1]},{min(float(m[2]), 190 + (float(m[2]) - 190) * .9):.1f}", forma["d"])
 
 desenho = d.pronto(
-    rosto={"x": 6, "y": 44}, nariz={"x": 4, "y": 17}, queixo={"alfa": 0},
+    rosto={"x": 3, "y": 22}, nariz={"x": 3, "y": 10}, queixo={"alfa": 0},
     orelha_e={"graus": -GIRO - 8}, orelha_d={"graus": -GIRO + 16, "sy": .92},
 )
 desenho["solas"] = SOLAS

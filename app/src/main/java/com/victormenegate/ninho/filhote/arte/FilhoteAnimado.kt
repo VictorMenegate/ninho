@@ -307,9 +307,6 @@ private val NA_CABECA = mapOf(
     "oculos" to Caimento(361f, 172f, 200f),
 )
 
-/** Farejando a cara desce na cabeça, e os óculos vão com ela. */
-private val OCULOS_NO_RASTRO = Caimento(367f, 216f, 194f)
-
 private val ALTOS = setOf("festa", "gorro", "coroa")
 
 /** O que só se vê de frente: a volta da gravata some no pelo da nuca. */
@@ -374,8 +371,10 @@ private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, Strin
             with(c) { add(RoupaPosta(imagem, "tronco", x, y, largura, graus, if (semPeito) soAVolta(item, imagem) else null)) }
             continue
         }
-        val c = if (corpo == Corpo.RASTRO && item == "oculos") OCULOS_NO_RASTRO else NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
-        add(RoupaPosta(imagem, "cabeca", if (deCostas) 2 * MEIO_DA_CABECA - c.x else c.x, c.y, c.largura, if (deCostas) -c.graus else c.graus))
+        val c = NA_CABECA[item] ?: Caimento(366f, 70f, 180f)
+        // Os óculos seguem os olhos, que andam no rosto.
+        val osso = if (lugar == Lugar.ROSTO) "rosto" else "cabeca"
+        add(RoupaPosta(imagem, osso, if (deCostas) 2 * MEIO_DA_CABECA - c.x else c.x, c.y, c.largura, if (deCostas) -c.graus else c.graus))
     }
     if (segurando != null && !deCostas) add(RoupaPosta(imagemDe(contexto, segurando), "rosto", meioDaBoca(corpo), ALTURA_DA_BOCA, NA_BOCA_LARGURA[segurando] ?: 116f, 0f))
 }
