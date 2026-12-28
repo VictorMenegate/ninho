@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -65,8 +68,12 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +103,7 @@ import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.filhote.casa.minutos
+import com.victormenegate.ninho.filhote.casa.raios
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
@@ -299,6 +307,77 @@ internal fun Letreiro(texto: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** O que acabou de acontecer na partida, em letras grandes por um instante. */
+internal class Anuncios {
+    var texto by mutableStateOf<String?>(null)
+        private set
+
+    /** Muda a cada um, para o mesmo texto pular de novo. */
+    var vez by mutableIntStateOf(0)
+        private set
+
+    fun dizer(novo: String) {
+        texto = novo
+        vez++
+    }
+
+    fun calar() {
+        texto = null
+    }
+}
+
+/** O anúncio da vez, com a base em [onde]; sem nenhum, [senao]. */
+@Composable
+internal fun Anunciando(anuncios: Anuncios, onde: Offset, senao: @Composable () -> Unit = {}) {
+    val texto = anuncios.texto
+    key(anuncios.vez) {
+        if (texto != null) LaunchedEffect(Unit) {
+            delay(1_300)
+            anuncios.calar()
+        }
+        Box(Modifier.apontando(onde)) { if (texto != null) Letreiro(texto) else senao() }
+    }
+}
+
+/** Acertos em seguida, com o foguinho. */
+@Composable
+internal fun Seguidos(texto: String) = Etiqueta(texto, cor = Color.White, icone = R.drawable.obj_fogo)
+
+/** Os três últimos segundos batem, cada um mais agudo. [antes] e [agora] são o que falta, em segundos. */
+internal fun tiqueDoFim(antes: Float, agora: Float) {
+    for (s in 3 downTo 1) if (antes > s && agora <= s) Sons.tocar(Som.TOQUE, 1.75f - .2f * s, espera = 0)
+}
+
+/** Tudo em tons de ouro, do claro ao escuro. */
+internal val OURO = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            .3f, .59f, .11f, 0f, 112f,
+            .3f, .59f, .11f, 0f, 48f,
+            .15f, .3f, .05f, 0f, -20f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
+
+/** Feixes de luz que giram em volta de [meio]. */
+internal fun DrawScope.feixes(meio: Offset, giro: Float, alfa: Float, cor: Color = Color.White) =
+    rotate(giro, meio) { drawPath(raios(meio, size.maxDimension * 1.5f), cor, alfa) }
+
+/** O dedo que manda é o último que desceu: quem troca de mão no meio não perde o controle. [desceu] diz se é o começo do toque. */
+internal suspend fun PointerInputScope.seguirUltimoDedo(aoLevar: (Offset, desceu: Boolean) -> Unit) = awaitPointerEventScope {
+    var dono: PointerId? = null
+    while (true) {
+        val dedos = awaitPointerEvent().changes
+        val novo = dedos.lastOrNull { it.changedToDown() }
+        if (novo != null) dono = novo.id
+        val toque = dedos.firstOrNull { it.id == dono && it.pressed } ?: dedos.lastOrNull { it.pressed }
+        dono = toque?.id
+        dedos.forEach { it.consume() }
+        if (toque != null) aoLevar(toque.position, novo != null)
+    }
+}
+
 /** Um passo do jogo por quadro, em segundos, nunca maior que [PASSO_MAXIMO]. */
 @Composable
 internal fun Laco(passo: (Float) -> Unit) {
@@ -402,17 +481,22 @@ internal fun Modifier.pisando(lado: Dp, pe: () -> Offset, mais: GraphicsLayerSco
         mais()
     }
 
-/** Os pontos, com o tempo que [resta], de 1 a 0, se gastando em volta da [figura]. */
+/** Os pontos, com o tempo que [resta], de 1 a 0, se gastando em volta da [figura]. Com ele [parado], o anel fica dourado. */
 @Composable
-internal fun RowScope.PontosNoTempo(patio: Patio, @DrawableRes figura: Int, pontos: Int, resta: () -> Float) = Box(Modifier.weight(1f), Alignment.Center) {
+internal fun RowScope.PontosNoTempo(
+    patio: Patio, @DrawableRes figura: Int, pontos: Int, parado: () -> Boolean = { false }, resta: () -> Float,
+) = Box(Modifier.weight(1f), Alignment.Center) {
     val quanto by rememberUpdatedState(resta)
+    val espera by rememberUpdatedState(parado)
     val acabando by remember { derivedStateOf { quanto() < ACABANDO } }
-    val gasto = paleta.macio
-    val sobra = if (acabando) Coral.face else paleta.forte.face
+    val dourado by remember { derivedStateOf { espera() } }
+    val gasto = if (dourado) Creme else paleta.macio
+    val sobra = if (dourado) Mel.face else if (acabando) Coral.face else paleta.forte.face
     val pulo = remember { Animatable(1f) }
     LaunchedEffect(pontos) {
         if (pontos == 0) return@LaunchedEffect
-        pulo.snapTo(1.35f)
+        // Mais que isto os três algarismos passam por cima do anel.
+        pulo.snapTo(1.2f)
         pulo.animateTo(1f, spring(dampingRatio = .45f, stiffness = 500f))
     }
     Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL).clearAndSetSemantics { contentDescription = pontosPor(pontos) }) {

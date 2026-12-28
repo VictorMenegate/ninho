@@ -6,6 +6,7 @@ A câmera fica reta (nada de prédio torto) e o quadro é que desce, como numa c
 import math
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 from pecas import linear
@@ -27,6 +28,17 @@ class Olho:
     def chao(self, u, v, z=0):
         d = LONGE * (self.altura - z) / (self.altura - TOPO + v * ALTO)
         return ((u - .5) * LARGO * d / LONGE, d - LONGE, z)
+
+    def no_morro(self, u, v, morros):
+        """Onde quem olha para (u, v) encontra o primeiro dos morros, cada um uma bola achatada (centro, raio)."""
+        o = np.array((0, -LONGE, self.altura))
+        d, perto = np.array(self.em(u, v)) - o, []
+        for centro, raio in morros:
+            p, q = (o - centro) / raio, d / raio
+            a, b, c = q @ q, p @ q, p @ p - 1
+            if b * b > a * c:
+                perto.append((-b - math.sqrt(b * b - a * c)) / a)
+        return tuple(o + d * min(perto))
 
 
 def limpar():
@@ -60,9 +72,9 @@ def olhar_reto(largura, meio, tomba):
             type="ORTHO", ortho_scale=largura, clip_end=400)
 
 
-def sol(de, forca, cor, tamanho):
+def sol(de, forca, cor, tamanho, sombra=True):
     luz = bpy.data.lights.new("luz", "SUN")
-    luz.energy, luz.color, luz.angle = forca, cor, math.radians(tamanho)
+    luz.energy, luz.color, luz.angle, luz.use_shadow = forca, cor, math.radians(tamanho), sombra
     ob = bpy.data.objects.new("luz", luz)
     ob.matrix_basis = Vector(de).to_track_quat("Z", "Y").to_matrix().to_4x4()
     bpy.context.collection.objects.link(ob)

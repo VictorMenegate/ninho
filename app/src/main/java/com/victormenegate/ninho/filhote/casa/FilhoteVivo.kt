@@ -3,6 +3,8 @@ package com.victormenegate.ninho.filhote.casa
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -61,6 +64,8 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 
 val Noite = Color(0xFF111A45)
 
@@ -95,6 +100,7 @@ fun FilhoteVivo(
     val letraDoSono = MaterialTheme.typography.displaySmall
     val soltas = remember { Particulas() }
 
+    var encostou by remember { mutableStateOf(false) }
     var acariciando by remember { mutableStateOf(false) }
     var mimado by remember { mutableStateOf(false) }
     var reacao by remember { mutableStateOf<Animacao?>(null) }
@@ -106,6 +112,21 @@ fun FilhoteVivo(
             // Um carinho rápido também merece ser visto.
             delay(800)
             mimado = false
+        }
+    }
+    // Percebe o dedo antes de saber se é toque ou carinho, se entrega ao carinho e, quando a mão vai embora, ainda a procura.
+    val atencao = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { encostou to mimado }.drop(1).collectLatest { (dedo, mimo) ->
+            when {
+                mimo -> atencao.animateTo(0f, tween(300))
+                dedo -> atencao.animateTo(1f, spring(.5f, Spring.StiffnessMedium))
+                else -> {
+                    atencao.animateTo(.8f, spring(.7f, Spring.StiffnessMediumLow))
+                    delay(700)
+                    atencao.animateTo(0f, tween(600))
+                }
+            }
         }
     }
     LaunchedEffect(vez) {
@@ -221,6 +242,8 @@ fun FilhoteVivo(
         FilhoteAnimado(
             mostra, Modifier.fillMaxSize().donoDoOlhar(olhar), vestindo, vez, { olhar.onde },
             segurando = if (comRecado && !dormindo) "envelope" else null,
+            // Dormindo, é só a orelha que sente.
+            atencao = { if (dormindo) .5f * atencao.value else atencao.value },
         ) { reacao = null }
     }
 
@@ -249,6 +272,7 @@ fun FilhoteVivo(
                 val passo = 24.dp.toPx()
                 awaitEachGesture {
                     val dedo = awaitFirstDown()
+                    encostou = true
                     val canto = Offset(size.width * (1 / LARGURA_DO_CORPO - 1) / 2, size.height * (1 / ALTURA_DO_CORPO - 1))
                     var onde = dedo.position
                     var andou = 0f
@@ -287,6 +311,7 @@ fun FilhoteVivo(
                             mimar()
                         }
                     }
+                    encostou = false
                     if (acariciando) {
                         acariciando = false
                         fezCarinho()

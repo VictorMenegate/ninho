@@ -77,7 +77,7 @@ describe('recados', () => {
     expect(fotoDe(undefined)).toBeNull();
     expect(fotoDe({ ...foto, vestindo: undefined, sobra: 'x' })).toEqual({ ...foto, vestindo: {} });
     const ruins: Record<string, unknown>[] = [
-      { cenario: 'lua' },
+      { cenario: 'vulcao' },
       { cenario: 'gorro' },
       { vestindo: { cabeca: 'gravata' } },
       { vestindo: { mao: 'gorro' } },

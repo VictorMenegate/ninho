@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -24,29 +28,36 @@ internal const val HORIZONTE = .70f
 /** Do fundo da imagem, a faixa que estica quando falta chão: nela só há piso. */
 private const val PE_DO_CHAO = .9f
 
+private const val ZOOM = 1.08f
+
+/** Onde a imagem inteira cai: o chão dela logo atrás das patas, em [pe]. O que sobra fica fora da tela. */
+internal fun DrawScope.ondeCai(imagem: ImageBitmap, pe: Dp, zoom: Float = ZOOM): Rect {
+    val escala = max(size.width / imagem.width, size.height / imagem.height) * zoom
+    val largura = imagem.width * escala
+    val altura = imagem.height * escala
+    return Rect(Offset((size.width - largura) / 2, (pe.toPx() - 44.dp.toPx() - altura * HORIZONTE).coerceAtMost(0f)), Size(largura, altura))
+}
+
 /**
  * O cenário em tela cheia, deslocado para o chão dele passar logo atrás das patas, em [pe].
  * [zoom] é quanto ele passa da tela, para haver o que deslocar.
  */
 @Composable
-fun Cenario(imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier, zoom: Float = 1.08f) = Spacer(
+fun Cenario(imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier, zoom: Float = ZOOM) = Spacer(
     modifier.drawBehind {
-        val escala = max(size.width / imagem.width, size.height / imagem.height) * zoom
-        val largura = (imagem.width * escala).roundToInt()
-        val altura = imagem.height * escala
-        val topo = (pe.toPx() - 44.dp.toPx() - altura * HORIZONTE).coerceAtMost(0f)
+        val onde = ondeCai(imagem, pe, zoom)
         fun faixa(de: Int, ate: Int, emCima: Float, embaixo: Float) = drawImage(
             imagem,
             srcOffset = IntOffset(0, de), srcSize = IntSize(imagem.width, ate - de),
-            dstOffset = IntOffset((size.width.roundToInt() - largura) / 2, emCima.roundToInt()),
-            dstSize = IntSize(largura, embaixo.roundToInt() - emCima.roundToInt()),
+            dstOffset = IntOffset(onde.left.roundToInt(), emCima.roundToInt()),
+            dstSize = IntSize(onde.width.roundToInt(), embaixo.roundToInt() - emCima.roundToInt()),
             filterQuality = FilterQuality.Medium,
         )
         val corte = (imagem.height * PE_DO_CHAO).roundToInt()
-        val emenda = topo + altura * PE_DO_CHAO
-        faixa(0, corte, topo, emenda)
+        val emenda = onde.top + onde.height * PE_DO_CHAO
+        faixa(0, corte, onde.top, emenda)
         // Com o chão alto a imagem acaba antes da tela: o pé dela estica até a borda.
-        faixa(corte, imagem.height, emenda, max(topo + altura, size.height))
+        faixa(corte, imagem.height, emenda, max(onde.bottom, size.height))
     },
 )
 

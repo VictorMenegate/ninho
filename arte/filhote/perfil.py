@@ -1,6 +1,9 @@
 """O filhote de perfil, virado para a direita, com pernas de duas partes para galopar."""
-from cabeca import CABECA, CLARO, CORPO, PATA, Desenho, cabeca, linha, pelagem, roda
+from cabeca import CABECA, CLARO, PATA, Desenho, cabeca, linha, pelagem, roda
 from tracado import elipse, fios, fita, forma, franja
+
+# De lado o corpo aparece inteiro: encolhido como o de frente, ele ficava pequeno para a cabeça.
+CORPO = 1
 
 d = Desenho()
 osso, f = d.osso, d.f

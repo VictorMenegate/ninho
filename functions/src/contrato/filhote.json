@@ -48,6 +48,12 @@
     { "id": "quintal", "tipo": "cenario", "nome": "Quintal", "preco": 40 },
     { "id": "praia", "tipo": "cenario", "nome": "Praia", "preco": 60 },
     { "id": "neve", "tipo": "cenario", "nome": "Neve", "preco": 60 },
-    { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 }
+    { "id": "estrelas", "tipo": "cenario", "nome": "Noite estrelada", "preco": 80 },
+    { "id": "cerejeiras", "tipo": "cenario", "nome": "Cerejeiras", "preco": 90 },
+    { "id": "outono", "tipo": "cenario", "nome": "Outono", "preco": 80 },
+    { "id": "parque", "tipo": "cenario", "nome": "Parque", "preco": 120 },
+    { "id": "lua", "tipo": "cenario", "nome": "Na Lua", "preco": 100 },
+    { "id": "arraial", "tipo": "cenario", "nome": "Arraial", "preco": 110 },
+    { "id": "quarto", "tipo": "cenario", "nome": "Quarto", "preco": 70 }
   ]
 }

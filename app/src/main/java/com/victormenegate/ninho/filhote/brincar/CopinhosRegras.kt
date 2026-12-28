@@ -5,27 +5,39 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-/* Os copinhos: um petisco debaixo de um deles, os três se misturam, e a pessoa diz onde ele ficou. */
+/* Os copinhos: um petisco debaixo de um deles, eles se misturam, e a pessoa diz onde ele ficou. */
 
+/** As que todo mundo joga. Quem acerta todas ganha mais uma, a de ouro. */
 const val RODADAS_DOS_COPINHOS = 5
-const val COPOS = 3
 
 /** O copo sobe, mostra o petisco e desce. */
 private const val MOSTRA_S = 1.7f
-private const val ACERTOU_S = 2.4f
-private const val ERROU_S = 2.9f
-/** Quem errou vê primeiro o copo vazio; o certo só se levanta depois. */
-const val REVELA_S = .7f
+private const val ACERTOU_S = 2.2f
+private const val ERROU_S = 3.1f
+/** Quem errou vê primeiro o que havia no copo dele; o certo só se levanta depois. */
+const val REVELA_S = 1.45f
 private const val LEVANTA_S = .26f
-private val TROCAS = intArrayOf(3, 4, 5, 6, 8)
-private val TROCA_S = floatArrayOf(.6f, .5f, .42f, .35f, .29f)
+/** Quem demora mais que isto recebe ajuda: ele olha para o copo certo. */
+const val DEMORA_S = 4f
+
+/** Quantos copos, quantas trocas e quão depressa. Nas [fintas] os copos começam a trocar e voltam; nas [duplas] trocam dois pares juntos. */
+class Rodada(val copos: Int, val trocas: Int, val trocaS: Float, val fintas: Int = 0, val duplas: Int = 0)
+
+val RODADAS = listOf(
+    Rodada(3, 3, .62f), Rodada(3, 5, .5f), Rodada(3, 7, .42f, fintas = 1),
+    Rodada(4, 6, .46f, fintas = 1), Rodada(4, 8, .38f, fintas = 1, duplas = 2),
+    Rodada(4, 9, .34f, fintas = 2, duplas = 3),
+)
 
 enum class VezDosCopos { MOSTRANDO, MISTURANDO, ESCOLHENDO, ABRINDO, FIM }
 
-/** Os copos dos lugares [a] e [b] trocam. O de [a] passa pela frente. */
-data class Troca(val a: Int, val b: Int)
+/** O que há debaixo de um copo errado: errar também tem graça. */
+enum class Surpresa { LIMAO, FLOR, BORBOLETA, BOLINHA, PASSARINHO }
 
-/** [lugar] vai de 0 a 2, com as frações do meio da troca; [frente], de -1 (por trás dos outros) a 1. */
+/** Os copos dos lugares [a] e [b] trocam; o de [a] passa pela frente. Na [finta] eles vão até quase a metade e voltam. */
+data class Troca(val a: Int, val b: Int, val finta: Boolean = false)
+
+/** [lugar] vai de 0 ao último, com as frações do meio da troca; [frente], de -1 (por trás dos outros) a 1. */
 data class NaMesa(val lugar: Float, val frente: Float)
 
 data class Copinhos(
@@ -35,26 +47,39 @@ data class Copinhos(
     /** Segundos na [vez]; misturando, na troca de agora. */
     val tempo: Float = 0f,
     /** Que copo está em cada lugar. */
-    val ordem: List<Int> = (0..<COPOS).toList(),
-    val certo: Int = Random(semente).nextInt(COPOS),
-    val trocas: List<Troca> = trocasDa(semente, 0),
+    val ordem: List<Int> = (0..<RODADAS[rodada].copos).toList(),
+    val certo: Int = Random(semente * 17 + rodada).nextInt(ordem.size),
+    /** Uma troca por vez, ou duas ao mesmo tempo. */
+    val trocas: List<List<Troca>> = trocasDa(semente, rodada, ordem.indexOf(certo)),
     val feitas: Int = 0,
     val escolhido: Int? = null,
-    val acertos: Int = 0,
+    /** Como saiu cada rodada. */
+    val placar: List<Boolean> = emptyList(),
+    val pontos: Int = 0,
+    /** O que a última escolha rendeu. */
+    val ganhou: Int = 0,
 ) {
+    val copos: Int get() = ordem.size
+    val acertos: Int get() = placar.count { it }
     val acertou: Boolean get() = escolhido == certo
+    val deOuro: Boolean get() = rodada == RODADAS_DOS_COPINHOS
+    /** Acertou sem pensar duas vezes. */
+    val foiRapido: Boolean get() = ganhou == pontosPela(0f, deOuro)
+    val surpresa: Surpresa get() = Surpresa.entries[(semente + rodada * 2).mod(Surpresa.entries.size)]
+
+    /** Ninguém escolheu ainda e já faz tempo. */
+    val ajudando: Boolean get() = vez == VezDosCopos.ESCOLHENDO && tempo > DEMORA_S
 
     fun onde(copo: Int): NaMesa {
         val lugar = ordem.indexOf(copo)
-        val troca = trocas.getOrNull(feitas).takeIf { vez == VezDosCopos.MISTURANDO } ?: return NaMesa(lugar.toFloat(), 0f)
-        val t = (tempo / TROCA_S[rodada]).coerceIn(0f, 1f)
-        val k = t * t * (3 - 2 * t)
+        val parado = NaMesa(lugar.toFloat(), 0f)
+        if (vez != VezDosCopos.MISTURANDO) return parado
+        val troca = trocas.getOrNull(feitas)?.firstOrNull { it.a == lugar || it.b == lugar } ?: return parado
+        val t = (tempo / RODADAS[rodada].trocaS).coerceIn(0f, 1f)
         val arco = sin(t * PI).toFloat()
-        return when (lugar) {
-            troca.a -> NaMesa(troca.a + (troca.b - troca.a) * k, arco)
-            troca.b -> NaMesa(troca.b + (troca.a - troca.b) * k, -arco)
-            else -> NaMesa(lugar.toFloat(), 0f)
-        }
+        val k = if (troca.finta) .44f * arco else t * t * (3 - 2 * t)
+        val para = if (lugar == troca.a) troca.b else troca.a
+        return NaMesa(lugar + (para - lugar) * k, if (lugar == troca.a) arco else -arco)
     }
 
     /** O quanto o [copo] está levantado, de 0 a 1. */
@@ -72,25 +97,39 @@ data class Copinhos(
 
     /**
      * Onde ele acha que o petisco está. Nas duas primeiras ele acompanha direitinho, e olhar para ele ajuda; dali em
-     * diante se perde no meio da mistura.
+     * diante se perde no meio da mistura, e só acha de novo, pelo faro, quando a pessoa demora.
      */
     val palpite: Float
         get() {
-            val perdido = rodada >= 2 && (vez == VezDosCopos.MISTURANDO && feitas > 0 || vez == VezDosCopos.ESCOLHENDO)
+            val perdido = rodada >= 2 && (vez == VezDosCopos.MISTURANDO && feitas > 0 || vez == VezDosCopos.ESCOLHENDO && !ajudando)
             if (!perdido) return onde(if (vez == VezDosCopos.ABRINDO && !acertou && tempo < REVELA_S) escolhido ?: certo else certo).lugar
-            return 1 + sin(tempo * 2.4f + rodada).coerceIn(-.8f, .8f) / .8f
+            return (copos - 1) / 2f * (1 + sin(tempo * 2.4f + rodada).coerceIn(-.8f, .8f) / .8f)
         }
 }
 
-/** Nunca a mesma troca duas vezes seguidas: ela só desfaria a outra. */
-private fun trocasDa(semente: Int, rodada: Int): List<Troca> {
+/** Nunca o mesmo par duas vezes seguidas: ele só desfaria a troca. E quase sempre o copo certo, em [certo], está no meio dela. */
+private fun trocasDa(semente: Int, rodada: Int, certo: Int): List<List<Troca>> {
+    val r = RODADAS[rodada]
     val acaso = Random(semente * 31 + rodada)
-    val pares = listOf(0 to 1, 1 to 2, 0 to 2)
+    val pares = (0..<r.copos).flatMap { a -> (a + 1..<r.copos).map { a to it } }
+    // A primeira é sempre simples: é nela que o olho pega o copo.
+    val quais = (1..<r.trocas).shuffled(acaso)
+    val fintas = quais.take(r.fintas)
+    val duplas = quais.drop(r.fintas).take(r.duplas)
     var antes: Pair<Int, Int>? = null
-    return List(TROCAS[rodada]) {
-        val par = pares.filter { it != antes }.random(acaso)
-        antes = par
-        if (acaso.nextBoolean()) Troca(par.first, par.second) else Troca(par.second, par.first)
+    var onde = certo
+    return List(r.trocas) { i ->
+        val novos = pares.filter { it != antes }
+        val comEle = novos.filter { it.first == onde || it.second == onde }
+        val par = (if (acaso.nextFloat() < .7f) comEle else novos).random(acaso)
+        val troca = if (acaso.nextBoolean()) Troca(par.first, par.second, i in fintas) else Troca(par.second, par.first, i in fintas)
+        if (!troca.finta) {
+            antes = par
+            onde = if (onde == troca.a) troca.b else if (onde == troca.b) troca.a else onde
+        }
+        val resto = (0..<r.copos).filter { it != par.first && it != par.second }
+        if (i !in duplas) listOf(troca)
+        else listOf(troca, Troca(resto[0], resto[1])).also { onde = if (onde == resto[0]) resto[1] else if (onde == resto[1]) resto[0] else onde }
     }
 }
 
@@ -99,24 +138,34 @@ fun avancar(j: Copinhos, passo: Float): Copinhos {
     return when (j.vez) {
         VezDosCopos.MOSTRANDO -> if (tempo < MOSTRA_S) j.copy(tempo = tempo) else j.copy(vez = VezDosCopos.MISTURANDO, tempo = 0f)
         VezDosCopos.MISTURANDO -> {
-            if (tempo < TROCA_S[j.rodada]) return j.copy(tempo = tempo)
-            val troca = j.trocas[j.feitas]
-            val ordem = j.ordem.toMutableList().apply { this[troca.a] = j.ordem[troca.b]; this[troca.b] = j.ordem[troca.a] }
+            if (tempo < RODADAS[j.rodada].trocaS) return j.copy(tempo = tempo)
+            val ordem = j.ordem.toMutableList()
+            for (t in j.trocas[j.feitas]) if (!t.finta) ordem[t.a] = ordem[t.b].also { ordem[t.b] = ordem[t.a] }
             val feitas = j.feitas + 1
             j.copy(ordem = ordem, feitas = feitas, tempo = 0f, vez = if (feitas == j.trocas.size) VezDosCopos.ESCOLHENDO else j.vez)
         }
         VezDosCopos.ABRINDO -> when {
             tempo < (if (j.acertou) ACERTOU_S else ERROU_S) -> j.copy(tempo = tempo)
-            j.rodada == RODADAS_DOS_COPINHOS - 1 -> j.copy(vez = VezDosCopos.FIM, tempo = 0f)
+            j.deOuro || j.rodada == RODADAS_DOS_COPINHOS - 1 && j.acertos < RODADAS_DOS_COPINHOS -> j.copy(vez = VezDosCopos.FIM, tempo = 0f)
             else -> Copinhos(
-                j.semente, j.rodada + 1, ordem = j.ordem, acertos = j.acertos,
-                certo = Random(j.semente * 17 + j.rodada).nextInt(COPOS), trocas = trocasDa(j.semente, j.rodada + 1),
+                j.semente, j.rodada + 1, ordem = j.ordem + (j.copos..<RODADAS[j.rodada + 1].copos),
+                placar = j.placar, pontos = j.pontos,
             )
         }
         VezDosCopos.ESCOLHENDO, VezDosCopos.FIM -> j.copy(tempo = tempo)
     }
 }
 
-fun escolher(j: Copinhos, copo: Int): Copinhos =
-    if (j.vez != VezDosCopos.ESCOLHENDO) j
-    else j.copy(vez = VezDosCopos.ABRINDO, tempo = 0f, escolhido = copo, acertos = j.acertos + if (copo == j.certo) 1 else 0)
+/** Acertar vale dez, na de ouro vinte e cinco, e mais um tanto para quem não ficou na dúvida. */
+fun pontosPela(espera: Float, ouro: Boolean): Int = (if (ouro) 25 else 10) + RAPIDO.count { espera < it }
+
+/** Cada marca que a pessoa vence dá mais um ponto. */
+private val RAPIDO = floatArrayOf(.9f, 1.3f, 1.8f, 2.4f, 3.2f)
+
+fun escolher(j: Copinhos, copo: Int): Copinhos {
+    if (j.vez != VezDosCopos.ESCOLHENDO || copo !in j.ordem) return j
+    val ganhou = if (copo == j.certo) pontosPela(j.tempo, j.deOuro) else 0
+    return j.copy(
+        vez = VezDosCopos.ABRINDO, tempo = 0f, escolhido = copo, placar = j.placar + (copo == j.certo), pontos = j.pontos + ganhou, ganhou = ganhou,
+    )
+}

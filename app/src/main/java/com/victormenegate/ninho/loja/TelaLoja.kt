@@ -362,7 +362,7 @@ private fun Janela(cenario: ImageBitmap?, modifier: Modifier) =
 
 @Volatile private var miniaturas = emptyMap<String, ImageBitmap>()
 
-/** Os cenários com um quarto do lado: inteiros são 9 MB cada, e abrir os cinco de uma vez parava a tela. */
+/** Os cenários com um quarto do lado: inteiros são 9 MB cada, e abrir todos de uma vez parava a tela. */
 internal fun lerMiniaturas(contexto: Context, contrato: Contrato): Map<String, ImageBitmap> = miniaturas.ifEmpty {
     val opcoes = BitmapFactory.Options().apply {
         inScaled = false
