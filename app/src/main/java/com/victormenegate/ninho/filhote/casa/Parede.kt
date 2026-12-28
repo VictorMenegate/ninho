@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -96,7 +97,8 @@ fun PortaRetrato(desenho: Desenho?, nome: String, cor: Paleta, aoTocar: () -> Un
         Mel, RoundedCornerShape(20.dp),
     ) {
         val dentro = Modifier.fillMaxWidth().aspectRatio(1f).padding(9.dp).clip(RoundedCornerShape(12.dp))
-        if (desenho != null) Folha(desenho, dentro)
+        // Camada própria: balançando, a placa repete a imagem pronta em vez de pintar cada traço de novo a cada quadro.
+        if (desenho != null) Folha(desenho, dentro.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen })
         else Box(dentro.background(Creme), Alignment.Center) {
             Image(pintura(R.drawable.obj_lapis), null, Modifier.size(50.dp))
         }

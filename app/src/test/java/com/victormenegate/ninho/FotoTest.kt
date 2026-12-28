@@ -2,19 +2,24 @@ package com.victormenegate.ninho
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
-import com.victormenegate.ninho.filhote.arte.encenar
+import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.desenharFilhote
+import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.FORMATO
 import com.victormenegate.ninho.foto.LADO
 import com.victormenegate.ninho.foto.Moldura
 import com.victormenegate.ninho.foto.PoseDaFoto
+import com.victormenegate.ninho.foto.alturaDoChapeu
 import com.victormenegate.ninho.foto.dentro
 import com.victormenegate.ninho.foto.emprestar
 import com.victormenegate.ninho.foto.folhaDeMandar
@@ -67,6 +72,40 @@ class FotoTest {
             val cabeca = e.y - (CHAO - pose.cabeca) * LADO * FORMATO * e.zoom
             assertTrue("$pose $e", e.x in 0.1f..0.9f && cabeca in 0.2f..0.8f && e.y >= .72f && e.zoom in .5f..2.6f)
         }
+    }
+
+    private val chapeus = Contrato.de(contexto).itens.filter { it.lugar == Lugar.CABECA }.map { mapOf(Lugar.CABECA to it.id) }
+
+    /** De perto a cabeça desce até caber o que ele usa: a coroa comprada aparece na foto. */
+    @Test fun `de chapeu, o chapeu sai inteiro`() {
+        for (pose in PoseDaFoto.entries) for (chapeu in chapeus.map(::alturaDoChapeu)) {
+            assertEquals(pose.nome, Enquadre(), Enquadre().dentro(pose, chapeu))
+            var e = Enquadre()
+            repeat(6) { e = mexer(e, Offset(.5f, .5f), Offset(0f, -.4f), 9f, pose, chapeu) }
+            val alto = e.y - (CHAO - pose.cabeca + chapeu) * LADO * FORMATO * e.zoom
+            assertTrue("$pose $e", alto >= -1e-4f && e.zoom == 2.6f)
+        }
+    }
+
+    /** Mede no desenho até onde cada chapéu da loja sobe: menos espaço que isso corta a ponta, muito mais empurra o rosto para baixo. */
+    @Test fun `o espaco do chapeu e o do desenho dele`() {
+        val lado = 300
+        val folga = 200
+        val linha = IntArray(lado)
+        for (chapeu in chapeus) {
+            val sobe = PoseDaFoto.entries.maxOf { pose ->
+                val desenho = createBitmap(lado, lado + folga)
+                val tela = Canvas(desenho).apply { translate(0f, folga.toFloat()) }
+                desenharFilhote(contexto, tela, pose.animacao, chapeu, lado.toFloat(), pose.t)
+                val topo = (0 until desenho.height).first { y ->
+                    desenho.getPixels(linha, 0, lado, 0, y, lado, 1)
+                    linha.any { it ushr 24 > 40 }
+                }
+                pose.cabeca - (topo - folga) / lado.toFloat()
+            }
+            assertTrue("$chapeu sobe $sobe", alturaDoChapeu(chapeu) - sobe in 0f..0.03f)
+        }
+        assertEquals(0f, alturaDoChapeu(mapOf(Lugar.PESCOCO to "gravata")), 0f)
     }
 
     @Test fun `trocar volta ao comeco`() {

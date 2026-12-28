@@ -18,14 +18,17 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.nuvem.Sequencia
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Ultimos
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 
-/** A memória do álbum neste aparelho: o que já se ganhou, que não descola mais, e o que a pessoa já viu colar. */
+/** A memória do álbum neste aparelho: o que já se ganhou, que não descola mais, o que a pessoa já viu colar e os humores já contados. */
 @Stable
 class Caderno(contexto: Context, private val casalId: String) {
     private val guardado = contexto.getSharedPreferences("album", Context.MODE_PRIVATE)
@@ -35,18 +38,29 @@ class Caderno(contexto: Context, private val casalId: String) {
     var vistas by mutableStateOf(ler("vistas"))
         private set
 
+    var humores = ler("humores")
+        private set
+
     private fun ler(o: String): Set<String> = guardado.getStringSet("$o-$casalId", null).orEmpty().toSet()
+    private fun gravar(o: String, ids: Set<String>) = guardado.edit { putStringSet("$o-$casalId", ids) }
 
     fun ganhar(ids: Set<String>) {
         if (ganhas.containsAll(ids)) return
         ganhas = ganhas + ids
-        guardado.edit { putStringSet("ganhas-$casalId", ganhas) }
+        gravar("ganhas", ganhas)
     }
 
     fun ver(id: String) {
         if (id in vistas) return
         vistas = vistas + id
-        guardado.edit { putStringSet("vistas-$casalId", vistas) }
+        gravar("vistas", vistas)
+    }
+
+    /** Estes não se perguntam mais ao banco. */
+    fun contarHumores(ids: Set<String>) {
+        if (humores.containsAll(ids)) return
+        humores = humores + ids
+        gravar("humores", humores)
     }
 }
 
@@ -56,26 +70,55 @@ class Album(val todas: List<Figurinha>, val fatos: Fatos, val caderno: Caderno) 
     val temNova: Boolean get() = novas(todas, caderno.ganhas, caderno.vistas).isNotEmpty()
 }
 
+/** Com [conferir], pergunta ao banco mesmo que tenha acabado de perguntar. */
 @Composable
-fun lembrarAlbum(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: Long): Album {
+fun lembrarAlbum(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: Long, conferir: Boolean = false): Album {
     val contexto = LocalContext.current
     val todas = remember(contrato) { figurinhas(contrato) }
     val caderno = remember(s.casalId) { Caderno(contexto, s.casalId) }
-    val marcos by produceState(emptyMap<Marco, Int>(), s.casalId) { value = contarMarcos(s, marcosQueFaltam(todas, caderno.ganhas)) }
-    val hoje = hoje(s)
-    val viva = s.sequencia.ultimoDia.let { it == hoje.toString() || it == hoje.minusDays(1).toString() }
-    val fatos = Fatos(filhote, s.sequencia.dias, viva, agora, marcos)
+    // Enquanto o banco não responde, os humores que o aparelho já sabe: a barra não começa do zero.
+    val marcos by produceState(mapOf(Marco.HUMORES to caderno.humores.size), s.casalId) {
+        val quais = marcosQueFaltam(todas, caderno.ganhas)
+        value = value + semRepetir("${s.casalId}/marcos", System.currentTimeMillis(), quais, conferir) { contarMarcos(s, quais, caderno) }
+    }
+    val fatos = fatosDe(filhote, s.sequencia, hoje(s), agora, marcos)
     val coladas = remember(filhote, s.sequencia, marcos, agora / HORA_MS) { coladas(todas, fatos, caderno.ganhas) }
     LaunchedEffect(coladas) { caderno.ganhar(coladas) }
     return Album(todas, fatos, caderno)
 }
 
-private const val HORA_MS = 3_600_000L
+internal fun fatosDe(filhote: Filhote, sequencia: Sequencia, hoje: LocalDate, agora: Long, marcos: Map<Marco, Int> = emptyMap()): Fatos {
+    val viva = sequencia.ultimoDia.let { it == hoje.toString() || it == hoje.minusDays(1).toString() }
+    return Fatos(filhote, if (viva) sequencia.dias else 0, maxOf(sequencia.recorde, sequencia.dias), agora, marcos)
+}
 
-/** Uma leitura por marco que falta, sem ouvir o banco. O que falhar fica para a próxima vez que a tela abrir. */
-private suspend fun contarMarcos(s: Sessao.Juntos, quais: Set<Marco>): Map<Marco, Int> = coroutineScope {
+private const val HORA_MS = 3_600_000L
+private const val DE_NOVO_MS = 120_000L
+
+private class Contagem(val marcos: Map<Marco, Int>, val em: Long)
+
+/**
+ * Ir e voltar da casa não refaz as perguntas: a resposta de há pouco serve, menos para quem quer [conferir].
+ * Se faltou a de algum dos marcos em [quais], a próxima vez pergunta de novo.
+ */
+internal suspend fun semRepetir(
+    chave: String, agora: Long, quais: Set<Marco>, conferir: Boolean, perguntar: suspend () -> Map<Marco, Int>,
+): Map<Marco, Int> {
+    val ultima = Ultimos.ler<Contagem?>(chave, null)
+    if (!conferir && ultima != null && agora - ultima.em < DE_NOVO_MS) return ultima.marcos
+    return perguntar().also { if (it.keys.containsAll(quais)) Ultimos.guardar(chave, Contagem(it, agora)) }
+}
+
+/** Uma leitura por marco que falta, sem ouvir o banco. O que falhar fica fora da resposta. */
+private suspend fun contarMarcos(s: Sessao.Juntos, quais: Set<Marco>, caderno: Caderno): Map<Marco, Int> = coroutineScope {
     suspend fun tem(consulta: Query): Int = if (consulta.limit(1).get().await().isEmpty) 0 else 1
     fun em(colecao: String) = Nuvem.noCasal(s, colecao)
+    suspend fun humores(): Int {
+        val achados = Humor.entries.map { it.id }.filter { it !in caderno.humores }
+            .map { async { it.takeIf { id -> tem(em("humores").whereEqualTo("humor", id)) > 0 } } }.awaitAll()
+        caderno.contarHumores(achados.filterNotNull().toSet())
+        return caderno.humores.size
+    }
     quais.map { marco ->
         async {
             try {
@@ -85,7 +128,7 @@ private suspend fun contarMarcos(s: Sessao.Juntos, quais: Set<Marco>): Map<Marco
                     Marco.PEDIDO -> tem(em("pedidos").whereEqualTo("estado", "confirmado"))
                     Marco.VALE -> tem(em("guardados"))
                     Marco.DATA -> tem(em("datas"))
-                    Marco.HUMORES -> Humor.entries.map { async { tem(em("humores").whereEqualTo("humor", it.id)) } }.awaitAll().sum()
+                    Marco.HUMORES -> humores()
                 }
             } catch (e: CancellationException) {
                 throw e

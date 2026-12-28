@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +58,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -69,6 +71,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
@@ -145,17 +148,19 @@ fun FotoConteudo(
     var pose by rememberSaveable { mutableStateOf(PoseDaFoto.CONTENTE) }
     var moldura by rememberSaveable { mutableStateOf(Moldura.BRANCA) }
     var legenda by rememberSaveable { mutableStateOf("") }
-    var enquadre by remember { mutableStateOf(Enquadre()) }
+    var enquadre by rememberSaveable { mutableStateOf(Enquadre()) }
     var escrevendo by rememberSaveable { mutableStateOf(false) }
     var foto by remember { mutableStateOf<Bitmap?>(null) }
+    var tirada by rememberSaveable { mutableStateOf(false) }
     val clarao = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
     val tremor = LocalHapticFeedback.current
     val escopo = rememberCoroutineScope()
 
+    val chapeu = alturaDoChapeu(filhote.vestindo)
     fun posar(nova: PoseDaFoto) {
         pose = nova
-        enquadre = enquadre.dentro(nova)
+        enquadre = enquadre.dentro(nova, chapeu)
         when (nova) {
             PoseDaFoto.CONTENTE -> Sons.tocar(Som.AU)
             PoseDaFoto.PULANDO -> Sons.tocar(Som.PULO)
@@ -164,21 +169,30 @@ fun FotoConteudo(
         }
     }
 
-    // Sem legenda, o nome dele.
+    // Sem legenda, o nome dele. O enquadre entra só na hora de tirar: aqui, cada movimento do dedo refaria a tela.
     val cena = Cena(
-        filhote.cenario, filhote.vestindo, pose, enquadre, moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
+        filhote.cenario, filhote.vestindo, pose, Enquadre(), moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
     )
+    suspend fun tirar() {
+        foto = aoRevelar(cena.copy(enquadre = enquadre))
+        tirada = true
+    }
+    // Se o sistema fechou o app enquanto a foto ia para outro, ela é tirada de novo, igual.
+    LaunchedEffect(Unit) { if (tirada && foto == null) tarefa.fazer { tirar() } }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+        Modifier.fillMaxSize()
+            // Com a foto pronta por cima, o leitor de tela só acha a foto.
+            .then(if (foto != null) Modifier.clearAndSetSemantics {} else Modifier)
+            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Cabecalho("Foto", aoVoltar = aoVoltar)
         Visor(
-            cena, Modifier.weight(1f),
+            cena, { enquadre }, Modifier.weight(1f),
             aoMexer = { centro, arrasto, aumento ->
-                enquadre = mexer(enquadre, centro, arrasto, aumento, pose)
+                enquadre = mexer(enquadre, centro, arrasto, aumento, pose, chapeu)
                 aoAprender()
             },
             aoTocarNele = { posar(pose.outra()) },
@@ -189,7 +203,7 @@ fun FotoConteudo(
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Tecla(
                 { moldura = moldura.outra(); Sons.tocar(Som.TOQUE) },
-                Modifier.weight(1f).height(86.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
+                Modifier.weight(1f).height(92.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Spacer(
@@ -208,13 +222,13 @@ fun FotoConteudo(
                             clarao.snapTo(1f)
                             clarao.animateTo(0f, tween(520, delayMillis = 90))
                         }
-                        foto = aoRevelar(cena)
+                        tirar()
                     }
                 },
                 Modifier.size(100.dp, 102.dp).semantics { contentDescription = "Tirar foto" },
                 forma = CircleShape, altura = 8.dp,
             ) { Image(pintura(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
-            BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(86.dp), figuraDp = 40.dp)
+            BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(92.dp), figuraDp = 40.dp)
         }
     }
 
@@ -222,7 +236,7 @@ fun FotoConteudo(
         // Guarda a última para ela não sumir antes da tela.
         var ultima by remember { mutableStateOf(foto) }
         if (foto != null) ultima = foto
-        ultima?.let { Pronta(it, aoMandar, aoGuardar) { foto = null } }
+        ultima?.let { Pronta(it, aoMandar, aoGuardar) { foto = null; tirada = false } }
     }
     Spacer(Modifier.matchParentSize().drawBehind { drawRect(Color.White, alpha = clarao.value) })
 
@@ -250,6 +264,8 @@ private fun DrawScope.nasMedidasDaFoto(desenho: android.graphics.Canvas.() -> Un
 @Composable
 private fun Visor(
     cena: Cena,
+    /** Lido só ao desenhar. */
+    enquadre: () -> Enquadre,
     modifier: Modifier,
     aoMexer: (centro: Offset, arrasto: Offset, aumento: Float) -> Unit,
     aoTocarNele: () -> Unit,
@@ -262,7 +278,6 @@ private fun Visor(
     val k = with(densidade) { largura.toPx() } / LARGURA
     val fundo = imagem(figura("cenario_" + cena.cenario))
     val letra = remember { letra(contexto) }
-    val agora by rememberUpdatedState(cena)
     val mexer by rememberUpdatedState(aoMexer)
     val tocar by rememberUpdatedState(aoTocarNele)
 
@@ -277,19 +292,20 @@ private fun Visor(
     Box(Modifier.size(largura, largura * ALTURA / LARGURA).shadow(8.dp, forma).clip(forma).background(Color.White)) {
         Box(
             Modifier.fillMaxSize().clipToBounds().drawBehind {
-                nasMedidasDaFoto { withClip(JANELA) { desenharFundo(fundo.asAndroidBitmap(), agora.pose, agora.enquadre) } }
+                nasMedidasDaFoto { withClip(JANELA) { desenharFundo(fundo.asAndroidBitmap(), cena.pose, enquadre()) } }
             },
         ) {
             val lado = with(densidade) { (JANELA.width() * LADO * k).toDp() }
             FilhoteAnimado(
                 cena.pose.animacao,
                 Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(lado).graphicsLayer {
-                    val pe = pisa(agora.enquadre)
+                    val e = enquadre()
+                    val pe = pisa(e)
                     transformOrigin = TransformOrigin(.5f, CHAO)
                     translationX = pe.first * k - size.width / 2
                     translationY = pe.second * k - size.height * CHAO
-                    scaleX = agora.enquadre.zoom * (2 - mola.value)
-                    scaleY = agora.enquadre.zoom * mola.value
+                    scaleX = e.zoom * (2 - mola.value)
+                    scaleY = e.zoom * mola.value
                 },
                 cena.vestindo,
                 trecho = cena.pose.trecho,
@@ -334,8 +350,10 @@ private fun Visor(
 @Composable
 private fun Poses(vestindo: Map<Lugar, String>, escolhida: PoseDaFoto, aoEscolher: (PoseDaFoto) -> Unit) {
     val contexto = LocalContext.current
-    val retratos = remember(vestindo) {
-        PoseDaFoto.entries.associateWith { retratoDoFilhote(contexto, it.animacao, vestindo, 160, it.t).asImageBitmap() }
+    val retratos by produceState(emptyMap<PoseDaFoto, ImageBitmap>(), vestindo) {
+        value = withContext(Dispatchers.Default) {
+            PoseDaFoto.entries.associateWith { retratoDoFilhote(contexto, it.animacao, vestindo, 160, it.t).asImageBitmap() }
+        }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (p in PoseDaFoto.entries) {
@@ -345,7 +363,7 @@ private fun Poses(vestindo: Map<Lugar, String>, escolhida: PoseDaFoto, aoEscolhe
                 Modifier.weight(1f).aspectRatio(.94f).semantics { contentDescription = p.nome; selected = esta },
                 if (esta) Tom(paleta.macio, paleta.forte.face, paleta.tinta) else Papel,
                 RoundedCornerShape(16.dp), altura = 5.dp,
-            ) { Image(retratos.getValue(p), null, Modifier.fillMaxSize().padding(3.dp)) }
+            ) { retratos[p]?.let { Image(it, null, Modifier.fillMaxSize().padding(3.dp)) } }
         }
     }
 }
@@ -357,7 +375,7 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
     val cai = remember { Animatable(0f) }
     val revela = remember { Animatable(0f) }
     val tarefa = lembrarTarefa()
-    var guardada by remember { mutableStateOf(false) }
+    var guardada by rememberSaveable { mutableStateOf(false) }
     val tremor = LocalHapticFeedback.current
     BackHandler(onBack = aoFechar)
     RelogioClaro()
@@ -406,19 +424,21 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
                         drawRect(
                             Color(0xFFF3EBDD), Offset(JANELA.left, JANELA.top) * k, Size(JANELA.width(), JANELA.height()) * k, alpha = .94f * falta,
                         )
-                    },
-                colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.25f + .75f * revela.value) }),
+                    }
+                    .graphicsLayer { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.25f + .75f * revela.value) }) },
             )
         }
         tarefa.erro?.let { Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
         BotaoGordo("Compartilhar", { fazer(aoMandar) }, Modifier.fillMaxWidth(), Mel, R.drawable.obj_envelope, ligado = !tarefa.ocupada)
+        // Com a letra aumentada, dois botões lado a lado só têm lugar para a palavra.
+        val comFigura = LocalDensity.current.fontScale < 1.2f
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (aoGuardar != null) BotaoGordo(
                 if (guardada) "Guardada" else "Guardar",
                 { if (!guardada) fazer(aoGuardar) { guardada = true; Sons.tocar(Som.CERTO) } },
-                Modifier.weight(1f), if (guardada) Folha else Papel, if (guardada) null else R.drawable.obj_moldura,
+                Modifier.weight(1f), if (guardada) Folha else Papel, R.drawable.obj_moldura.takeIf { comFigura && !guardada },
             )
-            BotaoGordo("Outra", aoFechar, Modifier.weight(1f), Papel, R.drawable.obj_camera)
+            BotaoGordo("Outra", aoFechar, Modifier.weight(1f), Papel, R.drawable.obj_camera.takeIf { comFigura })
         }
     }
 }

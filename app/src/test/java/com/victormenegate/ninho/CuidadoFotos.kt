@@ -26,7 +26,7 @@ class CuidadoFotos : Fotos() {
     private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
     private val comidas = mutableListOf<String>()
     private var banhos = 0
-    private var lojas = 0
+    private val lojas = mutableListOf<String>()
 
     private fun filhote(barriga: Int = 40, banho: Int = 20) = Filhote(
         nome = "Golden", nasceu = 0, xp = 105,
@@ -39,7 +39,7 @@ class CuidadoFotos : Fotos() {
     private fun Comer(filhote: Filhote) = ComerConteudo(
         filhote, Contrato.de(LocalContext.current), agora, 42,
         cuidar = { comidas += it; Premio(3, 0, subiu = false, aprendeu = false) },
-        aoVoltar = {}, abrirLoja = { lojas++ },
+        aoVoltar = {}, abrirLoja = { lojas += it },
     )
 
     @Composable
@@ -71,7 +71,7 @@ class CuidadoFotos : Fotos() {
         tela.onNodeWithText("Delícia!").assertExists()
         assertEquals(listOf("cenoura", "racao"), comidas)
         no("Bolo, comprar na loja").performTouchInput { click() }
-        assertEquals(1, lojas)
+        assertEquals(listOf("bolo"), lojas)
         assertEquals(2, comidas.size)
     }
 

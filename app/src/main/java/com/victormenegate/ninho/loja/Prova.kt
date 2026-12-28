@@ -5,14 +5,15 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Item
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.TipoDeItem
+import java.io.Serializable
 
 /** A aba aberta e o que está sendo olhado nela. Provar não grava nada. */
-data class Prova(val aba: TipoDeItem = TipoDeItem.COMIDA, val item: String? = null) {
+data class Prova(val aba: TipoDeItem = TipoDeItem.COMIDA, val item: String? = null) : Serializable {
     fun tocar(id: String) = copy(item = id.takeIf { it != item })
     fun abrir(outra: TipoDeItem) = if (outra == aba) this else Prova(outra)
 }
 
-/** O que o único botão de baixo faz agora. */
+/** O que os botões de baixo fazem. */
 sealed interface BotaoDaLoja {
     data class Comprar(val preco: Int) : BotaoDaLoja
     data class Faltam(val quanto: Int) : BotaoDaLoja
@@ -20,19 +21,24 @@ sealed interface BotaoDaLoja {
     data class Tirar(val lugar: Lugar) : BotaoDaLoja
     data class Morar(val cenario: String) : BotaoDaLoja
     data object Morando : BotaoDaLoja
-    /** A ração é de graça e não se compra. */
-    data object DarRacao : BotaoDaLoja
+    data object Dar : BotaoDaLoja
 }
 
-fun botaoDe(item: Item, filhote: Filhote, ossinhos: Int): BotaoDaLoja {
+/** Um só, menos na comida guardada: essa já dá para dar, e sempre dá para comprar mais. A ração é de graça e não se compra. */
+fun botoesDe(item: Item, filhote: Filhote, ossinhos: Int): List<BotaoDaLoja> {
     fun comprar() =
         if (ossinhos < item.preco) BotaoDaLoja.Faltam(item.preco - ossinhos) else BotaoDaLoja.Comprar(item.preco)
     return when {
-        item.tipo == TipoDeItem.COMIDA -> if (item.preco == 0) BotaoDaLoja.DarRacao else comprar()
-        item.id !in filhote.tem -> comprar()
+        item.tipo == TipoDeItem.COMIDA -> listOfNotNull(
+            BotaoDaLoja.Dar.takeIf { item.preco == 0 || (filhote.mochila[item.id] ?: 0) > 0 },
+            if (item.preco > 0) comprar() else null,
+        )
+        item.id !in filhote.tem -> listOf(comprar())
         item.tipo == TipoDeItem.CENARIO ->
-            if (filhote.cenario == item.id) BotaoDaLoja.Morando else BotaoDaLoja.Morar(item.id)
-        else -> item.lugar!!.let { if (filhote.vestindo[it] == item.id) BotaoDaLoja.Tirar(it) else BotaoDaLoja.Vestir(it, item.id) }
+            listOf(if (filhote.cenario == item.id) BotaoDaLoja.Morando else BotaoDaLoja.Morar(item.id))
+        else -> item.lugar!!.let {
+            listOf(if (filhote.vestindo[it] == item.id) BotaoDaLoja.Tirar(it) else BotaoDaLoja.Vestir(it, item.id))
+        }
     }
 }
 

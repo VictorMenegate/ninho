@@ -96,7 +96,7 @@ fun TelaComer(s: Sessao.Juntos, nav: Navegador) {
             ele, contrato, agora, s.ossinhos,
             cuidar = { CuidadorDaNuvem.cuidar(Acao.COMER, it) },
             aoVoltar = nav::voltar,
-            abrirLoja = { nav.abrir(Rota.LOJA) },
+            abrirLoja = { nav.abrir(Rota.LOJA, it) },
         )
     }
 }
@@ -111,7 +111,7 @@ fun ComerConteudo(
     ossinhos: Int,
     cuidar: suspend (String) -> Premio,
     aoVoltar: () -> Unit,
-    abrirLoja: () -> Unit,
+    abrirLoja: (String) -> Unit,
 ) = Box(Modifier.fillMaxSize()) {
     val densidade = LocalDensity.current
     val tremor = LocalHapticFeedback.current
@@ -273,7 +273,7 @@ fun ComerConteudo(
                             tem = if (item.preco == 0) null else guardadas - (if (voando?.id == item.id) 1 else 0),
                             falta = falta,
                             Modifier.weight(1f).onGloballyPositioned { lugar = it.boundsInRoot().center },
-                            aoTocar = { if (falta) abrirLoja() else dar(item, lugar, palco.naTela(BOCA.x, BOCA.y)) },
+                            aoTocar = { if (falta) abrirLoja(item.id) else dar(item, lugar, palco.naTela(BOCA.x, BOCA.y)) },
                             aoArrastar = { if (!falta) arrastar(item, it, palco) },
                             aoSoltar = { soltar(item, it, lugar, palco) },
                         )

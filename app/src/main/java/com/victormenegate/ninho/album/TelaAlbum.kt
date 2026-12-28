@@ -78,6 +78,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -122,8 +123,8 @@ import kotlinx.coroutines.launch
 fun TelaAlbum(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
     val contexto = LocalContext.current
     val agora = remember { System.currentTimeMillis() }
-    val recortes = remember { Recortes(contexto) }
-    val album = lembrarAlbum(s, ele, contrato, agora)
+    val recortes = remember { Recortes.de(contexto) }
+    val album = lembrarAlbum(s, ele, contrato, agora, conferir = true)
     val caderno = album.caderno
     LaunchedEffect(caderno.ganhas) { recortes.preparar(album.todas, caderno.ganhas, caderno.vistas) }
     AlbumConteudo(album.todas, album.fatos, caderno.ganhas, caderno.vistas, recortes, caderno::ver, nav::abrir, nav::voltar)
@@ -200,7 +201,8 @@ fun AlbumConteudo(
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // Com uma figurinha na mão, o leitor de tela só acha a figurinha.
+    Column(Modifier.fillMaxSize().statusBarsPadding().then(if (aberta != null) Modifier.clearAndSetSemantics {} else Modifier)) {
         Cabecalho("Álbum", Modifier.padding(horizontal = 16.dp), aoVoltar) {
             Etiqueta("${vistas.count { it in ganhas }} de ${todas.size}", cor = Color.White, icone = R.drawable.obj_estrela)
         }
@@ -330,8 +332,12 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
         batida.animateTo(1f, spring(dampingRatio = .35f, stiffness = 500f))
     }
     val toque = remember { MutableInteractionSource() }
+    val letra = MaterialTheme.typography.labelMedium
+    // Crescem com a letra do celular: numa altura fixa, a segunda linha sumia. A conta parte do tamanho da
+    // letra porque o Android aumenta menos o que já é grande, e a altura da linha acompanha a letra.
+    val duasLinhas = with(LocalDensity.current) { letra.fontSize.toDp() } * (2 * letra.lineHeight.value / letra.fontSize.value) + 8.dp
     BoxWithConstraints(
-        modifier.height(ALTURA_DA_VAGA).clickable(toque, null, role = Role.Button, onClick = aoTocar)
+        modifier.height(84.dp + duasLinhas).clickable(toque, null, role = Role.Button, onClick = aoTocar)
             .semantics(mergeDescendants = true) { contentDescription = if (colada) "${f.nome}, colada" else "Falta: ${f.dica}" },
         contentAlignment = Alignment.Center,
     ) {
@@ -350,22 +356,22 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
                 colorFilter = ColorFilter.tint(lerp(paleta.macio, paleta.forte.quina, .3f)),
             )
             Text(
-                f.dica, Modifier.height(42.dp),
-                style = MaterialTheme.typography.labelMedium, color = paleta.tinta, textAlign = TextAlign.Center,
+                f.dica, Modifier.height(duasLinhas),
+                style = letra, color = paleta.tinta, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-private val ALTURA_DA_VAGA = 126.dp
+private fun Float.passando() = this > 0f && this < 1f
 
 /** Uma faixa de luz que atravessa a figurinha, só por cima do que é desenho. [quanto] vai de 0 a 1. */
 private fun Modifier.reluzir(quanto: () -> Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    graphicsLayer { compositingStrategy = if (quanto().passando()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithContent {
         drawContent()
         val t = quanto()
-        if (t <= 0f || t >= 1f) return@drawWithContent
+        if (!t.passando()) return@drawWithContent
         val x = lerp(-size.width * .5f, size.width * 1.5f, t)
         val meia = size.width * .17f
         drawRect(

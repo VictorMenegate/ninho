@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
@@ -63,6 +64,13 @@ fun pedido(n: Necessidade) = Fala(
     },
     n.figura,
 )
+
+/** O que ele diz do foguinho: [dias] seguidos, e se o de hoje já conta. */
+fun falaDosDias(dias: Int, acesa: Boolean) = when {
+    !acesa -> "Cuida de mim hoje?"
+    dias == 1 -> "1 dia! Amanhã tem mais"
+    else -> "$dias dias seguidos!"
+}
 
 /** "Beto deu banho", para o que o outro fez por ele há pouco. */
 fun oQueFez(acao: String): Pair<String, Int>? = when (Acao.entries.firstOrNull { it.id == acao }) {
@@ -96,7 +104,11 @@ fun Pensamento(fala: Fala, aoTocar: (() -> Unit)?, modifier: Modifier = Modifier
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (fala.figura != null) Image(pintura(fala.figura), fala.texto.takeIf { curto }, Modifier.size(32.dp))
-                if (fala.figura == null || !curto) Text(fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta)
+                if (fala.figura == null || !curto) Text(
+                    fala.texto, Modifier.widthIn(max = largura), style = MaterialTheme.typography.labelLarge, color = paleta.tinta,
+                    // Em duas linhas, a sobra se divide: encostado na esquerda, o balão parecia torto.
+                    textAlign = TextAlign.Center,
+                )
             }
         }
         if (aoTocar != null) Tecla(aoTocar, tom = Papel, altura = 4.dp) { dentro() }
@@ -118,9 +130,9 @@ fun Modifier.saindoDe(ponta: Offset): Modifier = layout { medivel, limites ->
     }
 }
 
-/** O humor de hoje do outro. Se eu ainda não contei o meu, o mesmo balão convida. */
+/** O humor de hoje do outro. Se eu ainda não contei o meu, o mesmo balão convida. [curto] fica sem as palavras. */
 @Composable
-fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier) {
+fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier, curto: Boolean = false) {
     val convite = doOutro == null && !conteiMeu
     val conta = when {
         doOutro != null -> "${s.outroNome}, ${doOutro.nome}" + if (conteiMeu) "" else ". E você?"
@@ -140,9 +152,9 @@ fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: 
             ) {
                 if (doOutro != null) Image(pintura(doOutro.figura), null, Modifier.size(46.dp))
                 if (convite) Image(pintura(R.drawable.ic_mais), null, Modifier.padding(vertical = 9.dp).size(22.dp))
-                if (convite) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
-                else if (doOutro == null) Reticencias(s.corDoOutro)
-                else if (!conteiMeu) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)
+                if (!convite && doOutro == null) Reticencias(s.corDoOutro)
+                if (convite && !curto) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
+                if (doOutro != null && !conteiMeu && !curto) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)
             }
         }
         Rosto(

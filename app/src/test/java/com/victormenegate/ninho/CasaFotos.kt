@@ -1,22 +1,32 @@
 package com.victormenegate.ninho
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.Traco
@@ -31,6 +41,7 @@ import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.casa.Brincadeiras
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
 import com.victormenegate.ninho.humor.Humor
+import com.victormenegate.ninho.nuvem.Sequencia
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.tela.Paleta
@@ -152,9 +163,12 @@ class CasaFotos : Fotos() {
         assertEquals(listOf(Acao.CARINHO), cuidados)
     }
 
+    /** Sobre branco, como na folha de verdade. */
     @Test fun brincar() = foto("casa-brincar") {
-        ConteudoDaFolha("Brincar") {
-            Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
+        Box(Modifier.background(Color.White)) {
+            ConteudoDaFolha("Brincar") {
+                Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
+            }
         }
     }
 
@@ -163,7 +177,7 @@ class CasaFotos : Fotos() {
     @Test fun brincarBaixo() {
         foto("casa-brincar-baixa", Paleta.ROXO) {
             // O que a folha perde para a barra de status e a alça.
-            Box(Modifier.padding(top = 72.dp)) {
+            Box(Modifier.padding(top = 72.dp).background(Color.White)) {
                 ConteudoDaFolha("Brincar") { Brincadeiras(filhote(), Contrato.de(LocalContext.current), agora, temTesouro = false) { abertas += it } }
             }
         }
@@ -181,9 +195,77 @@ class CasaFotos : Fotos() {
         tela.onNodeWithContentDescription("Tesouro do dia").assertDoesNotExist()
     }
 
+    /** Sem precisar de nada ele ainda diz por onde ir: a primeira comida e, depois, o tesouro do dia. */
+    @Test fun `na primeira vez ele diz por onde comecar`() {
+        var ele by mutableStateOf(filhote(barriga = 60, carinho = 55, banho = 80).copy(xp = 0, ultimo = null))
+        foto("casa-comeco") {
+            Casa(ana.copy(ossinhos = 0, sequencia = Sequencia()), ele, desenho = null, data = null, humor = null, contei = false)
+        }
+        tela.onNodeWithText("Tem ração?").performTouchInput { click() }
+        assertEquals(listOf(Rota.COMER), abertas)
+        ele = ele.copy(xp = 3)
+        denovo("casa-farejou", 600)
+        tela.onNodeWithText("Farejei algo!").performTouchInput { click() }
+        assertEquals(listOf(Rota.COMER, Rota.TESOURO), abertas)
+        ele = ele.copy(tesouro = Tesouro("2026-12-23", "ana", 5, null))
+        tela.mainClock.advanceTimeBy(400)
+        tela.onNodeWithText("Farejei algo!").assertDoesNotExist()
+    }
+
+    /** Em tela baixa o lado dele depende do topo e do pé, que só se medem depois do primeiro quadro. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `a casa abre com ele quieto no lugar`() {
+        montar { Casa(ana, filhote()) }
+        tela.mainClock.advanceTimeBy(64)
+        val lado = { tela.onNodeWithContentDescription("Golden").getUnclippedBoundsInRoot().height }
+        val ao = lado()
+        repeat(12) {
+            tela.mainClock.advanceTimeBy(48)
+            assertEquals(ao.value, lado().value, .1f)
+        }
+    }
+
+    @Test fun `o fogo diz o que e, e conta sozinho o primeiro cuidado do dia`() {
+        var s by mutableStateOf(ana.copy(sequencia = Sequencia(12, "2026-12-22")))
+        montar { Casa(s, filhote()) }
+        tela.mainClock.advanceTimeBy(400)
+        tela.onNodeWithContentDescription("12 dias seguidos, falta hoje").performTouchInput { click() }
+        denovo("casa-fogo-apagado", 400)
+        tela.onNodeWithText("Cuida de mim hoje?").assertExists()
+        tela.mainClock.advanceTimeBy(3_000)
+        tela.onNodeWithText("Cuida de mim hoje?").assertDoesNotExist()
+        s = s.copy(sequencia = Sequencia(13, "2026-12-23"))
+        denovo("casa-fogo", 400)
+        tela.onNodeWithText("13 dias seguidos!").assertExists()
+        tela.mainClock.advanceTimeBy(3_000)
+        tela.onNodeWithContentDescription("13 dias seguidos").performTouchInput { click() }
+        tela.mainClock.advanceTimeBy(400)
+        tela.onNodeWithText("13 dias seguidos!").assertExists()
+    }
+
+    /** Com a letra do Android em 130% as quatro palavras ainda cabem. */
+    @Test fun letraGrande() {
+        foto("casa-letra-grande") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Casa(ana, filhote(), contei = false) }
+        }
+        for (n in Necessidade.entries) {
+            val textos = mutableListOf<TextLayoutResult>()
+            tela.onNodeWithText(n.nome, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { ver -> ver(textos) }
+            assertEquals(n.nome, false, textos.single().hasVisualOverflow)
+        }
+    }
+
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun baixa() = foto("casa-baixa") { Casa(ana, filhote(banho = 12)) }
 
     @Config(qualifiers = "w360dp-h760dp-xhdpi")
     @Test fun estreita() = foto("casa-estreita") { Casa(ana, filhote(energia = 12), contei = false) }
+
+    /** O pior caso do topo: tela estreita, letra em 130% e números de três algarismos. O nome dele encolhe, não some. */
+    @Config(qualifiers = "w360dp-h760dp-xhdpi")
+    @Test fun estreitaComLetraGrande() = foto("casa-estreita-letra-grande") {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+            Casa(ana.copy(ossinhos = 120, sequencia = Sequencia(100, "2026-12-23")), filhote(energia = 12))
+        }
+    }
 }

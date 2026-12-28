@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -60,7 +62,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -69,25 +70,32 @@ import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.ComFilhote
 import com.victormenegate.ninho.filhote.Contrato
-import com.victormenegate.ninho.filhote.Cuidador
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Item
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.brincar.lembrarAgora
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Confete
 import com.victormenegate.ninho.filhote.casa.contar
+import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.pedidos.Pedido
+import com.victormenegate.ninho.pedidos.paraVoce
+import com.victormenegate.ninho.pedidos.pedidosDe
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.Tom
+import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Etiqueta
+import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
@@ -97,13 +105,23 @@ import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
 fun TelaLoja(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
-    LojaConteudo(s, ele, contrato, CuidadorDaNuvem, nav::abrir, nav::voltar)
+    val pedidos by aoVivo<List<Pedido>?>(s, "pedidos", null) { pedidosDe(s) }
+    LojaConteudo(
+        s, ele, contrato, lembrarAgora(), lembrarHoje(s),
+        comprar = CuidadorDaNuvem::comprar, vestir = CuidadorDaNuvem::vestir, morar = CuidadorDaNuvem::morarEm,
+        // Quem veio de dar comida volta para lá, em vez de empilhar outra.
+        abrir = { if (nav.pilha.getOrNull(nav.pilha.size - 2) == it) nav.voltar() else nav.abrir(it) },
+        aoVoltar = nav::voltar,
+        pedido = paraVoce(s.uid, pedidos.orEmpty(), emptyList()).fazer.maxByOrNull { it.ossinhos },
+        inicio = Prova(item = nav.item),
+    )
 }
 
 @Composable
@@ -111,12 +129,21 @@ fun LojaConteudo(
     s: Sessao.Juntos,
     filhote: Filhote,
     contrato: Contrato,
-    cuidador: Cuidador,
+    agora: Long,
+    hoje: LocalDate,
+    comprar: suspend (String) -> Unit,
+    /** `null` tira o que estiver no lugar. */
+    vestir: suspend (Lugar, String?) -> Unit,
+    morar: suspend (String) -> Unit,
     abrir: (Rota) -> Unit,
     aoVoltar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** O que o outro pediu e ainda não foi feito. */
+    pedido: Pedido? = null,
+    inicio: Prova = Prova(),
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
-    var prova by remember { mutableStateOf(Prova()) }
+    var prova by rememberSaveable { mutableStateOf(inicio) }
+    var ganhando by rememberSaveable { mutableStateOf(false) }
     val tarefa = lembrarTarefa()
     var compras by remember { mutableIntStateOf(0) }
     var festejando by remember { mutableStateOf<String?>(null) }
@@ -175,39 +202,47 @@ fun LojaConteudo(
                     style = MaterialTheme.typography.titleMedium, color = paleta.tintaFraca,
                 )
             } else {
-                val este = botaoDe(item, filhote, s.ossinhos)
-                // Enquanto o servidor trabalha o botão não muda: entre comprar e vestir ele passaria por "Vestir".
-                BotaoUnico(remember(item.id, este.takeIf { !tarefa.ocupada }) { este }, !tarefa.ocupada) { botao ->
+                val botoes = botoesDe(item, filhote, s.ossinhos)
+                // Enquanto o servidor trabalha os botões não mudam: entre comprar e vestir apareceria "Vestir".
+                val estes = remember(item.id, botoes.takeIf { !tarefa.ocupada }) { botoes }
+                fun aoTocar(botao: BotaoDaLoja) {
                     when (botao) {
                         is BotaoDaLoja.Comprar -> tarefa.fazer {
-                            cuidador.comprar(item.id)
+                            comprar(item.id)
                             festejando = if (item.tipo == TipoDeItem.COMIDA) "Na mochila!" else "É seu!"
                             compras++
                             Sons.tocar(if (item.tipo == TipoDeItem.COMIDA) Som.CERTO else Som.PREMIO)
                             // Comprou, já usa. Se só esta parte falhar, a peça é dele e o botão vira "Vestir".
-                            if (item.tipo == TipoDeItem.CENARIO) cuidador.morarEm(item.id)
-                            else item.lugar?.let { cuidador.vestir(it, item.id) }
+                            if (item.tipo == TipoDeItem.CENARIO) morar(item.id)
+                            else item.lugar?.let { vestir(it, item.id) }
                         }
-                        is BotaoDaLoja.Faltam -> abrir(Rota.PEDIDOS)
+                        is BotaoDaLoja.Faltam -> ganhando = true
                         is BotaoDaLoja.Vestir -> tarefa.fazer {
-                            cuidador.vestir(botao.lugar, botao.item)
+                            vestir(botao.lugar, botao.item)
                             Sons.tocar(Som.CERTO)
                         }
                         is BotaoDaLoja.Tirar -> tarefa.fazer {
-                            cuidador.vestir(botao.lugar, null)
+                            vestir(botao.lugar, null)
                             // Sem isto a peça tirada continuaria nele, como prova.
                             prova = prova.copy(item = null)
                         }
                         is BotaoDaLoja.Morar -> tarefa.fazer {
-                            cuidador.morarEm(botao.cenario)
+                            morar(botao.cenario)
                             Sons.tocar(Som.CERTO)
                         }
-                        BotaoDaLoja.DarRacao -> abrir(Rota.COMER)
+                        BotaoDaLoja.Dar -> abrir(Rota.COMER)
                         BotaoDaLoja.Morando -> {}
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (b in estes) Botao(b, !tarefa.ocupada, Modifier.weight(if (b == BotaoDaLoja.Dar) 1f else 1.5f)) { aoTocar(b) }
+                }
             }
         }
+    }
+
+    if (ganhando) FolhaDeBaixo({ ganhando = false }, "Ganhar mais") {
+        GanharMais(s, filhote, contrato, agora, hoje, pedido) { ganhando = false; abrir(it) }
     }
 }
 
@@ -245,6 +280,10 @@ private fun Palco(
     )
     val comida = prova.item?.let(contrato::item)?.takeIf { it.tipo == TipoDeItem.COMIDA }
 
+    // Atrás dele, para o papel picado não tapar a roupa nova.
+    AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
+        Confete(Modifier.fillMaxSize(), 30)
+    }
     var pulando by remember { mutableStateOf(false) }
     LaunchedEffect(compras) { if (compras > 0) pulando = true }
     FilhoteAnimado(
@@ -265,7 +304,6 @@ private fun Palco(
 
     AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize()) {
-            Confete(Modifier.fillMaxSize(), 30)
             val entra = remember { Animatable(.9f) }
             LaunchedEffect(Unit) { entra.animateTo(1f, spring(dampingRatio = .4f, stiffness = 400f)) }
             var ultima by remember { mutableStateOf("") }
@@ -293,7 +331,7 @@ private fun Aba(tipo: TipoDeItem, escolhida: Boolean, quintal: ImageBitmap?, mod
         RoundedCornerShape(20.dp), altura = 5.dp,
     ) {
         Row(
-            Modifier.defaultMinSize(minHeight = 50.dp),
+            Modifier.defaultMinSize(minHeight = 50.dp).padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -302,7 +340,9 @@ private fun Aba(tipo: TipoDeItem, escolhida: Boolean, quintal: ImageBitmap?, mod
                 TipoDeItem.ROUPA -> Image(pintura(R.drawable.obj_gorro), null, Modifier.size(24.dp))
                 TipoDeItem.CENARIO -> Janela(quintal, Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)))
             }
-            Text(nome, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            val letra = MaterialTheme.typography.labelLarge
+            // Encolhe para caber em celular estreito ou com a letra aumentada.
+            Text(nome, style = letra, autoSize = TextAutoSize.StepBased(10.sp, letra.fontSize), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -356,8 +396,8 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, miniatura: Im
                 val letra = MaterialTheme.typography.labelMedium
                 Text(
                     item.nome,
-                    style = if (item.nome.length > 13) letra.copy(fontSize = 12.sp) else letra,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize),
+                    maxLines = 1, softWrap = false,
                 )
                 // Na peça escolhida o fundo já é a cor suave: a etiqueta vira branca para não sumir.
                 val chapa = if (escolhida) Color.White else paleta.macio
@@ -386,7 +426,7 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, miniatura: Im
 }
 
 @Composable
-private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoja) -> Unit) {
+private fun Botao(botao: BotaoDaLoja, ligado: Boolean, modifier: Modifier, aoTocar: () -> Unit) {
     val (texto, tom) = when (botao) {
         is BotaoDaLoja.Comprar -> "Comprar" to Mel
         is BotaoDaLoja.Faltam -> "Ganhar mais" to paleta.forte
@@ -394,27 +434,30 @@ private fun BotaoUnico(botao: BotaoDaLoja, ligado: Boolean, aoTocar: (BotaoDaLoj
         is BotaoDaLoja.Tirar -> "Tirar" to Papel
         is BotaoDaLoja.Morar -> "Morar aqui" to paleta.forte
         BotaoDaLoja.Morando -> "Morando aqui" to Folha
-        BotaoDaLoja.DarRacao -> "Dar ração" to paleta.forte
+        BotaoDaLoja.Dar -> "Dar" to paleta.forte
     }
     Tecla(
-        { aoTocar(botao) },
-        Modifier.fillMaxWidth().height(68.dp).semantics {
+        aoTocar,
+        modifier.height(68.dp).semantics {
             if (botao is BotaoDaLoja.Comprar) contentDescription = "Comprar por " + contar(botao.preco, "ossinho", "ossinhos")
         },
         tom,
         ligado = ligado && botao != BotaoDaLoja.Morando,
     ) {
         Row(
+            Modifier.padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (botao == BotaoDaLoja.Dar) Image(pintura(R.drawable.obj_tigela), null, Modifier.size(36.dp))
             if (botao is BotaoDaLoja.Faltam) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
                     Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(30.dp))
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(texto, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
+                val letra = MaterialTheme.typography.titleMedium
+                Text(texto, style = letra, autoSize = TextAutoSize.StepBased(10.sp, letra.fontSize), maxLines = 1, softWrap = false)
                 if (botao is BotaoDaLoja.Faltam) {
                     Text(
                         if (botao.quanto == 1) "falta 1" else "faltam ${botao.quanto}",

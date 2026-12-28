@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,16 +63,21 @@ internal fun Destaque(data: Data, hoje: LocalDate, aoTocar: () -> Unit) {
     val eHoje = faltam == 0
     val anos = data.anos(hoje)?.let(::emAnos)
     var pulos by remember { mutableIntStateOf(PULOS) }
+    var festas by remember { mutableIntStateOf(0) }
     // Uma vez por visita à aba, e nunca na abertura do app.
     LaunchedEffect(eHoje) { if (eHoje && Sons.teveDedo) Sons.tocar(Som.PREMIO, espera = 60_000) }
     Tecla(aoTocar, Modifier.fillMaxWidth(), if (eHoje) Coral else Mel, MaterialTheme.shapes.large) {
         if (!eHoje) Image(pintura(figura("obj_" + data.icone)), null, Modifier.align(Alignment.TopStart).padding(14.dp).size(64.dp))
-        else AnimatedVisibility(pulos > 0, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut(tween(900))) { Confete(Modifier.fillMaxSize()) }
+        else AnimatedVisibility(pulos > 0, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut(tween(900))) {
+            // Cada festa joga o confete de novo, do alto.
+            key(festas) { Confete(Modifier.fillMaxSize(), 24) }
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (eHoje) {
                 FilhoteAnimado(
                     Animacao.PULO, Modifier.size(140.dp).clickable(null, null, onClickLabel = "Festejar") {
                         pulos = PULOS
+                        festas++
                         Sons.tocar(Som.LATIDO, volume = .8f)
                     }, vez = pulos,
                 ) { if (pulos > 0) pulos-- }

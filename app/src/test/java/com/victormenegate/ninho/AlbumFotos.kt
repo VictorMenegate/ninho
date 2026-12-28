@@ -2,15 +2,17 @@ package com.victormenegate.ninho
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.album.AlbumConteudo
 import com.victormenegate.ninho.album.Fatos
@@ -38,7 +40,7 @@ class AlbumFotos : Fotos() {
         ultimas = listOf("comer", "banho", "bolinha", "cabo", "passeio").associateWith { 1L },
         tem = setOf("sala", "flor", "gravata", "praia"), truques = mapOf("sentar" to 5, "pata" to 6, "latir" to 2),
     )
-    private val fatos = Fatos(filhote, 7, true, agora, mapOf(Marco.DESENHO to 1, Marco.RECADO to 1, Marco.HUMORES to 4))
+    private val fatos = Fatos(filhote, 7, 7, agora, mapOf(Marco.DESENHO to 1, Marco.RECADO to 1, Marco.HUMORES to 4))
     private val abertas = mutableListOf<Rota>()
     private var vistas by mutableStateOf(emptySet<String>())
 
@@ -81,6 +83,15 @@ class AlbumFotos : Fotos() {
         File("build/fotos/album-recortes.png").apply { parentFile?.mkdirs() }.outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Com a letra em 130% a dica continua com as duas linhas. */
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    @Test fun letraGrande() {
+        vistas = coladas(todas, fatos, emptySet())
+        foto("album-letra-grande") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Album() }
+        }
+    }
+
     @Test fun parede() {
         vistas = coladas(todas, fatos, emptySet())
         foto("album-parede") { Album() }
@@ -116,9 +127,9 @@ class AlbumFotos : Fotos() {
     }
 
     @Test fun `na primeira visita todas colam depressa`() {
-        foto("album-vazio-roxo", Paleta.ROXO, depoisMs = 200) { Album(Fatos(filhote.copy(xp = 0), 7, true, agora)) }
+        foto("album-vazio-roxo", Paleta.ROXO, depoisMs = 200) { Album(Fatos(filhote.copy(xp = 0), 7, 7, agora)) }
         tela.mainClock.advanceTimeBy(12_000)
-        assertEquals(coladas(todas, Fatos(filhote.copy(xp = 0), 7, true, agora), emptySet()), vistas)
+        assertEquals(coladas(todas, Fatos(filhote.copy(xp = 0), 7, 7, agora), emptySet()), vistas)
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
