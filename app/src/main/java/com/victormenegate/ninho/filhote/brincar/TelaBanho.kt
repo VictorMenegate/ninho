@@ -1,6 +1,5 @@
 package com.victormenegate.ninho.filhote.brincar
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -43,7 +42,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -72,7 +70,6 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
-import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Ideia
@@ -98,6 +95,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -140,7 +138,6 @@ fun BanhoConteudo(
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
     val soltas = remember { Particulas() }
-    val sacudida = remember { Animatable(0f) }
 
     var passo by remember { mutableStateOf(Passo.ENSABOAR) }
     var espuma by remember { mutableStateOf(emptySet<Int>()) }
@@ -176,8 +173,7 @@ fun BanhoConteudo(
                 Sons.tocar(Som.SACODE, volume = .8f, voltas = 1)
                 repeat(3) {
                     tremor.performHapticFeedback(HapticFeedbackType.LongPress)
-                    sacudida.snapTo(0f)
-                    sacudida.animateTo(1f, tween(480, easing = LinearEasing))
+                    delay(480)
                 }
                 val premio = pedido.await() ?: error("sem resposta")
                 premiado = true
@@ -287,14 +283,6 @@ fun BanhoConteudo(
                     else -> Animacao.PARADO
                 },
                 filhote.nome, filhote.vestindo,
-                Modifier.graphicsLayer {
-                    val t = sacudida.value
-                    transformOrigin = TransformOrigin(.5f, CHAO)
-                    if (passo == Passo.SACUDIR) {
-                        rotationZ = 10f * sin(t * 6 * PI.toFloat())
-                        scaleX = 1 + .05f * sin(t * 12 * PI.toFloat())
-                    }
-                },
             )
             Espuma(espuma, palco)
             // Encosta nele e já vale: não precisa pegar a ferramenta antes.
