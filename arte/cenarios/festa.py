@@ -1,4 +1,4 @@
-"""Parque de diversões: luzinhas e lona listrada."""
+"""Parque de diversões e arraial: luzinhas, lona listrada e bandeirinha."""
 from natureza import *
 from palco import Olho, ambiente, lampada, olhar, sol
 
@@ -175,3 +175,156 @@ def parque():
             if math.hypot(q[0] - x, q[1] - y) > 1.95 and abs(u - .5) > .2:
                 lugares.append(pousar(q, (s.uniform(-.4, .4), s.uniform(-.6, 0), 1), s.uniform(0, 360), s.uniform(.8, 1.3)))
         semear(caixa((0, 0, 0), (.09, .055, .014), .006, cor) if j % 2 else esfera((0, 0, 0), (.042, .042, .01), cor, 16), lugares)
+
+
+FESTA = "F0574A", "FFC94F", "3FA7F5", "4CC36B", "FF7FB0", "9A6BFF"
+
+
+def _bandeirinhas(a, b, cai, n, semente=0, tam=1.):
+    """Varal de bandeirinha de papel, cada uma balançando de um jeito."""
+    s, fio = random.Random(semente), varal(a, b, cai, 80)
+    p = tubo(fio, .014 * tam, "FFF3DC")
+    molde = np.array([(-.12, 0), (.12, 0), (.12, -.33), (0, -.22), (-.12, -.33)]) * tam
+    lugares = [[] for _ in FESTA]
+    for i in range(n):
+        k = (i + .5) / n * 79
+        q, r = fio[int(k)], fio[min(79, int(k) + 1)]
+        giro = Euler((math.radians(s.uniform(-16, 16)), -math.atan2(r[2] - q[2], r[0] - q[0]) * .6 + math.radians(s.uniform(-5, 5)), math.radians(s.uniform(-22, 22))))
+        lugares[i % len(FESTA)].append(Matrix.LocRotScale(Vector(q), giro, None))
+    for cor, onde in zip(FESTA, lugares):
+        p += semear(placa(molde, .02 * tam, .008 * tam, material(cor, .6, brilho=.32)), onde)
+    return p
+
+
+def _balao(tam):
+    """De papel de seda, aceso por dentro. Uns 2 de altura."""
+    perfil = arredondar([(0, 1.12), (.42, 1.02), (.86, .5), (.86, .18), (.3, -.62), (.2, -.72)], .16, fechado=False)
+    p = gomos(perfil, 12, [material(c, .6, brilho=.55) for c in ("FF6A55", "FFD257", "FF8DB4", "FFF1CF")], .02)
+    for a in np.linspace(0, 2 * pi, 13)[:-1]:
+        p += tubo([(r * 1.012 * math.sin(a), -r * 1.012 * math.cos(a), z) for r, z in perfil[6:]], .014, material("FFF3DC", .6, brilho=.4), pontas=False)
+    p += tubo([(.2 * math.cos(t), .2 * math.sin(t), -.74) for t in np.linspace(0, 2 * pi, 30)[:-1]], .035, "C98A4A", fechado=True)
+    p += esfera((0, 0, -.8), (.09, .09, .14), aceso("FFE9A0", 1.1))
+    return sem_sombra(mover(p, escala=tam))
+
+
+def _fogueira():
+    """Toras empilhadas em quadrado, com o fogo saindo do meio."""
+    p, casca = [], ("8F5538", "7E4930")
+    for k in range(4):
+        meio, z = .56 - k * .045, .1 + k * .165
+        for lado in (-1, 1):
+            pontas = [(-meio - .14, lado * meio * .72, z), (meio + .14, lado * meio * .72, z)]
+            if k % 2:
+                pontas = [(lado * meio * .72, x, z) for x, _, _ in pontas]
+            p += tubo(pontas, .105, casca[k % 2], pontas=False)
+            for q, r in (pontas, pontas[::-1]):
+                fora = (Vector(q) - Vector(r)).normalized()
+                p += [n for n in esfera((0, 0, 0), (.1, .1, .02), "E9B06E", 24)]
+                p[-1].data.transform(pousar(Vector(q), fora))
+    for x, y, alto, grosso, cor, forte in ((0, .1, 1.75, .36, "FF6B2C", .75), (-.26, .02, 1.25, .26, "FF7A2E", .75), (.28, .04, 1.35, .27, "FF6B2C", .75), (-.06, -.12, 1.25, .27, "FFB12E", .85), (.16, -.14, .95, .2, "FFC23A", .85), (0, -.24, .8, .17, "FFF0A6", 1.0)):
+        linha = curva([(x * .4, y, .15), (x * 1.15, y, .15 + alto * .35), (x * .9, y, .15 + alto * .7), (x * 1.5 + .05, y, .15 + alto)], 8)
+        t = np.linspace(0, 1, len(linha))
+        p += sem_sombra(tubo(linha, np.maximum(.008, grosso * np.sin(pi * np.minimum(1, t * .93 + .07) ** .62) ** .85), material(cor, .5, brilho=forte)))
+    for i in range(10):
+        a = i / 10 * 2 * pi
+        p += esfera((.98 * math.cos(a), .84 * math.sin(a), .05), (.17, .15, .13), ("9C8FC0", "877AAE")[i % 2], 24)
+    return p
+
+
+def _chapeu():
+    palha = "F4D084"
+    trama = lambda a, r, z: r * (1 + .012 * math.sin(a * 40))
+    p = girar(arredondar([(0, .3), (.17, .29), (.21, .03), (.44, -.02), (.46, .02), (.2, .07)], .05, fechado=False), palha, trama)
+    p += tubo([(.213 * math.cos(t), .213 * math.sin(t), .075) for t in np.linspace(0, 2 * pi, 40)[:-1]], .032, CORAL, fechado=True)
+    return p
+
+
+def _milho():
+    p = esfera((0, 0, .26), (.085, .085, .25), "FFC93C", 24)
+    p += semear(esfera((0, 0, 0), (.024, .02, .024), "FFD75E", 10), [Matrix.Translation(((.086 * math.sqrt(1 - ((z - .26) / .26) ** 2)) * math.cos(a + z * 9), (.086 * math.sqrt(1 - ((z - .26) / .26) ** 2)) * math.sin(a + z * 9), z)) for z in np.linspace(.12, .46, 9) for a in np.linspace(0, 2 * pi, 11)[:-1]])
+    for lado in (-1, 1):
+        p += mover(inflar(arredondar([(0, 0), (.09, .14), (.05, .32), (0, .4), (-.05, .3), (-.08, .12)], .08), .025, "5DB95B"), (lado * .06, -.03, .0), (0, lado * 24, 0))
+    return p
+
+
+def _barraquinha():
+    """2,2 de largura e 2,5 de altura, com o balcão a 0,95 do chão."""
+    p, tabua = [], ("B8734A", "A9663F")
+    for x in (-.95, .95):
+        for y, alto in ((-.5, 1.95), (.5, 2.12)):
+            p += tubo([(x, y, 0), (x, y, alto)], .06, "9A5A3C")
+    for i in range(9):
+        p += caixa(((i - 4) * .222, -.44, .46), (.21, .08, .92), .03, tabua[i % 2])
+    p += caixa((0, -.42, .95), (2.2, .5, .09), .035, "D9945C") + caixa((0, .52, 1.0), (1.95, .05, 2.0), .02, "6B3E58")
+    for i in range(8):
+        cor = material(FESTA[i % 4], .5, brilho=.22)
+        x = (i - 3.5) * .29
+        p += mover(caixa((0, 0, 0), (.292, 1.42, .08), .03, cor), (x, 0, 2.13), (14, 0, 0)) + mover(_babado(.29, .2, cor), (x, -.69, 1.97))
+    p += mover(_bandeirinhas((-.95, -.5, .84), (.95, -.5, .84), .1, 9, 4, .62), (0, 0, 0))
+    p += luzinhas([((i - 3) * .29, -.74, 1.97) for i in range(7)], .034)
+    p += mover(_chapeu(), (-.62, -.42, 1.03), (-14, 0, 12), .92)
+    prato = girar(arredondar([(0, 0), (.22, 0), (.3, .06), (.26, .06), (0, .03)], .02, fechado=False), "FFF6EC", voltas=48)
+    prato += mover(_milho(), (-.1, 0, .06), (0, -12, 0)) + mover(_milho(), (.1, -.03, .06), (0, 16, 30))
+    p += mover(prato, (.02, -.4, 1.0))
+    for i, x in enumerate((.42, .6, .78)):
+        p += tubo([(x, -.42, 1.0), (x, -.42, 1.24)], .014, "FFF3DC") + esfera((x, -.42, 1.33), (.1, .1, .095), material("E8263A", .15), 32)
+    return p
+
+
+def _fardo():
+    p = caixa((0, 0, .26), (.95, .6, .52), .09, manchado("F2C56A", "E2AC4C", .12, brilho=.16))
+    for x in (-.24, .24):
+        p += tubo(retangulo_em_volta(x, .615, .535), .02, "C4533F", fechado=True)
+    return p
+
+
+def retangulo_em_volta(x, larg, alto):
+    return [(x, a, b + .26) for a, b in retangulo(larg, alto, .09)]
+
+
+def arraial():
+    olho = Olho(2.3)
+    olhar(olho)
+    sol((-.9, -1.0, 1.0), 1.25, (.74, .8, 1), 25)
+    sol((.2, 1, .8), .35, (.62, .66, 1), 30, sombra=False)
+    ambiente("7F86E8", .46)
+    ceu((.03, "0E1440"), (.28, "1D2A72"), (.44, "3C469B"), (.56, "7A5AA6"))
+    s = random.Random(17)
+    luzinhas([olho.em(s.random(), s.uniform(.02, .5), 110) for _ in range(70)], .14, ("FFF6DC", "C9D2FF", "FFFFFF"))
+
+    alto = olho.em(.5, .295, 26)
+    clarao((alto[0], 30, alto[2] - .4), 5.6, "FFB45E", .6)
+    mover(_balao(1.95), alto, (0, 0, 8))
+    for u, v, y, tam in ((.27, .125, 66, 1.4), (.72, .15, 62, 1.7)):
+        q = olho.em(u, v, y)
+        clarao((q[0], y + 2, q[2]), tam * 2.3, "FFB45E", .5)
+        mover(_balao(tam), q)
+
+    morros = [morro(olho, .1, .5, 40, (15, 8, 8), "343C8E"), morro(olho, .9, .49, 38, (15, 8, 8), "3A3F94"), morro(olho, .5, .545, 30, (16, 8, 7), "2C3379")]
+    for i, (u, v, tam) in enumerate(((.33, .558, .34), (.44, .562, .26), (.63, .56, .32), (.12, .515, .3), (.22, .512, .24))):
+        plantar(olho, morros, u, v, tam, mover(casinha(("E98C6C", "8FA4E8", "E8C27A", "C78BC4", "7FB6C9")[i], ("8C3F55", "4A3F90")[i % 2], "5A3A5E", acesa=True), giro=(0, 0, (12, -10, -14, 8, -8)[i])))
+    for u, v, tam in ((.27, .55, .3), (.385, .56, .24), (.55, .558, .3), (.72, .55, .34), (.03, .52, .36), (.17, .515, .2)):
+        plantar(olho, morros, u, v, tam, copa([(0, 0, .7, .72), (-.55, 0, .42, .5), (.6, 0, .42, .55), (.1, 0, 1.2, .48)], ("1F4F7E", "24467E")[round(u * 100) % 2]))
+
+    terreno(lambda x, y: .03 * np.sin(x * 1.1) * np.cos(y) - .02 * np.clip(y - 1, 0, 9) ** 2, (-9, 9), (-9, 8), manchado("8E5169", "7B435C", 1.6), (100, 100))
+    x, y, _ = olho.chao(.13, .69)
+    mover(_fogueira(), (x, y, 0), (0, 0, 24), .92)
+    clarao((x, y + .6, 1.0), 2.2, "FF9A3C", .6)
+    lampada((x + .1, y - .25, 1.1), 95, "FF9F45", .5)
+    fagulhas = [(x + s.gauss(0, .3), y + s.uniform(-.2, .3), s.uniform(1.6, 3.6)) for _ in range(13)]
+    luzinhas(fagulhas, .022, ("FFD36B", "FF9A4A"), .08, .6)
+    x, y, _ = olho.chao(.86, .665)
+    mover(_barraquinha(), (x, y, 0), (0, 0, -9), 1.03)
+    lampada((x - .1, y - .1, 1.75), 30, "FFCF85", .25)
+    lampada((x - .5, y - 1.6, 1.3), 22, "FFC27A", .4)
+    mover(_fardo(), olho.chao(.965, .745), (0, 0, 20), .9)
+
+    _bandeirinhas(olho.em(-.06, .125, 3), olho.em(1.06, .15, 3), .62, 17, 1)
+    _bandeirinhas(olho.em(-.06, .335, 1.5), olho.em(1.06, .3, 1.5), .95, 19, 2)
+    palha = tubo([(-.08, 0, 0), (.08, 0, .01)], .008, material("F4CE74", .6, brilho=.18))
+    lugares = []
+    while len(lugares) < 80:
+        u, v = s.random(), s.uniform(.66, .97)
+        if abs(u - .5) > .19:
+            lugares.append(pousar(olho.chao(u, v, .02), (0, 0, 1), s.uniform(0, 360), s.uniform(.7, 1.3)))
+    semear(palha, lugares)
