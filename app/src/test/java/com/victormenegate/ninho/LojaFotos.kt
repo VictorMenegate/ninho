@@ -5,16 +5,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
@@ -160,11 +164,21 @@ class LojaFotos : Fotos() {
 
     @Config(qualifiers = "w360dp-h740dp-xhdpi")
     @Test fun letraGrande() {
+        var ossinhos by mutableIntStateOf(2)
         foto("loja-letra-grande") {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Loja(ana.copy(ossinhos = 2)) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Loja(ana.copy(ossinhos = ossinhos)) }
         }
         tocar("Biscoito")
         denovo("loja-letra-grande")
+        fun cabe(texto: String) {
+            val textos = mutableListOf<TextLayoutResult>()
+            tela.onNodeWithText(texto, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { ver -> ver(textos) }
+            assertEquals(texto, false, textos.single().hasVisualOverflow)
+        }
+        listOf("Dar", "Ganhar mais").forEach(::cabe)
+        ossinhos = 42
+        denovo("loja-letra-grande-comprar")
+        listOf("Dar", "Comprar").forEach(::cabe)
     }
 
     private val hoje = LocalDate.of(2026, 12, 23)
