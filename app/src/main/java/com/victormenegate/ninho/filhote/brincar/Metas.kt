@@ -9,5 +9,6 @@ internal class Metas(private vararg val minimos: Int) {
 internal val METAS: Map<String, Metas> = mapOf(
     "petiscos" to Metas(15, 90, 170),
     "bolhas" to Metas(15, 100, 210),
+    "copinhos" to Metas(0, 40, 75),
     "danca" to Metas(0, 55, 100),
 )

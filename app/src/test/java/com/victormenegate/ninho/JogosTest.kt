@@ -4,9 +4,9 @@ import com.victormenegate.ninho.filhote.brincar.Acerto
 import com.victormenegate.ninho.filhote.brincar.BOLHAS_S
 import com.victormenegate.ninho.filhote.brincar.Bolhas
 import com.victormenegate.ninho.filhote.brincar.CHUVA_S
-import com.victormenegate.ninho.filhote.brincar.COPOS
 import com.victormenegate.ninho.filhote.brincar.Caindo
 import com.victormenegate.ninho.filhote.brincar.Copinhos
+import com.victormenegate.ninho.filhote.brincar.DEMORA_S
 import com.victormenegate.ninho.filhote.brincar.DENTRO_DA_GIGANTE
 import com.victormenegate.ninho.filhote.brincar.Danca
 import com.victormenegate.ninho.filhote.brincar.FINAL_DOS_PETISCOS_S
@@ -19,6 +19,8 @@ import com.victormenegate.ninho.filhote.brincar.NOTAS
 import com.victormenegate.ninho.filhote.brincar.PETISCOS_S
 import com.victormenegate.ninho.filhote.brincar.Petisco
 import com.victormenegate.ninho.filhote.brincar.Petiscos
+import com.victormenegate.ninho.filhote.brincar.REVELA_S
+import com.victormenegate.ninho.filhote.brincar.RODADAS
 import com.victormenegate.ninho.filhote.brincar.RODADAS_DOS_COPINHOS
 import com.victormenegate.ninho.filhote.brincar.Recheio
 import com.victormenegate.ninho.filhote.brincar.RelogioDaDanca
@@ -28,6 +30,7 @@ import com.victormenegate.ninho.filhote.brincar.avancar
 import com.victormenegate.ninho.filhote.brincar.bolhaEm
 import com.victormenegate.ninho.filhote.brincar.escolher
 import com.victormenegate.ninho.filhote.brincar.ir
+import com.victormenegate.ninho.filhote.brincar.pontosPela
 import com.victormenegate.ninho.filhote.brincar.pular
 import com.victormenegate.ninho.filhote.brincar.seguir
 import com.victormenegate.ninho.filhote.brincar.tocar
@@ -196,47 +199,99 @@ class JogosTest {
         return atual
     }
 
-    @Test fun `quem segue o copo certo acerta todas`() {
+    @Test fun `quem segue o copo certo acerta todas e joga a de ouro`() {
         for (semente in 1..20) {
             var j = Copinhos(semente)
-            repeat(RODADAS_DOS_COPINHOS) {
+            repeat(RODADAS_DOS_COPINHOS + 1) { rodada ->
                 j = ate(j, VezDosCopos.ESCOLHENDO)
-                assertEquals((0..<COPOS).toList(), j.ordem.sorted())
+                assertEquals(rodada, j.rodada)
+                assertEquals((0..<RODADAS[rodada].copos).toList(), j.ordem.sorted())
                 j = escolher(j, j.certo)
                 assertTrue(j.acertou)
                 j = avancar(j, quadro)
             }
+            assertTrue(j.deOuro)
             j = ate(j, VezDosCopos.FIM)
-            assertEquals(RODADAS_DOS_COPINHOS, j.acertos)
+            assertEquals(RODADAS_DOS_COPINHOS + 1, j.acertos)
+            // De primeira em todas: cinco de quinze e a de ouro de trinta.
+            assertEquals(5 * 15 + 30, j.pontos)
         }
+    }
+
+    @Test fun `quem erra uma nao ve a de ouro, e quem joga ate o fim ja tem estrela`() {
+        var j = Copinhos(4)
+        repeat(RODADAS_DOS_COPINHOS) { rodada ->
+            j = ate(j, VezDosCopos.ESCOLHENDO)
+            j = avancar(escolher(j, if (rodada == 2) j.ordem.first { it != j.certo } else j.certo), quadro)
+        }
+        j = ate(j, VezDosCopos.FIM)
+        assertEquals(listOf(true, true, false, true, true), j.placar)
+        val metas = METAS.getValue("copinhos")
+        assertEquals(1, metas.estrelas(0))
+        assertEquals("quatro certas são duas estrelas", 2, metas.estrelas(j.pontos))
+        assertEquals("todas e a de ouro, mesmo devagar, são três", 3, metas.estrelas(5 * 10 + 25))
+    }
+
+    @Test fun `responder na hora vale mais, e na duvida vale o de sempre`() {
+        assertEquals(15, pontosPela(.5f, ouro = false))
+        assertEquals(10, pontosPela(5f, ouro = false))
+        assertEquals(25, pontosPela(5f, ouro = true))
+        val esperas = listOf(.5f, 1f, 1.5f, 2f, 3f, 4f).map { pontosPela(it, false) }
+        assertEquals(esperas.sortedDescending(), esperas)
     }
 
     /** No meio da troca os copos se cruzam sem pular: de um quadro para o outro ninguém anda mais que um pedacinho. */
     @Test fun `os copos nunca pulam de lugar`() {
-        for (semente in 1..8) {
-            var j = Copinhos(semente)
-            var trocou = 0
-            while (j.vez != VezDosCopos.ESCOLHENDO || j.rodada < RODADAS_DOS_COPINHOS - 1) {
-                val novo = if (j.vez == VezDosCopos.ESCOLHENDO) escolher(j, 0) else avancar(j, quadro)
-                if (novo.feitas != j.feitas && novo.feitas > 0) trocou++
-                for (copo in 0..<COPOS) {
+        for (semente in 1..8) for (rodada in RODADAS.indices) {
+            var j = Copinhos(semente, rodada)
+            while (j.vez != VezDosCopos.ESCOLHENDO) {
+                val novo = avancar(j, quadro)
+                for (copo in j.ordem) {
                     val andou = abs(novo.onde(copo).lugar - j.onde(copo).lugar)
                     assertTrue("$semente: o copo $copo andou $andou", andou < .25f)
                 }
                 j = novo
             }
-            assertEquals(3 + 4 + 5 + 6 + 8, trocou)
+            assertEquals(RODADAS[rodada].trocas, j.feitas)
         }
+    }
+
+    @Test fun `na finta eles comecam a trocar e voltam, e na dupla trocam dois pares`() {
+        var fintas = 0
+        var duplas = 0
+        for (semente in 1..10) for (rodada in RODADAS.indices) {
+            var j = Copinhos(semente, rodada)
+            while (j.vez != VezDosCopos.ESCOLHENDO) {
+                val vez = j.trocas.getOrNull(j.feitas).takeIf { j.vez == VezDosCopos.MISTURANDO }
+                val antes = j.ordem
+                var longe = 0f
+                val feitas = j.feitas
+                while (j.feitas == feitas && j.vez != VezDosCopos.ESCOLHENDO) {
+                    j = avancar(j, quadro)
+                    if (vez != null) longe = maxOf(longe, abs(j.onde(antes[vez[0].a]).lugar - vez[0].a))
+                    if (vez == null && j.vez == VezDosCopos.MISTURANDO) break
+                }
+                if (vez == null) continue
+                if (vez[0].finta) {
+                    fintas++
+                    assertEquals(antes, j.ordem)
+                    assertTrue("$longe", longe > .3f)
+                } else assertEquals("mudam os da troca, e só eles", vez.flatMap { listOf(it.a, it.b) }.toSet(), antes.indices.filter { antes[it] != j.ordem[it] }.toSet())
+                if (vez.size == 2) duplas++
+            }
+        }
+        assertEquals(10 * RODADAS.sumOf { it.fintas }, fintas)
+        assertEquals(10 * RODADAS.sumOf { it.duplas }, duplas)
     }
 
     @Test fun `errar mostra o vazio, depois o certo, e a partida segue`() {
         var j = ate(Copinhos(5), VezDosCopos.ESCOLHENDO)
-        val errado = (0..<COPOS).first { it != j.certo }
+        val errado = j.ordem.first { it != j.certo }
         j = escolher(j, errado)
         repeat(24) { j = avancar(j, quadro) }
         assertEquals(1f, j.levantado(errado), .01f)
         assertEquals(0f, j.levantado(j.certo))
-        repeat(54) { j = avancar(j, quadro) }
+        while (j.tempo < REVELA_S + .3f) j = avancar(j, quadro)
         assertEquals(1f, j.levantado(j.certo), .01f)
         // Mudar de ideia não vale.
         assertEquals(j, escolher(j, j.certo))
@@ -245,12 +300,15 @@ class JogosTest {
         assertEquals(0, j.acertos)
     }
 
-    @Test fun `nas primeiras os olhos dele entregam`() {
+    @Test fun `nas primeiras os olhos dele entregam, e depois so para quem demora`() {
         val j = ate(Copinhos(9), VezDosCopos.ESCOLHENDO)
         assertEquals(j.ordem.indexOf(j.certo).toFloat(), j.palpite)
         val dificil = ate(Copinhos(9, rodada = 3), VezDosCopos.ESCOLHENDO)
-        val palpites = generateSequence(dificil) { avancar(it, quadro) }.take(240).map { it.palpite }.toList()
-        assertTrue("na quarta ele procura nos três", palpites.min() < .3f && palpites.max() > 1.7f)
+        val palpites = generateSequence(dificil) { avancar(it, quadro) }.take(230).map { it.palpite }.toList()
+        assertTrue("na quarta ele procura em todos", palpites.min() < .3f && palpites.max() > 2.7f)
+        val demorou = generateSequence(dificil) { avancar(it, quadro) }.first { it.tempo > DEMORA_S }
+        assertTrue(demorou.ajudando)
+        assertEquals(demorou.ordem.indexOf(demorou.certo).toFloat(), demorou.palpite)
     }
 
     // ---- bolhas ----

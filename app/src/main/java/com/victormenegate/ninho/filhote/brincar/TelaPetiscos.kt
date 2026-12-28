@@ -23,8 +23,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -374,18 +372,6 @@ private fun DrawScope.maca(centro: Offset, lado: Float, graus: Float, alfa: Floa
         Color(0xFF3FA95C), a,
     )
 }
-
-/** Tudo em tons de ouro, do claro ao escuro. */
-private val OURO = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            .3f, .59f, .11f, 0f, 112f,
-            .3f, .59f, .11f, 0f, 48f,
-            .15f, .3f, .05f, 0f, -20f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
 
 /** O osso raro: brilha, e deixa claro que não é um qualquer. */
 private fun DrawScope.dourado(figura: Painter, centro: Offset, lado: Float, graus: Float, alfa: Float, relogio: Float) {

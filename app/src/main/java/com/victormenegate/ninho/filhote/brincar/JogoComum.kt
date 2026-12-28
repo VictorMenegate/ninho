@@ -59,6 +59,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -345,6 +347,18 @@ internal fun Seguidos(texto: String) = Etiqueta(texto, cor = Color.White, icone 
 internal fun tiqueDoFim(antes: Float, agora: Float) {
     for (s in 3 downTo 1) if (antes > s && agora <= s) Sons.tocar(Som.TOQUE, 1.75f - .2f * s, espera = 0)
 }
+
+/** Tudo em tons de ouro, do claro ao escuro. */
+internal val OURO = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            .3f, .59f, .11f, 0f, 112f,
+            .3f, .59f, .11f, 0f, 48f,
+            .15f, .3f, .05f, 0f, -20f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
 
 /** Feixes de luz que giram em volta de [meio]. */
 internal fun DrawScope.feixes(meio: Offset, giro: Float, alfa: Float, cor: Color = Color.White) =

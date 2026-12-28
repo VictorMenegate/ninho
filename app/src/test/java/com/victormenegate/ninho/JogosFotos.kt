@@ -2,6 +2,10 @@ package com.victormenegate.ninho
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -20,6 +24,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.brincar.Bolhas
 import com.victormenegate.ninho.filhote.brincar.BolhasConteudo
+import com.victormenegate.ninho.filhote.brincar.Copinhos
 import com.victormenegate.ninho.filhote.brincar.CopinhosConteudo
 import com.victormenegate.ninho.filhote.brincar.DancaConteudo
 import com.victormenegate.ninho.filhote.brincar.NOTAS
@@ -27,7 +32,10 @@ import com.victormenegate.ninho.filhote.brincar.Petiscos
 import com.victormenegate.ninho.filhote.brincar.PetiscosConteudo
 import com.victormenegate.ninho.filhote.brincar.Recheio
 import com.victormenegate.ninho.filhote.brincar.Recorde
+import com.victormenegate.ninho.filhote.brincar.VezDosCopos
 import com.victormenegate.ninho.filhote.brincar.Voadora
+import com.victormenegate.ninho.filhote.brincar.avancar
+import com.victormenegate.ninho.filhote.brincar.escolher
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
@@ -133,28 +141,52 @@ class JogosFotos : Fotos() {
     // ---- copinhos ----
 
     @Composable
-    private fun Copinhos(s: Sessao.Juntos = ana, f: Filhote = filhote, ensinar: Boolean = false) =
-        CopinhosConteudo(s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, semente = 3, ensinar = ensinar, aoAprender = { aprendeu++ })
+    private fun Copinhos(s: Sessao.Juntos = ana, f: Filhote = filhote, recorde: Recorde = Recorde(0) {}, ensinar: Boolean = false, inicio: Copinhos = Copinhos(3)) =
+        CopinhosConteudo(s, f, Contrato.de(LocalContext.current), agora, {}, cuidar, recorde = recorde, ensinar = ensinar, aoAprender = { aprendeu++ }, inicio = inicio)
+
+    private val nomesDosCopos = mapOf(
+        3 to listOf("Copo da esquerda", "Copo do meio", "Copo da direita"), 4 to listOf("Copo da esquerda", "Segundo copo", "Terceiro copo", "Copo da direita"),
+    )
+
+    /** A mesma partida, sem tela: é ela que diz debaixo de qual copo está. */
+    private fun ateEscolher(j: Copinhos) = generateSequence(j) { avancar(it, .016f) }.first { it.vez == VezDosCopos.ESCOLHENDO }
+
+    /** Espera o "Cadê?" e toca no copo certo, ou no do lado dele. */
+    private fun escolherNa(rodada: Copinhos, certo: Boolean): Copinhos {
+        val j = ateEscolher(rodada)
+        var espera = 0
+        while (vezes("Cadê?") == 0 && espera++ < 200) passar(100)
+        val copo = if (certo) j.certo else j.ordem.first { it != j.certo }
+        tela.onNodeWithContentDescription(nomesDosCopos.getValue(j.copos)[j.ordem.indexOf(copo)]).performTouchInput { click() }
+        passar(50)
+        return generateSequence(escolher(j, copo)) { avancar(it, .016f) }.first { it.rodada != j.rodada || it.vez == VezDosCopos.FIM }
+    }
 
     @Test fun copinhos() {
         foto("copinhos-mostra", depoisMs = 900) { Copinhos(ensinar = true) }
         denovo("copinhos-mistura", 1_150)
-        passar(2_200)
-        denovo("copinhos-cade", 300)
-        tela.onNodeWithText("Cadê?").assertExists()
-        val nomes = listOf("Copo da esquerda", "Copo do meio", "Copo da direita")
-        tela.onNodeWithContentDescription(nomes[0]).performTouchInput { click() }
+        var j = Copinhos(3)
+        var espera = 0
+        while (vezes("Cadê?") == 0 && espera++ < 200) passar(100)
+        denovo("copinhos-cade", 30)
+        j = escolherNa(j, true)
         assertEquals(1, aprendeu)
         denovo("copinhos-abriu", 620)
-        denovo("copinhos-abriu-2", 900)
-        repeat(4) { rodada ->
-            var espera = 0
-            while (tela.onAllNodesComTexto("Cadê?") == 0 && espera++ < 200) passar(100)
-            tela.onNodeWithContentDescription(nomes[(rodada + 1) % 3]).performTouchInput { click() }
-            passar(300)
-            denovo("copinhos-rodada-${rodada + 2}", 900)
-        }
-        var espera = 0
+        denovo("copinhos-abriu-2", 500)
+        j = escolherNa(escolherNa(j, true), true)
+        espera = 0
+        while (vezes("Mais um copo!") == 0 && espera++ < 200) passar(20)
+        denovo("copinhos-quarto-entra", 200)
+        denovo("copinhos-quarto", 700)
+        j = escolherNa(escolherNa(j, true), true)
+        espera = 0
+        while (vezes("Rodada de ouro!") == 0 && espera++ < 200) passar(20)
+        denovo("copinhos-ouro", 700)
+        denovo("copinhos-ouro-dupla", 2_300)
+        j = escolherNa(j, true)
+        assertEquals(VezDosCopos.FIM, j.vez)
+        denovo("copinhos-ouro-acertou", 700)
+        espera = 0
         while (cuidados == 0 && espera++ < 100) passar(100)
         assertEquals(1, cuidados)
         denovo("copinhos-fim", 1_600)
@@ -163,11 +195,35 @@ class JogosFotos : Fotos() {
         tela.onNodeWithText("De novo").assertDoesNotExist()
     }
 
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesComTexto(texto: String) =
-        onAllNodes(androidx.compose.ui.test.hasText(texto)).fetchSemanticsNodes().size
+    /** O que sai de debaixo do copo errado, uma surpresa por semente. */
+    @Test fun copinhosErrados() {
+        var semente by mutableIntStateOf(5)
+        montar { key(semente) { Copinhos(inicio = ateEscolher(Copinhos(semente))) } }
+        for (n in 5..9) {
+            semente = n
+            passar(300)
+            val j = ateEscolher(Copinhos(n))
+            tela.onNodeWithContentDescription(nomesDosCopos.getValue(3)[j.ordem.indexOf(j.ordem.first { it != j.certo })]).performTouchInput { click() }
+            denovo("copinhos-errou-$n", if (n == 6) 1_330 else 700)
+        }
+        denovo("copinhos-revela", 1_200)
+    }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
-    @Test fun copinhosBaixa() = foto("copinhos-baixa", Paleta.ROXO, 1_000) { Copinhos(beto, vestido) }
+    @Test fun copinhosBaixa() {
+        foto("copinhos-baixa", Paleta.ROXO, 1_000) { LetraGrande { Copinhos(beto, vestido, Recorde(90) {}, inicio = Copinhos(4, rodada = 4)) } }
+        var espera = 0
+        while (vezes("Cadê?") == 0 && espera++ < 200) passar(100)
+        denovo("copinhos-baixa-cade", 4_600)
+        escolherNa(Copinhos(4, rodada = 4), true)
+        espera = 0
+        while (cuidados == 0 && espera++ < 100) passar(100)
+        denovo("copinhos-baixa-fim", 1_600)
+        tela.onNodeWithText("Recorde: 90").assertExists()
+    }
+
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    @Test fun copinhosLarga() = foto("copinhos-larga", depoisMs = 1_000) { Copinhos(f = vestido, inicio = Copinhos(4, rodada = 3)) }
 
     // ---- bolhas ----
 
