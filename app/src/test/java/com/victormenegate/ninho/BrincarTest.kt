@@ -6,6 +6,7 @@ import com.victormenegate.ninho.filhote.brincar.CABO_MAXIMO_S
 import com.victormenegate.ninho.filhote.brincar.CABO_MINIMO_S
 import com.victormenegate.ninho.filhote.brincar.Cabo
 import com.victormenegate.ninho.filhote.brincar.Fase
+import com.victormenegate.ninho.filhote.brincar.LANCAMENTOS
 import com.victormenegate.ninho.filhote.brincar.Lance
 import com.victormenegate.ninho.filhote.brincar.Vencedor
 import com.victormenegate.ninho.filhote.brincar.Vista
@@ -67,27 +68,28 @@ class BrincarTest {
     }
 
     @Test fun `ele sempre busca e entrega, lance onde lancar`() {
-        var j = Busca()
-        gestos.forEachIndexed { i, gesto ->
-            j = j.lancar(gesto)
-            assertEquals(Fase.BUSCANDO, j.fase)
-            val lances = mutableListOf<Lance>()
-            var quadros = 0
-            while (!j.podeLancar && quadros++ < 60 * 8) {
-                val (novo, novos) = avancar(j, quadro)
-                j = novo
-                lances += novos
+        for (gesto in gestos) for (semente in 0..9) {
+            var j = Busca(semente)
+            repeat(LANCAMENTOS) { i ->
+                j = j.lancar(gesto)
+                assertEquals(Fase.BUSCANDO, j.fase)
+                val lances = mutableListOf<Lance>()
+                var quadros = 0
+                while (!j.podeLancar && !j.acabou && quadros++ < 60 * 14) {
+                    val (novo, novos) = avancar(j, quadro)
+                    j = novo
+                    lances += novos
+                }
+                assertEquals(listOf(Lance.MARCOU, Lance.PEGOU, Lance.ENTREGOU), lances.filter { it in setOf(Lance.MARCOU, Lance.PEGOU, Lance.ENTREGOU) })
+                assertEquals(i + 1, j.buscas)
             }
-            assertEquals(listOf(Lance.PEGOU, Lance.ENTREGOU), lances.filter { it != Lance.QUICOU })
-            // Pega no quique: no ar, a bola nunca chegaria a tocar o chão.
-            assertEquals(Lance.QUICOU, lances.first())
-            assertEquals(i + 1, j.buscas)
+            assertTrue(j.acabou)
         }
     }
 
     @Test fun `ele vai de costas e volta de frente, sem ficar piscando`() {
         for (gesto in gestos) {
-            var j = Busca().lancar(gesto)
+            var j = Busca(2).lancar(gesto)
             val vistas = mutableListOf(j.vista)
             while (!j.podeLancar) {
                 j = avancar(j, quadro).first
