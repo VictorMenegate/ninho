@@ -77,6 +77,7 @@ class ViradaTest {
     private companion object {
         val GIRANDO = setOf(
             Animacao.RODAR, Animacao.FESTA,
+            Animacao.DESFILAR,
         )
     }
 }

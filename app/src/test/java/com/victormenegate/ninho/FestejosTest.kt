@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.Boneco
@@ -47,9 +49,11 @@ import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.FilhoteVivo
 import com.victormenegate.ninho.filhote.casa.Festa
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
+import com.victormenegate.ninho.loja.LojaConteudo
 import com.victormenegate.ninho.tela.pecas.Caixa
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import java.time.LocalDate
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -242,10 +246,41 @@ class FestejosTest : Fotos() {
         assertEquals(listOf(Animacao.VITORIA, Animacao.FELIZ), noFim().filter { it == Animacao.FELIZ || it == Animacao.VITORIA })
     }
 
+    @Test fun `vestindo a roupa ele desfila, e outra peca escolhida nao espera`() {
+        var dele by mutableStateOf(Filhote("Golden", 0, 105, emptyMap(), tem = setOf("sala", "laco", "gravata")))
+        montar {
+            LojaConteudo(
+                ana, dele, Contrato.de(LocalContext.current), 0L, LocalDate.of(2026, 12, 23),
+                comprar = {}, vestir = { lugar, item -> dele = dele.copy(vestindo = mapOf(lugar to item!!)) }, morar = {}, abrir = {}, aoVoltar = {},
+            )
+        }
+        fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
+        tela.mainClock.advanceTimeBy(500)
+        tocar("Roupas")
+        tela.mainClock.advanceTimeBy(300)
+        tocar("Laço")
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Vestir").performClick()
+        tela.mainClock.advanceTimeBy(300)
+        assertEquals(listOf(Animacao.DESFILAR), fazendo())
+        assertEquals(mapOf(Lugar.CABECA to "laco"), dele.vestindo)
+        // No meio da volta, outra peça.
+        tocar("Gravatinha")
+        tela.mainClock.advanceTimeBy(100)
+        assertTrue("${fazendo()}", Animacao.DESFILAR !in fazendo())
+        tela.onNodeWithText("Vestir").performClick()
+        tela.mainClock.advanceTimeBy(1_300)
+        assertEquals(listOf(Animacao.DESFILAR), fazendo())
+        tela.mainClock.advanceTimeBy(500)
+        assertTrue("${fazendo()}", Animacao.DESFILAR !in fazendo())
+        assertTrue(encenar(Animacao.DESFILAR).segundos <= 1.5f)
+    }
+
     private companion object {
         val FESTEJOS = listOf(
             Animacao.FESTA,
             Animacao.VITORIA,
+            Animacao.DESFILAR,
         )
     }
 }

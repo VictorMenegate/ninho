@@ -152,6 +152,13 @@ fun LojaConteudo(
     val tarefa = lembrarTarefa()
     var compras by remember { mutableIntStateOf(0) }
     var festejando by remember { mutableStateOf<String?>(null) }
+    /** Como ele recebe o que acabou de ganhar, e quantas vezes já foi: a mesma alegria de novo recomeça. */
+    var alegria by remember { mutableStateOf<Animacao?>(null) }
+    var alegrias by remember { mutableIntStateOf(0) }
+    fun alegrar(com: Animacao) {
+        alegria = com
+        alegrias++
+    }
     LaunchedEffect(compras) {
         if (compras > 0) {
             delay(2_200)
@@ -165,7 +172,7 @@ fun LojaConteudo(
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         Cabecalho("Loja", aoVoltar = aoVoltar) { Saldo(s.ossinhos) }
         Palco(
-            filhote, contrato, prova, compras, festejando,
+            filhote, contrato, prova, alegria, alegrias, { alegria = null }, festejando,
             Modifier.fillMaxWidth().height(alturaDoPalco),
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,6 +195,8 @@ fun LojaConteudo(
                 items(contrato.itens.filter { it.tipo == prova.aba }, key = { it.id }) { i ->
                     Peca(i, filhote, i.id == prova.item, miniaturas[i.id]) {
                         tarefa.erro = null
+                        // A próxima peça não espera ele acabar de mostrar esta.
+                        alegria = null
                         prova = prova.tocar(i.id)
                     }
                 }
@@ -216,6 +225,7 @@ fun LojaConteudo(
                             comprar(item.id)
                             festejando = if (item.tipo == TipoDeItem.COMIDA) "Na mochila!" else "É seu!"
                             compras++
+                            alegrar(if (item.tipo == TipoDeItem.ROUPA) Animacao.DESFILAR else Animacao.PULO)
                             Sons.tocar(if (item.tipo == TipoDeItem.COMIDA) Som.CERTO else Som.PREMIO)
                             // Comprou, já usa. Se só esta parte falhar, a peça é dele e o botão vira "Vestir".
                             if (item.tipo == TipoDeItem.CENARIO) morar(item.id)
@@ -224,6 +234,7 @@ fun LojaConteudo(
                         is BotaoDaLoja.Faltam -> ganhando = true
                         is BotaoDaLoja.Vestir -> tarefa.fazer {
                             vestir(botao.lugar, botao.item)
+                            alegrar(Animacao.DESFILAR)
                             Sons.tocar(Som.CERTO)
                         }
                         is BotaoDaLoja.Tirar -> tarefa.fazer {
@@ -268,7 +279,9 @@ private fun Palco(
     filhote: Filhote,
     contrato: Contrato,
     prova: Prova,
-    compras: Int,
+    alegria: Animacao?,
+    vez: Int,
+    aoAcabarAlegria: () -> Unit,
     festejando: String?,
     modifier: Modifier,
 ) = BoxWithConstraints(modifier.clip(RoundedCornerShape(30.dp)).background(paleta.macio).granulado().clipToBounds()) {
@@ -287,19 +300,18 @@ private fun Palco(
     AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         Confete(Modifier.fillMaxSize(), 30)
     }
-    var pulando by remember { mutableStateOf(false) }
-    LaunchedEffect(compras) { if (compras > 0) pulando = true }
     // Ele se alegra com cada coisa que prova.
     val mania by key(prova.item) {
-        lembrarMania(if (comida == null) Manias.SENTADO else Manias.BOCA_CHEIA, livre = !pulando, aoChegar = Animacao.FELIZ)
+        lembrarMania(if (comida == null) Manias.SENTADO else Manias.BOCA_CHEIA, livre = alegria == null, aoChegar = Animacao.FELIZ)
     }
     FilhoteAnimado(
-        if (pulando) Animacao.PULO else mania ?: Animacao.PARADO,
+        alegria ?: mania ?: Animacao.PARADO,
         Modifier.align(Alignment.TopCenter).offset(y = pe - lado * CHAO).size(lado),
         vestidoNoPalco(prova, filhote, contrato),
-        vez = compras,
+        vez = vez,
         segurando = comida?.id,
-    ) { pulando = false }
+        aoAcabar = aoAcabarAlegria,
+    )
 
     // O que a comida enche, com as figuras dos medidores da casa.
     if (comida != null && festejando == null) Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -848,4 +848,5 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.PASSO_ALTO -> passoAlto
     Animacao.FESTA -> festa
     Animacao.VITORIA -> vitoria
+    Animacao.DESFILAR -> desfilar
 }

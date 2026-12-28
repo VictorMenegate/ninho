@@ -120,3 +120,42 @@ internal val vitoria = Encenacao(VITORIA, false, parada = .97f / VITORIA) { t ->
     orelhas(20 * patas)
     olhos("contente", rampa(s, .06f, .18f))
 }
+
+// ---- roupa nova ----
+
+private const val DESFILE = 1.5f
+private fun voltaDoDesfile(t: Float) = 360 * rampa(t * DESFILE, .06f, .92f)
+private val corpoNoDesfile = girando(NUMA_VOLTA, ::voltaDoDesfile)
+
+/** Dá uma volta para ser visto de todos os lados e posa, piscando um olho. */
+internal val desfilar = Encenacao(DESFILE, false, corpoNoDesfile, parada = 1.16f / DESFILE) { t ->
+    val s = t * DESFILE
+    val virado = voltaDoDesfile(t)
+    val anda = janela(s, .08f, .92f, .1f)
+    val pose = janela(s, .88f, DESFILE, .14f)
+    val passada = onda(virado / 180)
+    esmagar(.07f * janela(s, 0f, .16f, .07f) + .09f * janela(s, .84f, 1.02f, .08f) - .04f * janela(s, .98f, 1.2f, .09f))
+    this["tudo"].y = -13 * abs(passada) * anda
+    for (perna in PERNAS) this[perna].graus = 26 * onda(virado / 180, 1, if (perna.startsWith("frente")) 0f else .5f) * anda
+    this["rabo"].graus = 22 * onda(s, 4)
+    encher(2.4f * pose)
+    this["cabeca"].graus = 16 * pose
+    this["cabeca"].y = -10 * pose
+    this["braco_d"].graus = -15 * pose
+    this["braco_d"].y = -12 * pose
+    orelhas(8 * pose)
+    if (virado > 0 && virado < 360) darAVolta(corpoNoDesfile(t), virado, anda)
+    olhos("contente", janela(s, .06f, .98f, .07f))
+    piscarUmOlho(janela(s, 1.04f, 1.38f, .07f))
+}
+
+/** Só o da direita do desenho. */
+private fun Pose.piscarUmOlho(quanto: Float) {
+    if (quanto <= 0) return
+    if (quanto <= .5f) {
+        this["aberto_d"].sy *= 1 - quanto
+        return
+    }
+    this["aberto_d"].alfa = 0f
+    this["contente_d"].alfa = 1f
+}
