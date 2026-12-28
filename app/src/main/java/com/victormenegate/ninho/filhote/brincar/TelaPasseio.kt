@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -62,6 +69,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -87,6 +95,7 @@ import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
@@ -98,10 +107,12 @@ import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.sombra
+import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -171,16 +182,17 @@ internal fun PasseioConteudo(
                 dedo[0] = false
                 sobra -= PASSO
                 if (c.noChao && !novo.noChao) Sons.tocar(Som.PULO, volume = .6f)
+                if (!c.noChao && novo.noChao) soltas.poeira(Offset(meio, pe), .7f)
                 for (i in novo.feitas - c.feitas) {
                     quando[i] = novo.tempo
                     val coisa = trilha.coisas[i]
-                    efeito(coisa.tipo, Offset(meio + (coisa.x - novo.x) * densidade.density, pe - coisa.h * densidade.density), Offset(meio, pe))
+                    efeito(coisa.tipo, Offset(meio + (coisa.x - novo.x) * densidade.density, pe - coisa.h * densidade.density), Offset(meio, pe - novo.h * densidade.density), novo)
                 }
                 c = novo
             }
             estado = c
         }
-        bateu = recorde.bater(estado.pegas(trilha))
+        bateu = recorde.bater(estado.pontos(trilha))
     }
     val chegou by remember { derivedStateOf { estado.chegou } }
 
@@ -202,7 +214,8 @@ internal fun PasseioConteudo(
                 }
             },
     )
-    if (chegou) ConfeteNoFundo()
+    val passada by remember { derivedStateOf { passada(estado.x / trilha.comprimento) } }
+    if (passada == Passada.FESTA) key(chegou) { ConfeteNoFundo() }
 
     // ---- ele ----
     Box(
@@ -225,7 +238,28 @@ internal fun PasseioConteudo(
             },
         )
     }
+    val osso = pintura(R.drawable.obj_osso)
+    Spacer(Modifier.fillMaxSize().drawBehind { ima(estado, Offset(meio, pe - estado.h * density), osso) })
     CamadaDe(soltas, Modifier.fillMaxSize())
+
+    // ---- letreiros ----
+    val aviso by remember {
+        derivedStateOf {
+            val p = passada(estado.x / trilha.comprimento)
+            val falta = trilha.coisas.firstOrNull { it.tipo == Achado.ESTRELA && it.x > estado.x }?.let { it.x - estado.x }
+            when {
+                !saiu || estado.chegou -> null
+                estado.ima > IMA_S - 1.3f -> "Osso mágico!"
+                // Até pegar a primeira, a estrela diz como se alcança.
+                falta != null && falta < 330 && estado.quantos(trilha, Achado.ESTRELA) == 0 -> "Segure o pulo!"
+                p == Passada.PASSEANDO || estado.x - p.desde * trilha.comprimento > 260 -> null
+                p == Passada.TROTANDO -> "Mais rápido!"
+                p == Passada.CORRENDO -> "Corra!"
+                else -> "Reta final!"
+            }
+        }
+    }
+    aviso?.let { key(it) { Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (maxHeight < 720.dp) 116.dp else 150.dp)) { Letreiro(it) } } }
 
     // ---- caminho ----
     Column(
@@ -238,7 +272,7 @@ internal fun PasseioConteudo(
         }
         AnimatedVisibility(saiu && !chegou, enter = fadeIn(), exit = fadeOut()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((tipo, figura) in listOf(Achado.BOLINHA to R.drawable.obj_bolinha, Achado.CORACAO to R.drawable.obj_coracao)) {
+                for ((tipo, figura) in listOf(Achado.BOLINHA to R.drawable.obj_bolinha, Achado.CORACAO to R.drawable.obj_coracao, Achado.ESTRELA to R.drawable.obj_estrela)) {
                     val quantos by remember { derivedStateOf { estado.quantos(trilha, tipo) } }
                     Contador(figura, quantos)
                 }
@@ -251,19 +285,37 @@ internal fun PasseioConteudo(
     Chegada(filhote, contrato, trilha, if (chegou) estado else null, bateu, recorde.valor, maxHeight < 720.dp, cuidar, voltar, outraVez)
 }
 
-/** O que cada achado faz na tela: [onde] ele está e em que ponto o filhote pisa. */
+/** O que cada achado faz na tela: [onde] ele está e em que ponto estão as patas do filhote. */
 @Composable
-private fun lembrarEfeitos(soltas: Particulas): (Achado, onde: Offset, dele: Offset) -> Unit {
+private fun lembrarEfeitos(soltas: Particulas): (Achado, onde: Offset, dele: Offset, Caminhada) -> Unit {
+    val estrela = pintura(R.drawable.obj_estrela)
+    val medidor = rememberTextMeasurer()
+    val letra = MaterialTheme.typography.headlineSmall
+    val tinta = paleta.tinta
     val bolinha = pintura(R.drawable.obj_bolinha)
     val coracao = pintura(R.drawable.obj_coracao)
     val tremor = LocalHapticFeedback.current
-    return { tipo, onde, dele ->
+    return { tipo, onde, dele, agora ->
         when (tipo) {
             Achado.BOLINHA, Achado.CORACAO -> {
                 tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                Sons.tocar(Som.OSSINHO, volume = .5f)
+                // Sem pisar em poça, cada uma soa mais alto que a de antes.
+                Sons.tocar(Som.OSSINHO, tomSubindo((agora.seguidas - 1) % 10, 10), .5f)
                 val figura = if (tipo == Achado.BOLINHA) bolinha else coracao
-                soltas.soltar(380) { t -> desenharFigura(figura, onde - Offset(0f, t * 60.dp.toPx()), (40 + 26 * t).dp.toPx(), alfa = 1 - t) }
+                if (agora.ima > 0) soltas.soltar(240) { t ->
+                    desenharFigura(figura, onde + (dele - Offset(0f, 90.dp.toPx()) - onde) * (t * t), (38 - 12 * t).dp.toPx(), t * 200)
+                } else soltas.soltar(380) { t -> desenharFigura(figura, onde - Offset(0f, t * 60.dp.toPx()), (40 + 26 * t).dp.toPx(), alfa = 1 - t) }
+            }
+            Achado.ESTRELA -> {
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.ESTRELA, volume = .8f)
+                soltas.explosao(onde, 8f, estrela)
+                soltas.numero(onde, medidor.measure("+$ESTRELA_VALE", letra), tinta)
+            }
+            Achado.OSSO -> {
+                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                Sons.tocar(Som.MORDIDA)
+                soltas.migalhas(onde)
             }
             Achado.POCA -> {
                 tremor.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -296,6 +348,9 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
     val borboleta = pintura(R.drawable.obj_borboleta)
     val flor = pintura(R.drawable.obj_flor)
     val casinha = pintura(R.drawable.obj_casinha)
+    val estrela = pintura(R.drawable.obj_estrela)
+    val osso = pintura(R.drawable.obj_osso)
+    val balao = pintura(R.drawable.obj_balao)
     Canvas(Modifier.fillMaxSize()) {
         val c = estado()
         val andou = c.x * density
@@ -310,18 +365,35 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
             sombra(Offset(chegada, pe - 2.dp.toPx()), casa * .8f)
             desenharFigura(casinha, Offset(chegada, pe - casa * .4f), casa)
         }
+        bandeirinhas(::naTela, pe, trilha.comprimento, c.tempo, balao)
         trilha.coisas.forEachIndexed { i, coisa ->
             val x = naTela(coisa.x)
-            if (x < -sobra || x > size.width + sobra) return@forEachIndexed
             val feita = i in c.feitas
             val desde = if (feita) c.tempo - quando.getValue(i) else 0f
+            val fugindo = feita && coisa.tipo == Achado.ESQUILO && desde < FUGA_S + 1
+            if (!fugindo && (x < -sobra || x > size.width + sobra)) return@forEachIndexed
+            // Aparece quando o esquilo passa por ali.
+            val surge = if (coisa.doEsquilo) ((c.x + ESQUILO_NA_FRENTE - coisa.x) / 36).coerceIn(0f, 1f) else 1f
             val balanca = sin(c.tempo * 4 + i)
             val alto = pe - coisa.h * density
             when (coisa.tipo) {
                 Achado.BOLINHA, Achado.CORACAO -> if (!feita) desenharFigura(
                     if (coisa.tipo == Achado.BOLINHA) bolinha else coracao,
-                    Offset(x, alto + balanca * 4.dp.toPx()), 38.dp.toPx(), balanca * 8,
+                    Offset(x, alto + balanca * 4.dp.toPx()), 38.dp.toPx() * surge, balanca * 8,
                 )
+                Achado.ESTRELA -> if (!feita) {
+                    val onde = Offset(x, alto + balanca * 5.dp.toPx())
+                    for (volta in 0..1) {
+                        val abre = (c.tempo * .9f + volta * .5f) % 1f
+                        drawCircle(Color.White.copy(alpha = .55f * (1 - abre)), (22 + 26 * abre).dp.toPx(), onde, style = Stroke(3.dp.toPx()))
+                    }
+                    desenharFigura(estrela, onde, 56.dp.toPx(), balanca * 10)
+                }
+                Achado.OSSO -> if (!feita) {
+                    val onde = Offset(x, alto + balanca * 5.dp.toPx())
+                    drawCircle(Color.White.copy(alpha = .5f), (32 + 3 * balanca).dp.toPx(), onde)
+                    desenharFigura(osso, onde, 54.dp.toPx(), balanca * 12)
+                }
                 Achado.BORBOLETA -> desenharFigura(
                     borboleta,
                     // Espantada, ela sobe e some para a frente.
@@ -329,17 +401,74 @@ private fun Mundo(camadas: Camadas, trilha: Trilha, estado: () -> Caminhada, qua
                     46.dp.toPx(), sin(c.tempo * 14) * 12,
                 )
                 Achado.POCA -> poca(x, pe + 4.dp.toPx(), coisa.largura * density)
-                Achado.ESQUILO -> {
-                    val salto = if (feita) abs(sin(desde * 7)) * 40.dp.toPx() / (1 + desde * 2) else 0f
-                    esquilo(x + 20.dp.toPx(), pe - 26.dp.toPx() - salto, 90.dp.toPx(), if (feita) desde * 9 else 0f)
+                Achado.ESQUILO -> if (!feita) esquilo(x + 20.dp.toPx(), pe - 26.dp.toPx(), 90.dp.toPx()) else if (fugindo) {
+                    // Vira, foge aos pulos na frente dele e some para o alto, como quem sobe numa árvore.
+                    val foge = (desde / .5f).coerceAtMost(1f)
+                    val sobe = (desde - FUGA_S).coerceAtLeast(0f)
+                    val onde = Offset(meio + (90 + (ESQUILO_NA_FRENTE - 90) * foge).dp.toPx(), pe - 14.dp.toPx() - (abs(sin(desde * 7)) * 52 + sobe * sobe * 900).dp.toPx())
+                    scale(-1f, 1f, onde) { esquilo(onde.x, onde.y, 90.dp.toPx(), desde * 9) }
                 }
                 Achado.FLOR -> desenharFigura(flor, Offset(x + 20.dp.toPx(), pe - 58.dp.toPx()), 74.dp.toPx(), if (feita) sin(desde * 9) * 18 else balanca * 5)
             }
+        }
+        // Correndo de verdade, o ar passa riscando.
+        val pressa = passada(c.x / trilha.comprimento)
+        if (!c.chegou && pressa.velocidade > Passada.TROTANDO.velocidade) for (i in 0 until 6) {
+            val onde = Offset(size.width * (1.2f - (c.tempo * (1.1f + i % 3 * .25f) + i * .37f) % 1.5f), pe - (24 + i * 37 % 170).dp.toPx())
+            drawLine(Color.White.copy(alpha = .45f), onde, onde + Offset((46 + i * 9).dp.toPx(), 0f), 3.dp.toPx(), StrokeCap.Round)
         }
         // A dele encolhe quando ele sobe.
         val aperto = 1 - (c.h / 400).coerceIn(0f, .5f)
         sombra(Offset(meio, pe), lado.toPx() * .6f * aperto)
     }
+}
+
+/** A que distância do filhote o esquilo foge, e por quanto tempo. */
+private const val ESQUILO_NA_FRENTE = 190f
+private const val FUGA_S = 4.4f
+
+private val CORES_DA_FESTA = listOf(Color(0xFFFF6B5E), Color(0xFFFFC247), Color(0xFF3B7BFF), Color(0xFF4CC38A), Color(0xFF9B5CFF))
+
+/** Balões com bandeirinhas entre um e outro, da reta final até a casa. */
+private fun DrawScope.bandeirinhas(naTela: (Float) -> Float, pe: Float, fim: Float, tempo: Float, balao: Painter) {
+    val vao = 210f
+    val primeiro = fim * Passada.FESTA.desde + 120
+    fun no(i: Int) = Offset(naTela(primeiro + i * vao), pe - (300 + 10 * sin(tempo * 2 + i * 1.3f)).dp.toPx())
+    for (i in 0..((fim - primeiro) / vao).toInt()) {
+        val de = no(i)
+        val ate = no(i + 1)
+        if (ate.x < -60.dp.toPx() || de.x > size.width + 60.dp.toPx()) continue
+        val barriga = 54.dp.toPx()
+        fun em(t: Float) = de + (ate - de) * t + Offset(0f, 4 * barriga * t * (1 - t))
+        val corda = Path().apply {
+            moveTo(de.x, de.y)
+            for (k in 1..12) em(k / 12f).let { lineTo(it.x, it.y) }
+        }
+        drawPath(corda, Color.White, style = Stroke(2.5.dp.toPx()))
+        for (k in 0 until 7) {
+            val a = em((k + .75f) / 8)
+            val b = em((k + 1.35f) / 8)
+            val ponta = (a + b) / 2f + Offset(0f, 24.dp.toPx())
+            drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(ponta.x, ponta.y); close() }, CORES_DA_FESTA[(i * 7 + k) % CORES_DA_FESTA.size])
+        }
+        desenharFigura(balao, de - Offset(0f, 30.dp.toPx()), 74.dp.toPx(), 6 * sin(tempo * 1.7f + i))
+    }
+}
+
+/** O osso mágico em ação: anéis se fechando nele, e o tempo que resta em volta do osso. */
+private fun DrawScope.ima(c: Caminhada, dele: Offset, osso: Painter) {
+    if (c.ima <= 0 || c.chegou) return
+    val some = (c.ima / .4f).coerceAtMost(1f)
+    val meio = dele - Offset(0f, 78.dp.toPx())
+    for (i in 0..2) {
+        val fecha = 1 - (c.tempo * 1.3f + i / 3f) % 1f
+        drawCircle(Mel.face.copy(alpha = .75f * (1 - fecha) * some), (52 + 86 * fecha).dp.toPx(), meio, style = Stroke(4.dp.toPx()))
+    }
+    val alto = dele - Offset(0f, 236.dp.toPx())
+    val aro = 27.dp.toPx()
+    drawCircle(Color.White.copy(alpha = .9f * some), aro, alto)
+    drawArc(Mel.face.copy(alpha = some), -90f, 360 * c.ima / IMA_S, false, alto - Offset(aro, aro), Size(aro * 2, aro * 2), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+    desenharFigura(osso, alto, 38.dp.toPx(), 10 * sin(c.tempo * 8), some)
 }
 
 @Composable
@@ -353,6 +482,7 @@ private fun AntesDeSair(filhote: Filhote, contrato: Contrato, sair: () -> Unit) 
             Modifier.clip(CircleShape).background(Color.White).padding(horizontal = 24.dp, vertical = 10.dp),
             style = MaterialTheme.typography.headlineSmall, color = paleta.tinta,
         )
+        Etiqueta("Segure: mais alto", cor = Color.White, icone = R.drawable.obj_estrela)
         val espera = filhote.esperaMs(Acao.PASSEIO, contrato, remember { System.currentTimeMillis() })
         if (espera > 0) Etiqueta("Prêmio em ${minutos(espera)}", icone = R.drawable.obj_ossinho)
     }
@@ -403,7 +533,21 @@ private fun BoxScope.Chegada(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (baixa) 6.dp else 10.dp),
             ) {
-                Text(if (bateu) "Recorde!" else "Chegamos!", style = MaterialTheme.typography.headlineSmall)
+                val pontos = fim.pontos(trilha)
+                val ganhas = METAS.getValue("passeio").estrelas(pontos)
+                var acesas by remember { mutableIntStateOf(0) }
+                LaunchedEffect(Unit) {
+                    while (acesas < ganhas) {
+                        delay(300)
+                        Sons.tocar(Som.ESTRELA, tomSubindo(acesas, 3), .6f)
+                        acesas++
+                    }
+                }
+                val placar = @Composable {
+                    Estrelas(acesas, 3, if (baixa) 30.dp else 46.dp)
+                    Text(if (bateu) "Recorde! $pontos" else pontosPor(pontos), style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                }
+                if (baixa) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { placar() } else placar()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val tile = Modifier.weight(1f)
                     @Composable
@@ -411,13 +555,14 @@ private fun BoxScope.Chegada(
                         Trouxe(fim.quantos(trilha, tipo), nome, tile, baixa) { Image(pintura(figura), null, Modifier.size(42.dp)) }
                     Trouxe(Achado.BOLINHA, "Bolinhas", R.drawable.obj_bolinha)
                     Trouxe(Achado.CORACAO, "Amor", R.drawable.obj_coracao)
-                    Trouxe(Achado.BORBOLETA, "Sustos", R.drawable.obj_borboleta)
+                    Trouxe(Achado.ESTRELA, "Estrelas", R.drawable.obj_estrela)
                     if (trilha.coisas.any { it.tipo == Achado.ESQUILO }) Trouxe(1, "Esquilo", tile, baixa) {
                         Canvas(Modifier.size(42.dp)) { esquilo(size.width * .44f, size.height, size.height) }
                     } else Trouxe(Achado.FLOR, "Flor", R.drawable.obj_flor)
                 }
                 val p = premio
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Com a letra do aparelho grande, o recorde desce uma linha em vez de perder o número.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when {
                         p != null -> {
                             Etiqueta("+${p.ossinhos}", Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS), Color.White, icone = R.drawable.obj_ossinho)
@@ -427,7 +572,7 @@ private fun BoxScope.Chegada(
                         tarefa.erro != null -> BotaoTexto("Pegar prêmio", ::receber)
                         else -> CircularProgressIndicator(Modifier.size(24.dp))
                     }
-                    if (!bateu && recorde > 0) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_bolinha)
+                    if (!bateu && recorde > 0) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_estrela.takeUnless { baixa })
                 }
                 if (baixa) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotaoTexto("Outra vez", outraVez)

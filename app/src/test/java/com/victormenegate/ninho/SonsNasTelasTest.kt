@@ -221,8 +221,8 @@ class SonsNasTelasTest : Fotos() {
         assertEquals(1, sons.count { it == Som.OSSINHO })
     }
 
-    @Test fun `a bolinha quica cada vez mais baixo, e a terceira traz o premio`() {
-        montar { BolinhaConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }) }
+    @Test fun `a bolinha quica cada vez mais baixo, e a quinta traz o premio`() {
+        montar { BolinhaConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }, semente = 2) }
         passar(300)
         fun lancar() = no("Lançar a bolinha").performTouchInput {
             val de = Offset(width / 2f, height * .86f)
@@ -232,22 +232,29 @@ class SonsNasTelasTest : Fotos() {
         }
         lancar()
         passar(5_000)
-        assertEquals(listOf(Som.PULO, Som.QUIQUE), sons.take(2))
-        assertEquals(listOf(Som.MORDIDA, Som.AU), sons.takeLast(2))
+        // Correndo, ele às vezes esbarra no balde.
+        val semEsbarrar = sons.filter { it != Som.TOQUE }
+        assertEquals(listOf(Som.PULO, Som.QUIQUE), semEsbarrar.take(2))
+        assertEquals(listOf(Som.MORDIDA, Som.AU), semEsbarrar.takeLast(2))
         val quiques = tocou.filter { it.som == Som.QUIQUE }
         assertTrue(quiques.isNotEmpty() && quiques.zipWithNext().all { (a, b) -> b.volume < a.volume })
-        lancar()
-        passar(5_000)
+        repeat(3) {
+            lancar()
+            passar(9_500)
+        }
+        assertEquals(0, sons.count { it == Som.PREMIO })
         tocou.clear()
         lancar()
-        passar(6_000)
-        assertEquals(listOf(Som.CERTO, Som.PREMIO, Som.OSSINHO), sons.takeLast(3))
+        passar(9_500)
+        // A primeira partida é sempre recorde, e cada estrela do resultado soa.
+        assertEquals(listOf(Som.NIVEL, Som.PREMIO), sons.filter { it == Som.NIVEL || it == Som.PREMIO })
+        assertTrue(Som.OSSINHO in sons)
     }
 
-    @Test fun `no cabo ele rosna uma vez por tranco`() {
-        montar { CaboConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }) }
+    @Test fun `no cabo ele rosna uma vez por aviso, e so o fim das tres quedas traz o premio`() {
+        montar { CaboConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }, semente = 4) }
         passar(300)
-        repeat(12) {
+        repeat(110) {
             if (tela.onAllNodesWithContentDescription("Puxar a corda").fetchSemanticsNodes().isEmpty()) return@repeat
             no("Puxar a corda").performTouchInput {
                 down(Offset(width * .3f, height * .8f))
@@ -257,9 +264,11 @@ class SonsNasTelasTest : Fotos() {
             passar(500)
         }
         val rosnados = tocou.filter { it.som == Som.ROSNADO }
-        assertTrue("$sons", rosnados.size in 2..4 && rosnados.zipWithNext().all { (a, b) -> b.ms - a.ms > 2_000 })
+        assertTrue("$sons", rosnados.size in 3..14 && rosnados.zipWithNext().all { (a, b) -> b.ms - a.ms > 2_000 })
         val puxoes = tocou.filter { it.som == Som.PUXAO }
-        assertTrue(puxoes.size > 6 && puxoes.zipWithNext().all { (a, b) -> b.ms - a.ms >= 130 })
+        assertTrue(puxoes.size > 20 && puxoes.zipWithNext().all { (a, b) -> b.ms - a.ms >= 130 })
+        // Quem puxa com ele rosnando ouve que não.
+        assertTrue(Som.NAO in sons)
         assertEquals(1, sons.count { it == Som.PREMIO })
     }
 

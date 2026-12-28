@@ -5,14 +5,20 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,8 +35,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -47,12 +55,17 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -79,6 +92,7 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.luva
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Baloo
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
@@ -86,7 +100,10 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.sombra
+import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -146,6 +163,12 @@ private const val SUSTO_S = .7f
 /** Até aqui o salto dele é por trás do esconderijo; daqui em diante, por cima de tudo. */
 private const val PASSA_NA_FRENTE_S = SALTO_S * .42f
 
+/** Correndo para se esconder, até aqui ele passa na frente de tudo. */
+private const val NA_FRENTE = .5f
+
+/** Achado de noite, a luz toma o jardim em tanto tempo. */
+private const val AMANHECE_S = .8f
+
 private val NAO_ESTA = Ideia(R.drawable.obj_pata, "Ele não está aqui", nao = true)
 private val LATIU = Ideia(R.drawable.obj_pata, "Latido")
 
@@ -173,12 +196,17 @@ private class Jardim(val tela: Size) {
     fun topo(p: Posto) = quadro(p).let { Offset(it.left + it.width * p.qual.tapume.meio, it.top + it.height * p.qual.tapume.topo) }
 
     val meio = Offset(tela.width / 2, tela.height * .85f)
+
+    val facho = base * .68f
+
+    /** Sem dedo a lanterna balança sozinha, no meio, onde não há ninguém. */
+    fun passeioDaLuz(relogio: Float) = Offset(tela.width * (.5f + .1f * sin(relogio * 1.3f)), tela.height * (.74f + .03f * sin(relogio * 2.1f)))
 }
 
 private fun suave(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 @Composable
-fun EscondeConteudo(
+internal fun EscondeConteudo(
     s: Sessao.Juntos,
     filhote: Filhote,
     contrato: Contrato,
@@ -189,16 +217,17 @@ fun EscondeConteudo(
     semente: Int = remember { Random.nextInt(100_000) },
     ensinar: Boolean = false,
     aoAprender: () -> Unit = {},
+    recorde: Recorde = lembrarRecorde("esconde"),
 ) {
     var jogo by remember { mutableStateOf(Esconde(semente)) }
+    var bateu by remember { mutableStateOf(false) }
 
     Patio(
         s, filhote, contrato, agora, Acao.ESCONDE, voltar, cuidar, modifier, R.drawable.cenario_jardim,
         placar = { patio ->
             val achados by remember { derivedStateOf { jogo.rodada + if (jogo.vez == Vez.ACHOU || jogo.vez == Vez.FIM) 1 else 0 } }
-            Box(Modifier.weight(1f), Alignment.Center) {
-                Pilula(Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)) { Estrelas(achados, RODADAS_DO_ESCONDE, 32.dp) }
-            }
+            val pontos by remember { derivedStateOf { jogo.pontos } }
+            Placar(patio, achados, pontos)
         },
     ) { patio ->
         val tremor = LocalHapticFeedback.current
@@ -208,7 +237,14 @@ fun EscondeConteudo(
         val estrela = pintura(R.drawable.obj_estrela)
         val borboleta = pintura(R.drawable.obj_borboleta)
         val passarinho = pintura(R.drawable.obj_passarinho)
+        val lua = pintura(R.drawable.obj_lua)
+        val cor = paleta
+        val medidor = rememberTextMeasurer()
+        val letra = MaterialTheme.typography.headlineSmall
         var relogio by remember { mutableFloatStateOf(0f) }
+        /** Onde a lanterna ilumina e para onde o dedo a chamou. */
+        var luz by remember(jardim) { mutableStateOf(jardim.meio) }
+        var dedo by remember(jardim) { mutableStateOf<Offset?>(null) }
         /** Quando cada um levou o toque errado. */
         val sustos = remember { mutableStateMapOf<Esconderijo, Float>() }
         var engano by remember { mutableStateOf<Posto?>(null) }
@@ -227,6 +263,7 @@ fun EscondeConteudo(
 
         Laco { dt ->
             relogio += dt
+            luz += ((dedo ?: jardim.passeioDaLuz(relogio)) - luz) * (1 - exp(-dt * 16))
             val antes = jogo
             val novo = avancar(antes, dt)
             jogo = novo
@@ -234,7 +271,26 @@ fun EscondeConteudo(
                 Sons.tocar(Som.TOQUE, .8f + .2f * (novo.numero ?: 0))
                 tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
-            if (novo.rodada != antes.rodada) sustos.clear()
+            if (novo.rodada != antes.rodada) {
+                sustos.clear()
+                dedo = null
+            }
+            // Pego no meio do jardim, ele leva um susto e corre.
+            if (novo.caminho < 1 && antes.tempo < PALPEBRA_S && novo.tempo >= PALPEBRA_S) {
+                Sons.tocar(Som.AU)
+                tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
+            val bicho = engodo(novo)
+            val era = engodo(antes)
+            if (bicho != null && bicho.vez != era?.vez) {
+                val posto = novo.postos.first { it.qual == bicho.onde }
+                patio.soltas.folhas(jardim.topo(posto), jardim.base * jardim.escala(posto))
+                Sons.tocar(Som.SACODE, 1.3f, .35f)
+            }
+            if (bicho == null && era != null && novo.vez == Vez.PROCURANDO) {
+                val posto = novo.postos.first { it.qual == era.onde }
+                patio.soltas.voa(jardim.topo(posto), if (posto.x > .45f) passarinho else borboleta, paraDireita = posto.x <= .45f)
+            }
             val p = pista(novo)
             if (p != null && p.vez != pista(antes)?.vez) {
                 val posto = novo.postos.first { it.qual == novo.dele }
@@ -253,12 +309,16 @@ fun EscondeConteudo(
                 patio.soltas.poeira(jardim.meio, 1.3f)
                 patio.atras.explosao(jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * (CHAO - CABECA_DELE)), jardim.base * CAO_NO_MEIO * .2f, coracao, estrela)
             }
-            if (novo.vez == Vez.FIM && antes.vez != Vez.FIM) patio.premiar()
+            if (novo.vez == Vez.FIM && antes.vez != Vez.FIM) {
+                bateu = recorde.bater(novo.pontos)
+                patio.premiar()
+            }
         }
 
         // ---- sombras, a dele também: por cima das peças ela viraria mancha ----
         if (vez == Vez.FIM) ConfeteNoFundo()
-        val noMeio by remember { derivedStateOf { jogo.vez == Vez.COMECO || jogo.vez == Vez.FIM || (jogo.vez == Vez.ACHOU && jogo.tempo > PASSA_NA_FRENTE_S) } }
+        val noMeio by remember { derivedStateOf { jogo.vez == Vez.COMECO || jogo.vez == Vez.FIM || (jogo.vez == Vez.ACHOU && (jogo.tempo > PASSA_NA_FRENTE_S || jogo.feito < NA_FRENTE)) } }
+        val correndo by remember { derivedStateOf { jogo.caminho.let { if (it >= 1) null else it < NA_FRENTE } } }
         Spacer(
             Modifier.fillMaxSize().drawBehind {
                 for (p in postos) {
@@ -267,6 +327,7 @@ fun EscondeConteudo(
                 }
                 val pousou = if (jogo.vez == Vez.ACHOU) suave(jogo.tempo / SALTO_S) else 1f
                 if (noMeio) sombra(jardim.meio, jardim.base * CAO_NO_MEIO * .62f * pousou, pousou)
+                if (jogo.caminho < 1) corrida(jardim, postoDele, jogo.caminho).let { (pe, lado) -> sombra(pe, lado * .6f) }
             },
         )
 
@@ -278,11 +339,12 @@ fun EscondeConteudo(
             if (novo == antes) return
             jogo = novo
             if (novo.vez == Vez.ACHOU) {
-                Sons.tocar(Som.CERTO)
+                Sons.tocar(Som.CERTO, tomSubindo(novo.rodada, RODADAS_DO_ESCONDE))
                 Sons.tocar(Som.PULO, volume = .6f)
                 tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
                 engano = null
                 patio.soltas.folhas(jardim.topo(p), jardim.base * jardim.escala(p))
+                patio.soltas.numero(jardim.topo(p), medidor.measure("+${novo.ganho}", letra), cor.tinta)
                 aprendeu()
             } else {
                 Sons.tocar(Som.NAO, volume = .6f)
@@ -292,8 +354,11 @@ fun EscondeConteudo(
                 patio.soltas.voa(jardim.topo(p), if (p.x > .45f) passarinho else borboleta, paraDireita = p.x <= .45f)
             }
         }
+        val noite by remember { derivedStateOf { jogo.ultima && (jogo.vez == Vez.PROCURANDO || (jogo.vez == Vez.ACHOU && jogo.tempo < AMANHECE_S)) } }
+        Box(Modifier.fillMaxSize().seguindo(noite && vez == Vez.PROCURANDO) { dedo = it }) {
         for (p in postos.sortedBy { it.perto }) key(p.qual) {
-            if (p == postoDele && vez != Vez.COMECO && vez != Vez.FIM) Escondido(jardim, p, { jogo }, { relogio }, filhote.vestindo)
+            if (p == postoDele && correndo == false) Atrasado(jardim, p, { jogo.caminho }, filhote.vestindo) { procurarEm(p) }
+            if (p == postoDele && correndo == null && vez != Vez.COMECO && vez != Vez.FIM) Escondido(jardim, p, { jogo }, { relogio }, filhote.vestindo)
             Peca(
                 jardim, p, procurando = vez == Vez.PROCURANDO,
                 balanco = {
@@ -306,27 +371,48 @@ fun EscondeConteudo(
                         TipoDePista.AU -> 3f
                         else -> 1.2f * dica.clareza
                     }
-                    errado + sin(relogio * 38) * treme * (dica?.forca ?: 0f)
+                    val bicho = engodo(jogo)?.takeIf { it.onde == p.qual }?.forca ?: 0f
+                    errado + sin(relogio * 38) * (treme * (dica?.forca ?: 0f) + 5 * bicho)
                 },
             ) { procurarEm(p) }
+        }
         }
 
         // ---- ele, no meio ----
         CamadaDe(patio.atras, Modifier.fillMaxSize())
-        if (noMeio) NoMeio(jardim, postoDele, { jogo }, if (vez == Vez.COMECO) Animacao.PARADO else Animacao.FELIZ, filhote.vestindo)
+        if (correndo == true) Atrasado(jardim, postoDele, { jogo.caminho }, filhote.vestindo) { procurarEm(postoDele) }
+        val caprichou by remember { derivedStateOf { jogo.erros == 0 } }
+        if (noMeio) NoMeio(
+            jardim, postoDele, { jogo },
+            when {
+                vez == Vez.COMECO -> Animacao.PARADO
+                // Achado sem errar, ele se rende; com erro, fez a pessoa de boba e acha graça.
+                vez == Vez.FIM || caprichou -> Animacao.FELIZ
+                else -> Animacao.CARETA
+            },
+            filhote.vestindo,
+        )
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
+        // ---- noite ----
+        if (noite) Spacer(Modifier.fillMaxSize().drawBehind { anoitecer(jardim, luz, jogo, relogio, lua, cor) })
+
         // ---- letreiros e balões ----
-        val auau by remember { derivedStateOf { pista(jogo)?.let { it.tipo == TipoDePista.AU || it.clareza > .6f } == true } }
+        // De noite ele late, mas de onde só a lanterna diz.
+        val auau by remember { derivedStateOf { !jogo.ultima && pista(jogo)?.let { it.tipo == TipoDePista.AU || it.clareza > .6f } == true } }
         val pousou by remember { derivedStateOf { jogo.vez == Vez.ACHOU && jogo.tempo > SALTO_S } }
         val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .98f else CHAO - ALTO_DELE)
         val errou = engano
+        val noEscuro by remember { derivedStateOf { dedo == null && jogo.vez == Vez.PROCURANDO && jogo.tempo > PALPEBRA_S } }
         val respiro = Offset(0f, 14f * densidade.density)
         Correndo(patio, vez != Vez.COMECO && vez != Vez.FIM)
         when {
             vez == Vez.COMECO -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Feche os olhos!") }
-            pousou -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Achou!") }
-            vez == Vez.FIM -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Achou todas!") }
+            pousou -> Box(Modifier.apontando(cabeca - respiro)) {
+                Letreiro(if (jogo.feito < 1) "No flagra!" else if (jogo.ganho >= DE_PRIMEIRA + 6) "De primeira!" else "Achou!")
+            }
+            vez == Vez.FIM -> Resultado("esconde", jogo.pontos, bateu, recorde.valor, Modifier.apontando(cabeca - respiro))
+            noite && noEscuro -> Box(Modifier.apontando(Offset(jardim.tela.width / 2, jardim.tela.height * .34f))) { Letreiro("Use a lanterna!") }
             errou != null && vez == Vez.PROCURANDO -> Box(Modifier.apontando(jardim.topo(errou))) { Balao(NAO_ESTA) }
             auau -> Box(Modifier.apontando(jardim.topo(postoDele))) { Balao(LATIU) }
         }
@@ -343,10 +429,11 @@ fun EscondeConteudo(
             },
         )
 
+        if (noite && noEscuro) DedoDaDica(2_400, de = { ponto(.3f, .8f) }, ate = { ponto(.72f, .62f) })
+
         // ---- olhos de quem procura ----
         val fechando by remember { derivedStateOf { jogo.palpebra > .5f } }
         RelogioClaro(fechando)
-        val cor = paleta
         Spacer(Modifier.fillMaxSize().drawBehind { palpebras(jogo.palpebra, cor) })
         if (vez == Vez.CONTANDO) Espiada({ jogo.tempo / CONTAGEM_S }, filhote.vestindo, cor.tinta)
         val numero by remember { derivedStateOf { jogo.numero } }
@@ -354,8 +441,68 @@ fun EscondeConteudo(
 
         // ---- fim ----
         val acabou by remember { derivedStateOf { jogo.vez == Vez.FIM && jogo.tempo > 1.1f } }
-        DeNovo(acabou, R.drawable.obj_esconde) { jogo = Esconde(Random.nextInt(100_000)) }
+        DeNovo(acabou, R.drawable.obj_esconde) {
+            jogo = Esconde(Random.nextInt(100_000))
+            bateu = false
+        }
     }
+}
+
+/** Uma pata por vez em que ele foi achado; a última rodada é a da lua. */
+@Composable
+private fun RowScope.Placar(patio: Patio, achados: Int, pontos: Int) = Box(Modifier.weight(1f), Alignment.Center) {
+    Pilula(
+        Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)
+            .clearAndSetSemantics { contentDescription = "${pontosPor(pontos)}, achou $achados de $RODADAS_DO_ESCONDE" },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(RODADAS_DO_ESCONDE) { i ->
+                Image(
+                    pintura(if (i == RODADAS_DO_ESCONDE - 1) R.drawable.obj_lua else R.drawable.obj_pata), null,
+                    Modifier.size(20.dp).alpha(if (i < achados) 1f else .28f),
+                )
+            }
+        }
+        Text(
+            "$pontos", Modifier.widthIn(min = 26.dp),
+            style = MaterialTheme.typography.headlineSmall, color = paleta.tinta, textAlign = TextAlign.Center, maxLines = 1,
+        )
+    }
+}
+
+/** A lanterna vai aonde o dedo for. O dedo que arrasta só ilumina: procurar é tocar e soltar no lugar. */
+private fun Modifier.seguindo(noite: Boolean, levar: (Offset) -> Unit) = pointerInput(noite) {
+    if (!noite) return@pointerInput
+    awaitEachGesture {
+        val desceu = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        levar(desceu.position)
+        var arrastou = false
+        do {
+            val dedos = awaitPointerEvent(PointerEventPass.Initial).changes
+            val dele = dedos.firstOrNull { it.id == desceu.id } ?: break
+            if ((dele.position - desceu.position).getDistance() > viewConfiguration.touchSlop) arrastou = true
+            levar(dele.position)
+            // Consumido aqui, o esconderijo embaixo do dedo não toma o arrasto por toque.
+            if (arrastou) dele.consume()
+        } while (dele.pressed)
+    }
+}
+
+/** Atrasado, ele corre do meio do jardim para trás do esconderijo [p]. Dá para pegá-lo no caminho. */
+@Composable
+private fun Atrasado(jardim: Jardim, p: Posto, caminho: () -> Float, vestindo: Map<Lugar, String>, aoPegar: () -> Unit) {
+    val parado by remember { derivedStateOf { caminho() <= 0f } }
+    val cheio = jardim.base * CAO_NO_MEIO
+    Box(
+        Modifier.noCanto(cheio, LocalDensity.current.density).graphicsLayer {
+            val (pe, lado) = corrida(jardim, p, caminho())
+            transformOrigin = TransformOrigin(.5f, CHAO)
+            translationX = pe.x - cheio / 2
+            translationY = pe.y - cheio * CHAO
+            scaleX = lado / cheio * if (p.x < .5f && !parado) -1 else 1
+            scaleY = lado / cheio
+        }.semantics { contentDescription = "Filhote correndo" }.clickable(null, null, onClickLabel = "Pegar", onClick = aoPegar),
+    ) { FilhoteAnimado(if (parado) Animacao.PARADO else Animacao.CORRENDO, Modifier.fillMaxSize(), vestindo) }
 }
 
 /** Um esconderijo: treme pelo pé e só responde ao toque na parte pintada. */
@@ -391,7 +538,7 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
         derivedStateOf {
             val j = jogo()
             when {
-                j.vez == Vez.ACHOU -> Parte.INTEIRO.takeIf { j.tempo <= PASSA_NA_FRENTE_S }
+                j.vez == Vez.ACHOU -> Parte.INTEIRO.takeIf { j.tempo <= PASSA_NA_FRENTE_S && j.feito >= NA_FRENTE }
                 else -> when (pista(j)?.tipo) {
                     TipoDePista.RABO -> Parte.RABO
                     TipoDePista.CARA -> Parte.CARA
@@ -413,7 +560,7 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
     /** Canto de cima à esquerda do quadro dele. */
     fun canto(): Offset {
         val j = jogo()
-        if (j.vez == Vez.ACHOU) return salto(jardim, p, j.tempo).let { (pe, l) -> pe - Offset(l / 2, l * CHAO) }
+        if (j.vez == Vez.ACHOU) return salto(jardim, p, j).let { (pe, l) -> pe - Offset(l / 2, l * CHAO) }
         val dica = pista(j) ?: return Offset(-9_999f, 0f)
         val f = suave(dica.forca)
         return when {
@@ -472,13 +619,17 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
     }
 }
 
-/** O arco de trás do esconderijo até o meio da tela: onde ele pisa e o tamanho do quadro. */
-private fun salto(jardim: Jardim, p: Posto, tempo: Float): Pair<Offset, Float> {
-    val t = (tempo / SALTO_S).coerceIn(0f, 1f)
-    val de = jardim.chao(p)
-    val lado = jardim.base * (jardim.escala(p) * CAO * (1 - t) + CAO_NO_MEIO * t)
-    val alto = sin(t * Math.PI.toFloat()) * jardim.base * 1.1f
-    return de + (jardim.meio - de) * t - Offset(0f, alto) to lado
+/** Do meio do jardim até trás do esconderijo, aos pulinhos: onde ele pisa e o tamanho do quadro. */
+private fun corrida(jardim: Jardim, p: Posto, t: Float): Pair<Offset, Float> {
+    val lado = jardim.base * (CAO_NO_MEIO * (1 - t) + jardim.escala(p) * CAO * t)
+    return jardim.meio + (jardim.chao(p) - jardim.meio) * t to lado
+}
+
+/** O arco de onde ele foi achado até o meio da tela. */
+private fun salto(jardim: Jardim, p: Posto, j: Esconde): Pair<Offset, Float> {
+    val t = (j.tempo / SALTO_S).coerceIn(0f, 1f)
+    val (pe, lado) = corrida(jardim, p, j.feito * (1 - t))
+    return pe - Offset(0f, sin(t * Math.PI.toFloat()) * jardim.base * 1.1f) to lado
 }
 
 @Composable
@@ -488,7 +639,7 @@ private fun NoMeio(jardim: Jardim, p: Posto, jogo: () -> Esconde, animacao: Anim
         animacao,
         Modifier.noCanto(cheio, LocalDensity.current.density).graphicsLayer {
             val j = jogo()
-            val (pe, lado) = if (j.vez == Vez.ACHOU) salto(jardim, p, j.tempo) else jardim.meio to cheio
+            val (pe, lado) = if (j.vez == Vez.ACHOU) salto(jardim, p, j) else jardim.meio to cheio
             transformOrigin = TransformOrigin(.5f, CHAO)
             translationX = pe.x - cheio / 2
             translationY = pe.y - cheio * CHAO
@@ -591,6 +742,74 @@ private fun Espiada(t: () -> Float, vestindo: Map<Lugar, String>, cor: Color) = 
             },
             vestindo,
         )
+    }
+}
+
+private val NOITE = Color(0xFF0B1440)
+private val CLARAO = Color(0xFFFFE9A0)
+private val ESTRELAS_DO_CEU = Random(8).let { sorte -> List(26) { Triple(sorte.nextFloat(), sorte.nextFloat(), sorte.nextFloat()) } }
+private val VAGALUME = Color(0xFFE9FF8A)
+
+/** O escuro com o buraco que a lanterna abre, o céu dela e os vaga-lumes. */
+private fun DrawScope.anoitecer(jardim: Jardim, luz: Offset, j: Esconde, relogio: Float, lua: Painter, cor: Paleta) {
+    val abre = if (j.vez == Vez.ACHOU) suave(j.tempo / AMANHECE_S) else 0f
+    val escuro = 1 - abre
+    val raio = jardim.facho * (1 + 5 * abre)
+    drawRect(Brush.radialGradient(0f to Color.Transparent, .72f to Color.Transparent, 1f to NOITE.copy(alpha = .93f * escuro), center = luz, radius = raio))
+    drawRect(Brush.radialGradient(0f to CLARAO.copy(alpha = .2f * escuro), .8f to CLARAO.copy(alpha = .12f * escuro), 1f to Color.Transparent, center = luz, radius = raio))
+
+    // Céu.
+    for ((x, y, brilho) in ESTRELAS_DO_CEU) {
+        val pisca = .35f + .65f * abs(sin(relogio * (.7f + brilho) + brilho * 40))
+        drawCircle(Color.White.copy(alpha = pisca * escuro), (.9f + 1.3f * brilho).dp.toPx(), Offset(size.width * x, size.height * (.08f + .22f * y)))
+    }
+    val ondeALua = Offset(size.width * .8f, size.height * .17f)
+    drawCircle(Brush.radialGradient(listOf(CLARAO.copy(alpha = .35f * escuro), Color.Transparent), ondeALua, 74.dp.toPx()), 74.dp.toPx(), ondeALua)
+    desenharFigura(lua, ondeALua, 68.dp.toPx(), alfa = escuro)
+
+    // Vaga-lumes: quando a procura demora, eles vão se juntando em volta dele.
+    val dele = jardim.quadro(j.postos.first { it.qual == j.dele })
+    val juntos = suave((j.tempo - 7f) / 6f)
+    for (i in 0 until 8) {
+        val solto = Offset(
+            size.width * (.5f + .46f * sin(relogio * (.21f + i * .03f) + i * 2.4f)),
+            size.height * (.68f + .24f * sin(relogio * (.27f + i * .02f) + i * 1.7f)),
+        )
+        val roda = relogio * 1.1f + i * .785f
+        val perto = dele.center + Offset(sin(roda) * dele.width * .58f, sin(roda * 1.3f) * dele.height * .42f)
+        val onde = solto + (perto - solto) * juntos
+        val acende = (.5f + .5f * sin(relogio * 2.6f + i * 1.9f)).let { it * it } * escuro
+        drawCircle(VAGALUME.copy(alpha = .22f * acende), 9.dp.toPx(), onde)
+        drawCircle(VAGALUME.copy(alpha = acende), 2.4.dp.toPx(), onde)
+    }
+    lanterna(luz, raio, escuro, cor)
+}
+
+/** A lanterna na mão de quem procura, apontada para [alvo]. */
+private fun DrawScope.lanterna(alvo: Offset, raio: Float, forca: Float, cor: Paleta) {
+    val d = 1.dp.toPx()
+    val punho = Offset(size.width / 2, size.height + 22 * d)
+    val rumo = (alvo - punho).let { it / it.getDistance().coerceAtLeast(1f) }
+    val lado = Offset(-rumo.y, rumo.x)
+    val vidro = punho + rumo * (118 * d)
+    drawPath(
+        Path().apply {
+            listOf(vidro + lado * (21 * d), alvo + lado * raio, alvo - lado * raio, vidro - lado * (21 * d)).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            close()
+        },
+        Brush.linearGradient(listOf(CLARAO.copy(alpha = .42f * forca), CLARAO.copy(alpha = 0f)), vidro, alvo),
+    )
+    rotate(Math.toDegrees(atan2(rumo.x, -rumo.y).toDouble()).toFloat(), punho) {
+        fun bloco(meiaLargura: Float, de: Float, ate: Float, canto: Float, tinta: Color) {
+            val onde = Offset(punho.x - meiaLargura * d, punho.y - ate * d)
+            val tamanho = Size(meiaLargura * 2 * d, (ate - de) * d)
+            drawRoundRect(cor.tinta, onde - Offset(3 * d, 3 * d), Size(tamanho.width + 6 * d, tamanho.height + 6 * d), CornerRadius((canto + 3) * d))
+            drawRoundRect(tinta, onde, tamanho, CornerRadius(canto * d))
+        }
+        bloco(14f, 0f, 90f, 6f, cor.forte.face)
+        bloco(23f, 88f, 112f, 8f, Mel.face)
+        bloco(18f, 112f, 118f, 3f, CLARAO)
+        drawCircle(Color.White, 5 * d, Offset(punho.x, punho.y - 62 * d))
     }
 }
 
