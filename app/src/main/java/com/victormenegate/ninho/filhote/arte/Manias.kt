@@ -220,34 +220,42 @@ internal val fungar = Encenacao(3f, false) { t ->
     olhos("fechado", janela(t, .14f, .50f, .06f))
 }
 
-private val esticaTronco = Trilha(.10f, 0f, .20f, -4f, .36f, 17f, .58f, 16f, .70f, -5f, .80f, -3f, .86f, 0f)
-private val esticaFrente = Trilha(.10f, 0f, .20f, 6f, .36f, -86f, .58f, -84f, .70f, 12f, .80f, 8f, .86f, 0f)
-private val esticaTras = Trilha(.10f, 0f, .36f, -17f, .58f, -16f, .70f, 34f, .78f, 32f, .86f, 0f)
-private val esticaCabeca = Trilha(.10f, 0f, .22f, 6f, .38f, -20f, .58f, -18f, .72f, -8f, .80f, -4f, .86f, 0f)
+private const val ESPREGUICAR = 4.4f
 
-/** Levanta, espicha a frente com o traseiro para cima e um bocejo, e depois estica uma perna de trás. */
-internal val espreguicar = Encenacao(3.8f, false, Corpos(Corpo.FRENTE, .1f to Corpo.PERFIL, .86f to Corpo.FRENTE)) { t ->
-    if (t !in .1f..<.86f) {
-        this["rabo"].graus = 12 * vaivem(t, .87f, 1f, 2, .04f)
+/** Quanto o peito desce, quanto o corpo recua e avança, quanto as patas da frente vão adiante e quanto uma de trás fica para trás. */
+private val esticaPeito = Trilha(.90f, 0f, 1.42f, 1f, 2.14f, 1.05f, 2.60f, -.10f, 3.24f, -.08f, 3.52f, 0f)
+private val esticaVai = Trilha(.84f, 0f, 1.38f, -36f, 2.14f, -39f, 2.42f, -33f, 2.76f, 34f, 3.24f, 38f, 3.54f, 0f)
+private val esticaPatas = Trilha(.80f, 0f, 1.16f, 64f, 1.42f, 74f, 2.44f, 74f, 2.74f, 42f, 3.26f, 40f, 3.56f, 0f)
+private val esticaPerna = Trilha(2.52f, 0f, 2.84f, 1f, 3.18f, 1.04f, 3.46f, 0f)
+
+/**
+ * Levanta e faz a reverência: o peito vai ao chão com as patas esticadas e a traseira no alto, e ele boceja. Depois o peso
+ * passa para a frente, e é a vez de uma perna de trás. Senta de novo.
+ */
+internal val espreguicar = Encenacao(ESPREGUICAR, false, Corpos(Corpo.FRENTE, .4f / ESPREGUICAR to Corpo.PERFIL, 3.9f / ESPREGUICAR to Corpo.FRENTE)) { t ->
+    val s = t * ESPREGUICAR
+    if (s < .4f) return@Encenacao esmagar(.05f * rampa(s, .1f, .4f))
+    if (s >= 3.9f) {
+        assentar(s - 3.9f)
+        this["rabo"].graus = 14 * vaivem(s, 3.96f, ESPREGUICAR, 2, .12f)
         return@Encenacao
     }
-    val boceja = janela(t, .3f, .6f, .08f)
-    val tremor = onda(t, 46) * janela(t, .38f, .58f, .05f) + onda(t, 46) * janela(t, .69f, .80f, .04f)
-    this["tronco"].graus = esticaTronco.em(t) + .5f * tremor
-    this["tronco"].y = 30 * boceja
-    this["tudo"].x = -16 * boceja + 8 * janela(t, .62f, .84f, .08f)
-    this["frente"].graus = esticaFrente.em(t)
-    this["frente_longe"].graus = esticaFrente.em(t) * .9f
-    this["frente_canela"].graus = -4 * boceja
-    this["tras"].graus = esticaTras.em(t) + 1.2f * tremor
-    this["tras_longe"].graus = -14 * boceja
-    this["cabeca"].graus = esticaCabeca.em(t) + .7f * tremor
+    val desce = esticaPeito.em(s)
+    val boceja = janela(s, 1.24f, 2.30f, .26f)
+    val perna = esticaPerna.em(s)
+    // No fundo de cada esticada o corpo treme.
+    val tremor = onda(s, 11) * (janela(s, 1.44f, 2.14f, .2f) + janela(s, 2.80f, 3.22f, .14f))
+    espreguicarDeLado(desce, esticaVai.em(s) + 1.2f * tremor, esticaPatas.em(s), perna, sentado = 1 - rampa(s, .42f, .78f) + rampa(s, 3.56f, 3.86f))
+    this["cabeca"].graus += -40 * desce - 9 * perna + .9f * tremor
+    this["cabeca"].x += 10 * desce + 14 * perna
+    this["cabeca"].y += 6 * desce - 6 * perna
+    segurarCabeca(1 - rampa(s, .4f, .7f) + rampa(s, 3.7f, 3.9f))
     this["queixo"].sy = 1 + .45f * boceja
     this["queixo"].y = 4 * boceja
-    this["rabo"].graus = 26 * boceja + 7 * onda(t, 5)
+    fecharBoca(.7f * janela(s, 2.36f, 3.5f, .2f))
+    this["rabo"].graus = -10 * desce + 2 * tremor + 12 * vaivem(s, 2.4f, 3.6f, 3, .2f)
     orelhas(-8 * boceja)
-    olhos("fechado", janela(t, .30f, .64f, .05f))
-    piscarEm(t, .72f, dura = .025f)
+    olhos("fechado", janela(s, 1.2f, 2.36f, .16f) + janela(s, 2.72f, 3.3f, .14f))
 }
 
 private val espirroCabeca = Trilha(.02f, 0f, .12f, -5f, .17f, -4f, .28f, -10f, .36f, -13f, .42f, 13f, .52f, -3f, .60f, 0f)
