@@ -96,13 +96,15 @@ describe('pedidos', () => {
 
   it('só quem pediu apaga, e só enquanto está aberto', async () => {
     const p = await pedir();
-    await expect(apagarPedido(db, beto, p.id)).rejects.toThrow('nao-e-seu');
+    await expect(apagarPedido(db, beto, p.id, avisar)).rejects.toThrow('nao-e-seu');
     await fazerPedido(db, beto, p.id, avisar);
-    await expect(apagarPedido(db, ana, p.id)).rejects.toThrow('ja-foi');
+    await expect(apagarPedido(db, ana, p.id, avisar)).rejects.toThrow('ja-foi');
     await confirmarPedido(db, ana, p.id, false, avisar);
-    await apagarPedido(db, ana, p.id);
+    await apagarPedido(db, ana, p.id, avisar);
     expect(await colecao('pedidos')).toHaveLength(0);
-    await expect(apagarPedido(db, ana, p.id)).rejects.toThrow('nao-tem');
+    // Beto não vê aviso nenhum, mas o pedido sai da notificação presa dele.
+    expect(avisos.at(-1)).toEqual(['ana', { tipo: 'retrato' }]);
+    await expect(apagarPedido(db, ana, p.id, avisar)).rejects.toThrow('nao-tem');
   });
 
   it('não vira erro quando o push falha', async () => {

@@ -1,9 +1,11 @@
 package com.victormenegate.ninho.ajustes
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,19 +38,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.victormenegate.ninho.R
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.pintura
 
 /** O cartão inteiro é a chave: um toque em qualquer lugar liga ou desliga. */
 @Composable
-internal fun CartaoDosSons(ligados: Boolean, mudo: Boolean, aoLigar: (Boolean) -> Unit) = Tecla(
-    { aoLigar(!ligados) },
+private fun CartaoDeChave(
+    nome: String, ligada: Boolean, aoLigar: (Boolean) -> Unit, embaixo: String? = null, figura: @Composable () -> Unit,
+) = Tecla(
+    { aoLigar(!ligada) },
     Modifier.fillMaxWidth().semantics {
-        contentDescription = if (ligados && mudo) "Sons, celular no mudo" else "Sons"
+        contentDescription = listOfNotNull(nome, embaixo).joinToString(", ")
         role = Role.Switch
-        toggleableState = ToggleableState(ligados)
+        toggleableState = ToggleableState(ligada)
     },
     Papel.copy(texto = paleta.tinta), MaterialTheme.shapes.large,
 ) {
@@ -57,13 +63,31 @@ internal fun CartaoDosSons(ligados: Boolean, mudo: Boolean, aoLigar: (Boolean) -
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AltoFalante(ligados)
+        figura()
         Column(Modifier.weight(1f)) {
-            Text("Sons", style = MaterialTheme.typography.titleMedium)
-            // Ligado aqui e calado pelo celular: sem dizer, parece defeito.
-            if (ligados && mudo) Text("Celular no mudo", style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca)
+            Text(nome, style = MaterialTheme.typography.titleMedium)
+            if (embaixo != null) Text(embaixo, style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca)
         }
-        Chave(ligados)
+        Chave(ligada)
+    }
+}
+
+@Composable
+internal fun CartaoDosSons(ligados: Boolean, mudo: Boolean, aoLigar: (Boolean) -> Unit) =
+    // Ligado aqui e calado pelo celular: sem dizer, parece defeito.
+    CartaoDeChave("Sons", ligados, aoLigar, "Celular no mudo".takeIf { ligados && mudo }) { AltoFalante(ligados) }
+
+/** Sem permissão para avisar, a chave não mudaria nada: quem chama não a mostra. */
+@Composable
+internal fun CartaoDosPresos(ligados: Boolean, aoLigar: (Boolean) -> Unit) =
+    CartaoDeChave("Pedidos à vista", ligados, aoLigar, "Fixos nos avisos") { Figura(R.drawable.obj_lista, ligados) }
+
+/** Desligada, ela desbota. */
+@Composable
+private fun Figura(@DrawableRes figura: Int, ligada: Boolean) {
+    val alfa by animateFloatAsState(if (ligada) 1f else .45f, label = "figura")
+    Box(Modifier.size(64.dp).clip(CircleShape).background(paleta.macio), Alignment.Center) {
+        Image(pintura(figura), null, Modifier.size(44.dp), alpha = alfa)
     }
 }
 

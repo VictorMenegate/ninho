@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import com.google.firebase.firestore.Source
+import com.victormenegate.ninho.aviso.prenderPedidos
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.lerData
 import com.victormenegate.ninho.filhote.Filhote
@@ -14,6 +15,8 @@ import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
+import com.victormenegate.ninho.pedidos.Espera
+import com.victormenegate.ninho.pedidos.oQueEsperaAgora
 import com.victormenegate.ninho.tela.Paleta
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,6 +41,8 @@ data class Retrato(
     val humor: Humor? = null,
     val humorDia: LocalDate? = null,
     val datas: List<Data> = emptyList(),
+    /** Pedidos e vales que esperam por mim: é deles que sai a notificação presa. */
+    val esperando: List<Espera> = emptyList(),
 ) {
     fun hojeEm(agora: Long): LocalDate = java.time.Instant.ofEpochMilli(agora).atZone(ZoneId.of(fuso)).toLocalDate()
 
@@ -71,6 +76,14 @@ data class Retrato(
             versao.value++
         }
 
+        /** Com o app aberto a lista chega ao vivo, antes da próxima releitura. Nenhum widget a mostra. */
+        suspend fun esperam(c: Context, esperando: List<Espera>) = trava.withLock {
+            val atual = ler(c) ?: return@withLock
+            if (atual.esperando != esperando) notas(c).edit(commit = true) {
+                putString("retrato", atual.copy(esperando = esperando).paraTexto())
+            }
+        }
+
         suspend fun esquecer(c: Context) {
             guardar(c, null)
             redesenhar(c)
@@ -100,6 +113,7 @@ data class Retrato(
                     },
                 ),
             )
+            .put("esperando", JSONArray(esperando.map { JSONObject().put("id", it.id).put("tipo", it.tipo.name).put("titulo", it.titulo) }))
             .toString()
 
         private fun deTexto(texto: String): Retrato {
@@ -130,6 +144,13 @@ data class Retrato(
                     val d = datas.getJSONObject(it)
                     Data(d.getString("id"), d.getString("titulo"), LocalDate.parse(d.getString("dia")), d.getBoolean("todoAno"), d.getString("icone"), "")
                 },
+                // A cópia gravada pela versão anterior do app não tem a lista.
+                esperando = o.optJSONArray("esperando")?.let { lista ->
+                    List(lista.length()) {
+                        val e = lista.getJSONObject(it)
+                        Espera(e.getString("id"), Espera.Tipo.valueOf(e.getString("tipo")), e.getString("titulo"))
+                    }
+                }.orEmpty(),
             )
         }
     }
@@ -161,6 +182,7 @@ suspend fun atualizarRetrato(contexto: Context): Boolean {
                 Humor.de(humor?.getString("humor")),
                 humor?.getString("dia")?.let(LocalDate::parse),
                 datas,
+                oQueEsperaAgora(s),
             )
         }
         Retrato.guardar(contexto, retrato) { Nuvem.uid == eu }
@@ -173,5 +195,6 @@ suspend fun atualizarRetrato(contexto: Context): Boolean {
         false
     }
     redesenhar(contexto)
+    prenderPedidos(contexto)
     return deuCerto
 }

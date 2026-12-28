@@ -38,6 +38,7 @@ import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
 import com.victormenegate.ninho.aviso.agendarChamado
 import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
+import com.victormenegate.ninho.aviso.prenderPedidos
 import com.victormenegate.ninho.aviso.recolherAvisos
 import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.desenho.TelaDesenhar
@@ -57,8 +58,9 @@ import com.victormenegate.ninho.loja.TelaLoja
 import com.victormenegate.ninho.nosso.TelaNosso
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.pedidos.Espera
 import com.victormenegate.ninho.pedidos.TelaPedidos
-import com.victormenegate.ninho.pedidos.quantosEsperam
+import com.victormenegate.ninho.pedidos.oQueEspera
 import com.victormenegate.ninho.recados.TelaRecado
 import com.victormenegate.ninho.tela.pecas.ALTURA_DA_BARRA
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
@@ -103,7 +105,9 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
 /** Cada tela cuida do recuo de cima. As abas não precisam do recuo de baixo: a barra já o ocupa. */
 @Composable
 private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()) {
-    val pendentes by aoVivo(s, "pendentes", 0) { quantosEsperam(s) }
+    val contexto = LocalContext.current
+    val esperando by aoVivo<List<Espera>?>(s, "esperando", null) { oQueEspera(s) }
+    LaunchedEffect(esperando) { esperando?.let { prenderPedidos(contexto, it) } }
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
     LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
@@ -129,7 +133,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         nav.atual.temBarra, Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(spring(dampingRatio = .8f, stiffness = 500f)) { it },
         exit = slideOutVertically(tween(120)) { it },
-    ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = pendentes) }
+    ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = esperando.orEmpty().size) }
     FaixaDeNovidade(
         novidade?.takeIf { !nav.atual.mostra(it.rota) }, s.corDoOutro.forte,
         abrir = { nav.abrir(it.rota); Novidades.vista(it) },

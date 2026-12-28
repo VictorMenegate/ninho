@@ -46,7 +46,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val DESENHOS = "desenhos"
-private const val CASAL = "casal"
+internal const val CASAL = "casal"
 
 class Mensageiro : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
@@ -61,14 +61,28 @@ class Mensageiro : FirebaseMessagingService() {
         val dados = message.data
         if (dados["para"] != Nuvem.uid) return
         val tipo = dados["tipo"].orEmpty()
-        if (tipo != "desenho") {
-            fun atualizar() = runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } } == true
-            // A figura do aviso de humor é o próprio humor, que só chega ao aparelho na releitura.
-            if (tipo == "humor" && !aindaTemHumor(this, releu = atualizar())) return
+        fun atualizar() = runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } } == true
+        fun avisar() {
             dados["titulo"]?.let { notificar(this, CASAL, it, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA, tipo = tipo) }
-            if (tipo != "humor") atualizar()
-            return
         }
+        when (tipo) {
+            "desenho" -> chegouDesenho()
+            // A figura do aviso de humor é o próprio humor, que só chega ao aparelho na releitura.
+            "humor" -> if (aindaTemHumor(this, releu = atualizar())) avisar()
+            // O que passou a esperar por mim toca na notificação presa: um aviso à parte diria o mesmo duas vezes.
+            "pedido", "vale" -> {
+                val antes = Retrato.ler(this)?.esperando.orEmpty()
+                atualizar()
+                if (!tocarPresos(this, antes)) avisar()
+            }
+            else -> {
+                avisar()
+                atualizar()
+            }
+        }
+    }
+
+    private fun chegouDesenho() {
         // O processo pode morrer quando este método volta, então a busca acontece aqui dentro.
         val ok = runBlocking {
             withTimeoutOrNull(8_000) {
@@ -125,6 +139,10 @@ fun criarCanais(c: Context) = c.getSystemService(NotificationManager::class.java
     listOf(
         NotificationChannel(DESENHOS, "Desenhos", NotificationManager.IMPORTANCE_HIGH),
         NotificationChannel(CASAL, "Recados e pedidos", NotificationManager.IMPORTANCE_HIGH),
+        NotificationChannel(PRESOS, "Pedidos esperando", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null)
+            enableVibration(false)
+        },
         NotificationChannel(LEMBRETES, "Datas especiais", NotificationManager.IMPORTANCE_DEFAULT),
         // À parte, para quem quiser desligar só este nos ajustes do celular.
         NotificationChannel(CHAMADO, "Filhote chamando", NotificationManager.IMPORTANCE_DEFAULT),
@@ -163,8 +181,7 @@ fun notificar(
         if (canal in DO_OUTRO) Novidades.chegou(Novidade(titulo, texto, rota, imagem ?: selo(c, tipo, retrato, retrato?.corDoOutro ?: Paleta.AZUL)))
         return false
     }
-    val pode = ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
-    if (Build.VERSION.SDK_INT >= 33 && pode != PackageManager.PERMISSION_GRANTED) return false
+    if (!podeAvisar(c)) return false
 
     val retrato = Retrato.ler(c)
     val cor = (if (canal in DO_OUTRO) retrato?.corDoOutro else retrato?.minhaCor) ?: Paleta.AZUL
@@ -189,6 +206,9 @@ fun notificar(
     return true
 }
 
+internal fun podeAvisar(c: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+    ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
 /** A figura do aviso, sobre a cor de quem mandou. */
 internal fun selo(c: Context, tipo: String, retrato: Retrato?, cor: Paleta): Bitmap {
     val lado = 192
@@ -202,13 +222,15 @@ internal fun selo(c: Context, tipo: String, retrato: Retrato?, cor: Paleta): Bit
             c, if (tipo == "recado") Animacao.PARADO else Animacao.FELIZ, retrato?.filhote?.vestindo.orEmpty(), dele,
             segurando = "envelope".takeIf { tipo == "recado" },
         )
-        tela.drawBitmap(filhote, lado / 2f - dele * BOCA.x, lado * .62f - dele * BOCA.y, null)
+        // A boca fica à direita do meio da cabeça: é a cabeça que se centra, e não ela.
+        tela.drawBitmap(filhote, lado * .6f - dele * BOCA.x, lado * .62f - dele * BOCA.y, null)
         return saida
     }
     val figura = when (tipo) {
         "humor" -> retrato?.humorDeHoje(System.currentTimeMillis())?.figura ?: R.drawable.obj_coracao
         LEMBRETES -> R.drawable.obj_calendario
-        else -> R.drawable.obj_ossinho
+        "vale" -> R.drawable.obj_presente
+        else -> R.drawable.obj_lista
     }
     ContextCompat.getDrawable(c, figura)?.apply {
         setBounds(lado / 8, lado / 8, lado * 7 / 8, lado * 7 / 8)

@@ -3,12 +3,14 @@ package com.victormenegate.ninho.pedidos
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
 
 enum class Estado { ABERTO, FEITO, CONFIRMADO }
 
@@ -59,9 +61,26 @@ fun paraVoce(uid: String, pedidos: List<Pedido>, guardados: List<Guardado>) = Pa
     fazer = pedidos.filter { it.para == uid && it.estado == Estado.ABERTO },
 )
 
-/** O número da bolinha vermelha na aba, para quem está em outra tela. */
-fun quantosEsperam(s: Sessao.Juntos): Flow<Int> =
-    combine(pedidosDe(s), guardadosDe(s)) { p, g -> paraVoce(s.uid, p, g).quantos }.distinctUntilChanged()
+/** O que espera por mim fora da tela de pedidos: o número na aba e as linhas da notificação presa. */
+data class Espera(val id: String, val tipo: Tipo, val titulo: String) {
+    enum class Tipo { CUMPRIR, CONFERIR, FAZER, REFAZER }
+}
+
+/** Na mesma ordem da tela. */
+fun ParaVoce.emLinhas(): List<Espera> =
+    cumprir.map { Espera(it.id, Espera.Tipo.CUMPRIR, it.titulo) } +
+        conferir.map { Espera(it.id, Espera.Tipo.CONFERIR, it.titulo) } +
+        fazer.map { Espera(it.id, if (it.devolvido) Espera.Tipo.REFAZER else Espera.Tipo.FAZER, it.titulo) }
+
+fun oQueEspera(s: Sessao.Juntos): Flow<List<Espera>> =
+    combine(pedidosDe(s), guardadosDe(s)) { p, g -> paraVoce(s.uid, p, g).emLinhas() }.distinctUntilChanged()
+
+/** O mesmo, lido uma vez, para quando não há tela aberta. Só do servidor: sem ele, a leitura viria vazia e sem erro. */
+suspend fun oQueEsperaAgora(s: Sessao.Juntos): List<Espera> {
+    suspend fun <T> ler(colecao: String, pendente: Filter, ler: (DocumentSnapshot) -> T?): List<T> =
+        Nuvem.noCasal(s, colecao).where(pendente).get(Source.SERVER).await().documents.sortedByDescending { it.em }.mapNotNull(ler)
+    return paraVoce(s.uid, ler("pedidos", PEDIDO_PENDENTE, ::lerPedido), ler("guardados", VALE_PENDENTE, ::lerGuardado)).emLinhas()
+}
 
 /** Os meus pedidos que a outra pessoa confirmou depois de [vistoAte]: ainda não tiveram festa. */
 fun ganhosDesde(vistoAte: Long, uid: String, pedidos: List<Pedido>): List<Pedido> =
@@ -81,20 +100,24 @@ private fun <T> todos(s: Sessao.Juntos, colecao: String, pendente: Filter, ler: 
     ) { pendentes, recentes -> juntar(pendentes, recentes, { it.id }, { it.em }).mapNotNull(ler) }
 }
 
-fun pedidosDe(s: Sessao.Juntos): Flow<List<Pedido>> =
-    todos(s, "pedidos", Filter.inArray("estado", listOf("aberto", "feito"))) { d ->
-        val estado = Estado.entries.firstOrNull { it.name.equals(d.getString("estado"), ignoreCase = true) }
-        Pedido(
-            d.id,
-            d.getString("de") ?: return@todos null,
-            d.getString("para") ?: return@todos null,
-            d.getString("titulo") ?: return@todos null,
-            d.getLong("ossinhos")?.toInt() ?: return@todos null,
-            estado ?: return@todos null,
-            devolvido = estado == Estado.ABERTO && d.get("feitoEm") != null,
-            confirmadoEm = d.getTimestamp("confirmadoEm")?.toDate()?.time ?: 0,
-        )
-    }
+private val PEDIDO_PENDENTE = Filter.inArray("estado", listOf("aberto", "feito"))
+private val VALE_PENDENTE = Filter.or(Filter.equalTo("usadoEm", null), Filter.equalTo("cumpridoEm", null))
+
+fun pedidosDe(s: Sessao.Juntos): Flow<List<Pedido>> = todos(s, "pedidos", PEDIDO_PENDENTE, ::lerPedido)
+
+private fun lerPedido(d: DocumentSnapshot): Pedido? {
+    val estado = Estado.entries.firstOrNull { it.name.equals(d.getString("estado"), ignoreCase = true) }
+    return Pedido(
+        d.id,
+        d.getString("de") ?: return null,
+        d.getString("para") ?: return null,
+        d.getString("titulo") ?: return null,
+        d.getLong("ossinhos")?.toInt() ?: return null,
+        estado ?: return null,
+        devolvido = estado == Estado.ABERTO && d.get("feitoEm") != null,
+        confirmadoEm = d.getTimestamp("confirmadoEm")?.toDate()?.time ?: 0,
+    )
+}
 
 fun valesDe(s: Sessao.Juntos): Flow<List<Vale>> =
     Nuvem.lista(Nuvem.noCasal(s, "vales").orderBy("em", Query.Direction.DESCENDING).limit(100)).map { docs ->
@@ -108,20 +131,19 @@ fun valesDe(s: Sessao.Juntos): Flow<List<Vale>> =
         }
     }
 
-fun guardadosDe(s: Sessao.Juntos): Flow<List<Guardado>> =
-    todos(s, "guardados", Filter.or(Filter.equalTo("usadoEm", null), Filter.equalTo("cumpridoEm", null))) { d ->
-        Guardado(
-            d.id,
-            d.getString("vale").orEmpty(),
-            d.getString("de") ?: return@todos null,
-            d.getString("para") ?: return@todos null,
-            d.getString("titulo") ?: return@todos null,
-            d.getLong("preco")?.toInt() ?: return@todos null,
-            when {
-                d.get("usadoEm") == null -> Uso.GUARDADO
-                // Sem o campo é vale de antes de existir o cumprir: já está resolvido.
-                d.contains("cumpridoEm") && d.get("cumpridoEm") == null -> Uso.COBRADO
-                else -> Uso.CUMPRIDO
-            },
-        )
-    }
+fun guardadosDe(s: Sessao.Juntos): Flow<List<Guardado>> = todos(s, "guardados", VALE_PENDENTE, ::lerGuardado)
+
+private fun lerGuardado(d: DocumentSnapshot): Guardado? = Guardado(
+    d.id,
+    d.getString("vale").orEmpty(),
+    d.getString("de") ?: return null,
+    d.getString("para") ?: return null,
+    d.getString("titulo") ?: return null,
+    d.getLong("preco")?.toInt() ?: return null,
+    when {
+        d.get("usadoEm") == null -> Uso.GUARDADO
+        // Sem o campo é vale de antes de existir o cumprir: já está resolvido.
+        d.contains("cumpridoEm") && d.get("cumpridoEm") == null -> Uso.COBRADO
+        else -> Uso.CUMPRIDO
+    },
+)

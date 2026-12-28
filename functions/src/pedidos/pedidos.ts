@@ -12,7 +12,9 @@ export type Tamanho = keyof typeof TAMANHOS;
 export type Motivo = 'nao-tem' | 'nao-e-seu' | 'ja-foi' | 'ja-tem';
 
 type Casal = Awaited<ReturnType<typeof meuCasal>>;
-type Recado = { tipo: 'pedido' | 'vale'; titulo: (deNome: string) => string; texto: string };
+type Recado =
+  | { tipo: 'pedido' | 'vale'; titulo: (deNome: string) => string; texto: string }
+  | { tipo: 'retrato' };
 
 const erro = (motivo: Motivo) => new ErroDeRegra<Motivo>(motivo);
 
@@ -30,6 +32,7 @@ async function passo(
   if (!recado) return;
   // O passo já está gravado: um erro aqui faria a pessoa repetir o que deu certo.
   await avisar(casalId, eu.uid, (nome): Aviso => {
+    if (recado.tipo === 'retrato') return recado;
     return { tipo: recado.tipo, titulo: recado.titulo(nome), texto: recado.texto, tela: 'pedidos' };
   }).catch((e) => console.warn('aviso', recado.tipo, e));
 }
@@ -88,16 +91,15 @@ export const confirmarPedido = (db: Firestore, eu: Pessoa, id: string, ok: boole
     return { tipo: 'pedido', titulo: () => `Você ganhou ${ossinhos} ossinhos`, texto };
   });
 
-/** Só quem pediu desiste, e só enquanto o outro não disse que fez. */
-export async function apagarPedido(db: Firestore, eu: Pessoa, id: string) {
-  await db.runTransaction(async (tx) => {
-    const { ref } = await meuCasal(db, tx, eu.uid);
+/** Só quem pediu desiste, e só enquanto o outro não disse que fez. O celular do outro se acerta calado. */
+export const apagarPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
+  passo(db, eu, avisar, async ({ ref }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('de') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'aberto') throw erro('ja-foi');
     tx.delete(p.ref);
+    return { tipo: 'retrato' };
   });
-}
 
 export const comprarVale = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
   passo(db, eu, avisar, async ({ ref, doc }, tx) => {

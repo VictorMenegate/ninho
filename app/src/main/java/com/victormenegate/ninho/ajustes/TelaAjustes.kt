@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.aviso.ligarPresos
+import com.victormenegate.ninho.aviso.prendePedidos
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
@@ -75,6 +77,7 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
     val cores = lembrarTarefa()
     val batismo = lembrarTarefa()
     var aberta by rememberSaveable { mutableStateOf(Aberta.NADA) }
+    var presos by remember { mutableStateOf(prendePedidos(contexto)) }
     // A resposta pode se perder e a troca chegar pelo banco: aí o erro já não é verdade.
     LaunchedEffect(s.minhaCor) { cores.erro = null }
 
@@ -95,6 +98,8 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         sons = Sons.ligados,
         mudo = aparelho.mudo,
         aoLigarSons = { Sons.ligar(contexto, it) },
+        presos = presos,
+        aoLigarPresos = { presos = it; ligarPresos(contexto, it) },
     )
 
     FolhaDaBateria(aparelho)
@@ -141,6 +146,8 @@ fun AjustesConteudo(
     /** O celular está no silencioso ou só vibrando: ligados ou não, os sons não saem. */
     mudo: Boolean = false,
     aoLigarSons: (Boolean) -> Unit = {},
+    presos: Boolean = true,
+    aoLigarPresos: (Boolean) -> Unit = {},
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
     Cabecalho("Ajustes", Modifier.padding(horizontal = 16.dp), aoVoltar)
     Column(
@@ -199,6 +206,7 @@ fun AjustesConteudo(
             }
         }
 
+        if (avisos != Avisos.DESLIGADOS) CartaoDosPresos(presos, aoLigarPresos)
         CartaoDosSons(sons, mudo, aoLigarSons)
 
         BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)

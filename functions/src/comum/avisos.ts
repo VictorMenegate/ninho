@@ -6,7 +6,7 @@ export type Enviar = (m: FidMulticastMessage) => Promise<BatchResponse>;
 
 /**
  * `tela` é o id de uma `Rota` do app. O aparelho mostra `titulo` e `texto` como vierem.
- * O `retrato` não aparece para ninguém: o app só relê o casal e redesenha os widgets.
+ * O `retrato` não aparece para ninguém: o app só relê o casal e acerta os widgets e a notificação presa.
  */
 export type Aviso =
   | { tipo: 'desenho'; desenhoId: string }

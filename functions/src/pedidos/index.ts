@@ -26,7 +26,7 @@ export const confirmarPedido = chamavel((eu, dados) => {
 
 export const apagarPedido = chamavel((eu, dados) => {
   const id = idDe(dados, 'pedido');
-  return pedidos.apagarPedido(getFirestore(), eu, id);
+  return pedidos.apagarPedido(getFirestore(), eu, id, avisar);
 });
 
 export const comprarVale = chamavel((eu, dados) => {
