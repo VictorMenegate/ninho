@@ -63,7 +63,7 @@ internal fun ConteudoDesenho(recebido: Recebido.Atual?, cor: Paleta) = Box(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(ImageProvider(filhote), null, GlanceModifier.size(lado))
                 Spacer(GlanceModifier.height(2.dp))
-                Balao(if (tamanho.width < 170.dp) "Desenha!" else "Desenha pra mim!", cor.forte.face, Color.White, 13)
+                Balao("Desenhar", cor.forte.face, Color.White, 13)
             }
         } else {
             Image(

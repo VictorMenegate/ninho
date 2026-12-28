@@ -68,7 +68,7 @@ class EscondeFotos : Fotos() {
         passar(1_300)
         tocar(jogo.postos.first { it.qual != jogo.dele }.qual)
         denovo("esconde-errado", 350)
-        tela.onNodeWithText("Aqui não!").assertExists()
+        tela.onNodeWithContentDescription("Ele não está aqui").assertExists()
         passar(700)
         denovo("esconde-folhas", 3_000)
         tocar(jogo.dele)

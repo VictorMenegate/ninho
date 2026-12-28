@@ -64,8 +64,8 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
-import com.victormenegate.ninho.filhote.casa.Fala
 import com.victormenegate.ninho.filhote.casa.Festa
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Pensamento
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.contar
@@ -77,6 +77,7 @@ import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.imagem
@@ -152,9 +153,14 @@ internal fun FilhoteNoPalco(
     )
 }
 
-/** O que ele diz ou pensa, logo acima do alto da cabeça, para nunca tapar o rosto. */
+/** O que ele quer ou sente, logo acima do alto da cabeça, para nunca tapar o rosto. */
 @Composable
-internal fun FalaNoPalco(palco: Palco, texto: String) = Pensamento(Fala(texto), null, Modifier.saindoDe(palco.naTela(.57f, ALTO_DELE)))
+internal fun IdeiaNoPalco(palco: Palco, ideia: Ideia) = Pensamento(ideia, null, Modifier.saindoDe(palco.naTela(.57f, ALTO_DELE)))
+
+/** O que deu errado, com palavras: quem conta é o app, e não ele. */
+@Composable
+internal fun AvisoNoPalco(palco: Palco, texto: String) =
+    Box(Modifier.apontando(palco.naTela(.5f, ALTO_DELE))) { Etiqueta(texto, cor = Color.White) }
 
 /** Voltar, o medidor do que está sendo cuidado e os contadores que recebem o prêmio. */
 @Composable

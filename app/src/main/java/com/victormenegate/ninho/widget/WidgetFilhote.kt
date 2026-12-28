@@ -24,12 +24,14 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Papel
@@ -51,7 +53,7 @@ internal fun ConteudoFilhote(retrato: Retrato?, agora: Long) {
     val ele = retrato?.filhote
     val jeito = ele?.jeito(Contrato.de(contexto), agora)
     val farejou = retrato?.farejou(jeito, agora) == true
-    val frase = if (farejou) "Farejei algo!" else jeito?.let(::fraseDoJeito) ?: "Vem me ver!"
+    val ideia = if (farejou) FAREJOU else jeito?.let(::ideiaDoJeito) ?: Ideia(R.drawable.obj_pata, "Ver como ele está")
     val cor = retrato?.minhaCor ?: Paleta.AZUL
 
     val baixo = tamanho.height < 150.dp
@@ -59,19 +61,22 @@ internal fun ConteudoFilhote(retrato: Retrato?, agora: Long) {
     val fundo = cena(
         contexto, ele?.cenario ?: "sala", if (farejou) Animacao.FAREJANDO else animacaoNoWidget(jeito ?: Jeito.FELIZ), ele?.vestindo.orEmpty(),
         tamanho.width.value, tamanho.height.value,
-        emCima = if (baixo) 16f else 34f,
+        emCima = if (baixo) 6f else 14f,
         embaixo = botao.value + 14,
     )
 
     Box(GlanceModifier.fillMaxSize().clickable(abre(Rota.CASA))) {
         Image(
             ImageProvider(fundo),
-            contentDescription = "${ele?.nome ?: "Golden"}. $frase",
+            contentDescription = "${ele?.nome ?: "Golden"}. ${ideia.descricao}",
             modifier = GlanceModifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        Box(GlanceModifier.fillMaxSize().padding(top = if (baixo) 4.dp else 8.dp), contentAlignment = Alignment.TopCenter) {
-            Balao(frase, Papel.face, Papel.texto, if (baixo) 12 else 14)
+        // Ele não fala: só a figura, no canto, para não tapar a cabeça.
+        Box(GlanceModifier.fillMaxSize().padding(if (baixo) 6.dp else 10.dp), contentAlignment = Alignment.TopEnd) {
+            Box(GlanceModifier.redondo(Papel.face, if (baixo) 16 else 22).padding(if (baixo) 5.dp else 7.dp)) {
+                Image(ImageProvider(ideia.figura), null, GlanceModifier.size(if (baixo) 22.dp else 30.dp))
+            }
         }
         Box(GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
             val comTexto = tamanho.width >= 200.dp
@@ -97,6 +102,7 @@ internal fun oQueElePede(jeito: Jeito?, farejou: Boolean = false): Triple<Rota, 
     Jeito.FAMINTO, Jeito.BEM, Jeito.FELIZ, null -> Triple(Rota.COMER, R.drawable.obj_racao, "Comida")
 }
 
+private val FAREJOU = Ideia(R.drawable.obj_pa, "Farejou um tesouro")
 private val CAVAR = Triple(Rota.TESOURO, R.drawable.obj_bau, "Cavar")
 
 class ReceptorDoFilhote : ReceptorDeRetrato() {

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
@@ -15,6 +16,7 @@ import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.altoDele
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.casa.HORIZONTE
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.pedido
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import com.victormenegate.ninho.tela.pecas.sombra
@@ -25,13 +27,13 @@ import kotlin.math.roundToInt
 /** A memória de imagem de um widget é curta. */
 internal const val MAIOR_LADO = 400
 
-fun fraseDoJeito(jeito: Jeito): String = when (jeito) {
-    Jeito.FELIZ -> "Tô feliz!"
-    Jeito.BEM -> "Bora brincar?"
-    Jeito.FAMINTO -> pedido(Necessidade.BARRIGA).texto
-    Jeito.SUJO -> pedido(Necessidade.BANHO).texto
-    Jeito.CARENTE -> pedido(Necessidade.CARINHO).texto
-    Jeito.COM_SONO -> pedido(Necessidade.ENERGIA).texto
+internal fun ideiaDoJeito(jeito: Jeito): Ideia = when (jeito) {
+    Jeito.FELIZ -> Ideia(R.drawable.obj_sol, "Feliz")
+    Jeito.BEM -> Ideia(R.drawable.obj_bolinha, "Quer brincar")
+    Jeito.FAMINTO -> pedido(Necessidade.BARRIGA)
+    Jeito.SUJO -> pedido(Necessidade.BANHO)
+    Jeito.CARENTE -> pedido(Necessidade.CARINHO)
+    Jeito.COM_SONO -> pedido(Necessidade.ENERGIA)
 }
 
 internal fun animacaoNoWidget(jeito: Jeito) = when (jeito) {

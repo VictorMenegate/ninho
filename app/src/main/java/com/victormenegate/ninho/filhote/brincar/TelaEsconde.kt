@@ -76,7 +76,9 @@ import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
+import com.victormenegate.ninho.filhote.casa.Balao
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
@@ -151,6 +153,9 @@ private const val SUSTO_S = .7f
 
 /** Até aqui o salto dele é por trás do esconderijo; daqui em diante, por cima de tudo. */
 private const val PASSA_NA_FRENTE_S = SALTO_S * .42f
+
+private val NAO_ESTA = Ideia(R.drawable.obj_pata, "Ele não está aqui", nao = true)
+private val LATIU = Ideia(R.drawable.obj_pata, "Latido")
 
 /** Do deitar, o pedaço em que ele já está no chão e de olhos abertos. */
 private val ESPIANDO = 0.26f..0.29f
@@ -275,7 +280,6 @@ fun EscondeConteudo(
 
         // ---- esconderijos, do fundo para a frente, com ele atrás do dele ----
         val aprendeu by rememberUpdatedState(aoAprender)
-        val fala = @Composable { p: Posto, texto: String -> Box(Modifier.apontando(jardim.topo(p) - Offset(0f, 8f * densidade.density))) { Balao(texto) } }
         fun procurarEm(p: Posto) {
             val antes = jogo
             val novo = procurar(antes, p.qual)
@@ -320,17 +324,18 @@ fun EscondeConteudo(
         if (noMeio) NoMeio(jardim, postoDele, { jogo }, if (vez == Vez.COMECO) Animacao.PARADO else Animacao.FELIZ, filhote.vestindo)
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
-        // ---- falas ----
+        // ---- letreiros e balões ----
         val auau by remember { derivedStateOf { pista(jogo)?.let { it.tipo == TipoDePista.AU || it.clareza > .6f } == true } }
         val pousou by remember { derivedStateOf { jogo.vez == Vez.ACHOU && jogo.tempo > SALTO_S } }
         val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .98f else CHAO - ALTO_DELE)
         val errou = engano
+        val respiro = Offset(0f, 14f * densidade.density)
         when {
-            vez == Vez.COMECO -> Box(Modifier.apontando(cabeca)) { Balao("Feche os olhos!") }
-            pousou -> Box(Modifier.apontando(cabeca)) { Balao("Achou!") }
-            vez == Vez.FIM -> Box(Modifier.apontando(cabeca)) { Balao("Você me achou!") }
-            errou != null && vez == Vez.PROCURANDO -> fala(errou, "Aqui não!")
-            auau -> fala(postoDele, "Au!")
+            vez == Vez.COMECO -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Feche os olhos!") }
+            pousou -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Achou!") }
+            vez == Vez.FIM -> Box(Modifier.apontando(cabeca - respiro)) { Letreiro("Achou todas!") }
+            errou != null && vez == Vez.PROCURANDO -> Box(Modifier.apontando(jardim.topo(errou))) { Balao(NAO_ESTA) }
+            auau -> Box(Modifier.apontando(jardim.topo(postoDele))) { Balao(LATIU) }
         }
 
         // ---- dica: a mão toca onde a pista apareceu ----

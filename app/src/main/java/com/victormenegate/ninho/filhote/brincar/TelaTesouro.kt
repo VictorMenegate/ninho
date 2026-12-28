@@ -94,7 +94,9 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
+import com.victormenegate.ninho.filhote.casa.Balao
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
@@ -142,6 +144,7 @@ fun TelaTesouro(s: Sessao.Juntos, nav: Navegador) =
 
 private const val TREME_MS = 800L
 private const val APROXIMA_S = .55f
+private val CAVE_AQUI = Ideia(R.drawable.obj_pa, "Achou o lugar")
 
 /** O pedaço da figura do buraco em que se vê o fundo, em frações dela. */
 private val BOCA_DO_BURACO = Rect(Offset(.497f - .235f, .5f - .11f), Size(.47f, .22f))
@@ -387,9 +390,9 @@ private fun Cacada(
         else -> {}
     }
 
-    // ---- fala ----
+    // ---- achou o lugar ----
     val alvo by remember { derivedStateOf { caca().alvo } }
-    if (etapa == EtapaDoTesouro.LATINDO) Box(Modifier.apontando(quintal.chao(alvo) - Offset(0f, u * .1f + lado * .74f))) { Balao("Achei!") }
+    if (etapa == EtapaDoTesouro.LATINDO) Box(Modifier.apontando(quintal.chao(alvo) - Offset(0f, u * .1f + lado * .74f))) { Balao(CAVE_AQUI) }
 
     // ---- prêmio ----
     if (bau != null) PremioDoBau(bau, contrato.item(bau.item.orEmpty()), roupa, quintal, { vestir(it) }, voltar)

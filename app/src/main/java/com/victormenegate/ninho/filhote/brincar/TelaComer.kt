@@ -67,8 +67,10 @@ import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
+import com.victormenegate.ninho.filhote.casa.pedido
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
@@ -137,15 +139,17 @@ fun ComerConteudo(
     // Sem folga, a mola passa um segundo acertando centésimos de pixel antes da primeira mordida.
     val posicao = remember { Animatable(Offset.Zero, Offset.VectorConverter, Offset(4f, 4f)) }
     var tamanho by remember { mutableFloatStateOf(1f) }
-    var fala by remember { mutableStateOf<String?>(null) }
+    var ideia by remember { mutableStateOf<Ideia?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }
     var recusas by remember { mutableIntStateOf(0) }
     val nao = remember { Animatable(0f) }
 
-    LaunchedEffect(tarefa.erro) { tarefa.erro?.let { fala = it } }
-    LaunchedEffect(fala) {
-        if (fala != null) {
+    LaunchedEffect(tarefa.erro) { tarefa.erro?.let { aviso = it } }
+    LaunchedEffect(ideia, aviso) {
+        if (ideia != null || aviso != null) {
             delay(2_400)
-            fala = null
+            ideia = null
+            aviso = null
             tarefa.erro = null
         }
     }
@@ -171,14 +175,15 @@ fun ComerConteudo(
     fun dar(item: Item, de: Offset, boca: Offset) {
         if (tarefa.ocupada) return
         if (estaCheio) {
-            fala = "Tô cheio"
+            ideia = CHEIO
             recusas++
             tremor.performHapticFeedback(HapticFeedbackType.Reject)
             Sons.tocar(Som.NAO)
             return
         }
-        fala = null
-        tarefa.fazer({ when (it) { "sem-comida" -> "Acabou!"; "cheio" -> "Tô cheio"; else -> null } }) {
+        ideia = null
+        aviso = null
+        tarefa.fazer({ when (it) { "sem-comida" -> "Acabou!"; "cheio" -> "Ele está cheio"; else -> null } }) {
             voando = item
             tamanho = 1f
             var serviu = false
@@ -203,9 +208,9 @@ fun ComerConteudo(
                         serviu = true
                         voando = null
                         festa.comemorar(premio, nivel, boca)
-                        fala = DELICIA
+                        ideia = DELICIA
                     } else {
-                        fala = "Sem internet"
+                        aviso = "Sem internet"
                     }
                 }
             } finally {
@@ -286,7 +291,7 @@ fun ComerConteudo(
                 palco,
                 when {
                     comendo || perto -> Animacao.COMENDO
-                    fala == DELICIA -> Animacao.FELIZ
+                    ideia == DELICIA -> Animacao.FELIZ
                     barriga < 30 -> Animacao.TRISTE
                     else -> Animacao.PARADO
                 },
@@ -301,13 +306,14 @@ fun ComerConteudo(
                     scaleY = cresce
                 },
             )
-            val balao = fala ?: when {
+            val pensando = ideia ?: when {
                 comendo || naMao != null || voando != null -> null
-                barriga < 30 -> "Tô com fome"
+                barriga < 30 -> pedido(Necessidade.BARRIGA)
                 estaCheio -> null
-                else -> "Me dá?"
+                else -> QUERENDO
             }
-            if (balao != null) FalaNoPalco(palco, balao)
+            val contado = aviso
+            if (contado != null) AvisoNoPalco(palco, contado) else if (pensando != null) IdeiaNoPalco(palco, pensando)
         },
         frente = {
             CamadaDe(migalhas, Modifier.fillMaxSize())
@@ -330,7 +336,9 @@ fun ComerConteudo(
     )
 }
 
-private const val DELICIA = "Delícia!"
+private val DELICIA = Ideia(R.drawable.obj_coracao, "Gostou")
+private val CHEIO = Ideia(R.drawable.obj_tigela, "Cheio", nao = true)
+private val QUERENDO = Ideia(R.drawable.obj_osso, "Quer comida")
 
 /** O dedo não pode tapar o que carrega. */
 private val ACIMA_DO_DEDO = 46.dp

@@ -75,6 +75,7 @@ import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.minutos
@@ -121,6 +122,7 @@ private enum class Passo(val figura: Int, val nome: String) {
 
 private val AGUA = Color(0xFF52B7F2)
 private val BORDA_DA_BOLHA = Color(0xFF8CC8EE)
+private val CHEIROSO = Ideia(R.drawable.obj_flor, "Cheiroso")
 
 @Composable
 fun BanhoConteudo(
@@ -301,11 +303,9 @@ fun BanhoConteudo(
                 Modifier.offset { IntOffset(palco.canto.x.roundToInt(), palco.canto.y.roundToInt()) }.size(lado)
                     .arrastavel("corpo", aoBaixar = { passar(it, palco) }, aoArrastar = { passar(it, palco) }, aoSoltar = { largar() }),
             )
-            val balao = tarefa.erro.takeIf { !pronto } ?: when {
-                pronto && (premiado || jaCheiroso) -> "Cheirosinho!"
-                else -> null
-            }
-            if (balao != null) FalaNoPalco(palco, balao)
+            val erro = tarefa.erro.takeIf { !pronto }
+            if (erro != null) AvisoNoPalco(palco, erro)
+            else if (pronto && (premiado || jaCheiroso)) IdeiaNoPalco(palco, CHEIROSO)
         },
         frente = { palco ->
             CamadaDe(soltas, Modifier.fillMaxSize())

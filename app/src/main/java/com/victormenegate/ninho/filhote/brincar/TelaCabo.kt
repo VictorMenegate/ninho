@@ -256,15 +256,8 @@ fun CaboConteudo(
         )
         CamadaDe(patio.soltas, Modifier.fillMaxSize())
 
-        val rosnando by remember { derivedStateOf { cabo.rosnando } }
-        val fala = when {
-            vencedor == Vencedor.PESSOA -> "Você ganhou!"
-            vencedor == Vencedor.ELE -> "Ganhei!"
-            rosnando -> "Grrr!"
-            else -> null
-        }
-        if (fala != null) Box(Modifier.fillMaxWidth().offset(y = maxHeight * PE_Y - maxWidth * CAO - 20.dp), Alignment.Center) {
-            Balao(fala)
+        if (vencedor != null) Box(Modifier.fillMaxWidth().offset(y = maxHeight * PE_Y - maxWidth * CAO - 34.dp), Alignment.Center) {
+            Letreiro(if (vencedor == Vencedor.PESSOA) "Você ganhou!" else "Ele ganhou!")
         }
 
         // ---- dica ----

@@ -62,8 +62,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -258,8 +256,6 @@ internal fun PasseioConteudo(
 private fun lembrarEfeitos(soltas: Particulas): (Achado, onde: Offset, dele: Offset) -> Unit {
     val bolinha = pintura(R.drawable.obj_bolinha)
     val coracao = pintura(R.drawable.obj_coracao)
-    val letras = rememberTextMeasurer()
-    val letraDoSplash = MaterialTheme.typography.displaySmall
     val tremor = LocalHapticFeedback.current
     return { tipo, onde, dele ->
         when (tipo) {
@@ -272,21 +268,12 @@ private fun lembrarEfeitos(soltas: Particulas): (Achado, onde: Offset, dele: Off
             Achado.POCA -> {
                 tremor.performHapticFeedback(HapticFeedbackType.LongPress)
                 Sons.tocar(Som.MERGULHO)
-                val pingos = List(16) { Triple(Random.nextFloat() * 2 - 1, .4f + Random.nextFloat(), 3 + Random.nextInt(6)) }
-                val palavra = letras.measure("Splash!", letraDoSplash)
+                val pingos = List(26) { Triple(Random.nextFloat() * 2 - 1, .4f + Random.nextFloat(), 4 + Random.nextInt(8)) }
                 soltas.soltar(800) { t ->
                     for ((rumo, forca, raio) in pingos) drawCircle(
                         LAMA, raio.dp.toPx() * (1 - t * .4f),
                         dele + Offset(rumo * 110.dp.toPx() * t, -(forca * 190 * t - 210 * t * t).dp.toPx()),
                     )
-                    val canto = dele - Offset(palavra.size.width / 2 - 40.dp.toPx(), (210 + 30 * t).dp.toPx())
-                    val some = ((1 - t) * 2).coerceAtMost(1f)
-                    val folga = 14.dp.toPx()
-                    drawRoundRect(
-                        Color.White, canto - Offset(folga, 0f),
-                        Size(palavra.size.width + 2 * folga, palavra.size.height.toFloat()), CornerRadius(palavra.size.height / 2f), alpha = some,
-                    )
-                    drawText(palavra, LAMA, canto, alpha = some)
                 }
             }
             Achado.ESQUILO, Achado.FLOR -> {

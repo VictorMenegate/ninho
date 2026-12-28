@@ -145,7 +145,7 @@ class CasaFotos : Fotos() {
         foto("casa-ensinando", depoisMs = 100) { Casa(ana, filhote(carinho = 20).copy(cenario = "praia"), premio = Premio(10, 5, subiu = true, aprendeu = false)) }
         tela.onNodeWithContentDescription("Carinho, 20 de 100").performTouchInput { click() }
         denovo("casa-ensinando", 1_300)
-        tela.onNodeWithContentDescription("Golden. Quero carinho").performTouchInput { down(center); moveBy(Offset(90f, 0f)); up() }
+        tela.onNodeWithContentDescription("Golden. Quer carinho").performTouchInput { down(center); moveBy(Offset(90f, 0f)); up() }
         denovo("casa-premio", 780)
         denovo("casa-nivel", 2_600)
     }
@@ -153,10 +153,11 @@ class CasaFotos : Fotos() {
     /** Dormir tem espera: enquanto ela dura ele não pede o que ninguém pode dar. */
     @Test fun `com sono e sem poder dormir ele nao pede`() {
         foto("casa-sem-sono") { Casa(ana, filhote(energia = 12).copy(ultimas = mapOf("dormir" to agora - 600_000))) }
-        tela.onNodeWithText("Tô com sono").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Com sono").assertDoesNotExist()
         tela.onNodeWithContentDescription("Energia, 12 de 100").performTouchInput { click() }
         denovo("casa-sem-sono", 600)
         tela.onNodeWithText("Sono em 80\u00A0min").assertExists()
+        tela.onNodeWithContentDescription("Sem sono").assertExists()
         assertEquals(emptyList<Acao>(), cuidados)
     }
 
@@ -206,15 +207,15 @@ class CasaFotos : Fotos() {
         foto("casa-comeco") {
             Casa(ana.copy(ossinhos = 0, sequencia = Sequencia()), ele, desenho = null, data = null, humor = null, contei = false)
         }
-        tela.onNodeWithText("Tem ração?").performTouchInput { click() }
+        tela.onNodeWithContentDescription("Com fome").performTouchInput { click() }
         assertEquals(listOf(Rota.COMER), abertas)
         ele = ele.copy(xp = 3)
         denovo("casa-farejou", 600)
-        tela.onNodeWithText("Farejei algo!").performTouchInput { click() }
+        tela.onNodeWithContentDescription("Farejou um tesouro").performTouchInput { click() }
         assertEquals(listOf(Rota.COMER, Rota.TESOURO), abertas)
         ele = ele.copy(tesouro = Tesouro("2026-12-23", "ana", 5, null))
         tela.mainClock.advanceTimeBy(400)
-        tela.onNodeWithText("Farejei algo!").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Farejou um tesouro").assertDoesNotExist()
     }
 
     /** Em tela baixa o lado dele depende do topo e do pé, que só se medem depois do primeiro quadro. */
@@ -236,9 +237,9 @@ class CasaFotos : Fotos() {
         tela.mainClock.advanceTimeBy(400)
         tela.onNodeWithContentDescription("12 dias seguidos, falta hoje").performTouchInput { click() }
         denovo("casa-fogo-apagado", 400)
-        tela.onNodeWithText("Cuida de mim hoje?").assertExists()
+        tela.onNodeWithText("Falta cuidar hoje").assertExists()
         tela.mainClock.advanceTimeBy(3_000)
-        tela.onNodeWithText("Cuida de mim hoje?").assertDoesNotExist()
+        tela.onNodeWithText("Falta cuidar hoje").assertDoesNotExist()
         s = s.copy(sequencia = Sequencia(13, "2026-12-23"))
         denovo("casa-fogo", 400)
         tela.onNodeWithText("13 dias seguidos!").assertExists()
@@ -271,7 +272,7 @@ class CasaFotos : Fotos() {
     @Test fun fotoEmTelaBaixa() {
         val foto = Cena("praia", emptyMap(), PoseDaFoto.PATA, Enquadre(), Moldura.CORACOES, "Saudade", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
         foto("casa-foto-baixa") { Casa(ana, filhote(), recado = recado.copy(texto = "", foto = foto)) }
-        tela.onNodeWithContentDescription("Foto!").performTouchInput { click() }
+        tela.onNodeWithContentDescription("Trouxe uma foto").performTouchInput { click() }
         tela.mainClock.advanceTimeBy(600)
         Thread.sleep(1_200)
         tela.waitForIdle()

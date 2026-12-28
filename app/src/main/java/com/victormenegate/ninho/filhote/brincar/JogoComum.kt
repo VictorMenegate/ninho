@@ -4,10 +4,12 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -251,14 +254,21 @@ internal fun Pilula(modifier: Modifier = Modifier, conteudo: @Composable RowScop
     content = conteudo,
 )
 
-/** Fala dele, num balão branco. */
+/** O que o jogo conta. Na cor de quem joga, para não parecer fala do filhote, que só mostra figuras. */
 @Composable
-internal fun Balao(texto: String, modifier: Modifier = Modifier) = Text(
-    texto,
-    modifier.clip(CircleShape).background(Color.White).padding(horizontal = 18.dp, vertical = 8.dp),
-    style = MaterialTheme.typography.headlineSmall,
-    color = paleta.tinta,
-)
+internal fun Letreiro(texto: String, modifier: Modifier = Modifier) {
+    val cresce = remember { Animatable(.7f) }
+    LaunchedEffect(Unit) { cresce.animateTo(1f, spring(dampingRatio = .45f, stiffness = 500f)) }
+    Text(
+        texto,
+        modifier.graphicsLayer {
+            scaleX = cresce.value
+            scaleY = cresce.value
+        }.clip(CircleShape).background(Color.White).padding(3.dp).background(paleta.forte.face, CircleShape)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.headlineSmall, color = paleta.forte.texto, maxLines = 1,
+    )
+}
 
 /** Um passo do jogo por quadro, em segundos, nunca maior que [PASSO_MAXIMO]. */
 @Composable

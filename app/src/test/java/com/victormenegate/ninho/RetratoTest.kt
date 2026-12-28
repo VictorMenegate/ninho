@@ -17,7 +17,7 @@ import com.victormenegate.ninho.widget.MAIOR_LADO
 import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.cena
 import com.victormenegate.ninho.widget.farejou
-import com.victormenegate.ninho.widget.fraseDoJeito
+import com.victormenegate.ninho.widget.ideiaDoJeito
 import com.victormenegate.ninho.widget.oQueElePede
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -89,9 +89,9 @@ class RetratoTest {
         assertEquals(Rota.TESOURO, oQueElePede(Jeito.FELIZ, farejou = true).first)
     }
 
-    @Test fun todoJeitoTemFraseCurta() {
-        assertEquals("Tô com fome", fraseDoJeito(Jeito.FAMINTO))
-        for (jeito in Jeito.entries) assertTrue(fraseDoJeito(jeito).length in 1..14)
+    @Test fun cadaJeitoMostraUmaFiguraSua() {
+        assertEquals("Com fome", ideiaDoJeito(Jeito.FAMINTO).descricao)
+        assertEquals(Jeito.entries.size, Jeito.entries.map { ideiaDoJeito(it).figura }.toSet().size)
     }
 
     @Test fun cenaCabeNoLimite() {

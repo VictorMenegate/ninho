@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -157,7 +156,7 @@ fun TruquesConteudo(
     var estavaEmPe by remember { mutableStateOf(false) }
     var petiscoNoAr by remember { mutableStateOf(false) }
     var vez by remember { mutableIntStateOf(0) }
-    var fala by remember { mutableStateOf<String?>(null) }
+    var dita by remember { mutableStateOf<String?>(null) }
     var aprendido by remember { mutableStateOf<Aprendido?>(null) }
     var tocando by remember { mutableStateOf(false) }
     var treinadoEm by remember { mutableStateOf<Long?>(null) }
@@ -184,10 +183,10 @@ fun TruquesConteudo(
             agora = relogio()
         }
     }
-    LaunchedEffect(fala) {
-        if (fala != null) {
+    LaunchedEffect(dita) {
+        if (dita != null) {
             delay(1_800)
-            fala = null
+            dita = null
         }
     }
     LaunchedEffect(vez) {
@@ -195,7 +194,7 @@ fun TruquesConteudo(
         delay(4_500)
         fazendo = null
     }
-    LaunchedEffect(tarefa.erro) { tarefa.erro?.let { fala = it } }
+    LaunchedEffect(tarefa.erro) { tarefa.erro?.let { dita = it } }
     val ocupado = fazendo != null || tarefa.ocupada || petiscoNoAr
     LaunchedEffect(escolhido, ocupado) {
         if (ocupado || !pedeEmPe(escolhido)) return@LaunchedEffect
@@ -205,7 +204,7 @@ fun TruquesConteudo(
     }
 
     fun fazer(id: String, palco: Palco) {
-        fala = if (id == "latir") "Au au!" else null
+        dita = null
         fazendo = id
         estavaEmPe = emPe
         emPe = false
@@ -245,7 +244,7 @@ fun TruquesConteudo(
     }
 
     fun recusar(texto: String) {
-        fala = texto
+        dita = texto
         Sons.tocar(Som.NAO, volume = .7f)
     }
 
@@ -254,7 +253,7 @@ fun TruquesConteudo(
         val feito = contrato.truques.firstOrNull { it.id == id }
         when {
             treinando -> if (id == escolhido) fazer(id!!, palco) else recusar("Quase!")
-            feito == null -> recusar("Hein?")
+            feito == null -> recusar("Tente outro")
             !liberado(feito) -> recusar("No nível ${feito.nivel}")
             !filhote.sabe(feito.id, contrato) -> recusar("Treine ${feito.nome}")
             else -> fazer(feito.id, palco)
@@ -264,7 +263,7 @@ fun TruquesConteudo(
     fun escolher(id: String?) {
         escolhido = id
         emPe = !ocupado && pedeEmPe(id)
-        fala = null
+        dita = null
     }
 
     PalcoDoCuidado(
@@ -279,7 +278,7 @@ fun TruquesConteudo(
                         cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.obj_estrela,
                     )
                 }
-                Placa(filhote, contrato, truque, treinando, fala, descanso = esperaEm(agora)) { entendeu(escolhido, palco) }
+                Placa(filhote, contrato, truque, treinando, dita, descanso = esperaEm(agora)) { entendeu(escolhido, palco) }
             }
         },
         embaixo = {
@@ -326,9 +325,9 @@ private fun Aprendeu(truque: Truque, estrelas: Int, vestindo: Map<Lugar, String>
         Estrelas(acesas, estrelas, 44.dp, Color.White.copy(alpha = .3f))
     }
 
-/** O gesto da vez, ou o que ele tem a dizer, e as estrelas do truque. */
+/** O gesto da vez, ou por que não deu certo, e as estrelas do truque. */
 @Composable
-private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, fala: String?, descanso: Long, aoMostrar: () -> Unit) = Row(
+private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, dita: String?, descanso: Long, aoMostrar: () -> Unit) = Row(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White).heightIn(min = 92.dp)
         .padding(horizontal = 18.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -339,19 +338,18 @@ private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinan
         Modifier.weight(1f),
         horizontalAlignment = if (mostrar) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        // A fala entra no lugar da dica: num balão solto, em tela baixa, ela tapava o rosto dele.
         AnimatedContent(
-            fala,
+            dita,
             transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
-            label = "fala",
-        ) { dita ->
+            label = "dita",
+        ) { agora ->
             Text(
-                dita ?: when {
+                agora ?: when {
                     truque == null -> "Peça um truque"
                     treinando -> DICAS.getValue(truque.id)
                     else -> truque.nome
                 },
-                style = MaterialTheme.typography.titleMedium, color = if (dita != null) paleta.forte.quina else paleta.tinta,
+                style = MaterialTheme.typography.titleMedium, color = if (agora != null) paleta.forte.quina else paleta.tinta,
                 textAlign = if (mostrar) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -430,7 +428,7 @@ private fun poseDo(truque: String) = when (truque) {
     else -> Animacao.PARADO to 0f
 }
 
-/** [pose] nula é o show. [falta] diz o que abre a ficha travada, e [late], que é a de falar. */
+/** [pose] nula é o show. [falta] diz o que abre a ficha travada, e [late], a do latido. */
 @Composable
 private fun Ficha(
     nome: String, pose: ImageBitmap?, escolhida: Boolean, falta: String?, late: Boolean, modifier: Modifier, rodape: @Composable (apagada: Color) -> Unit, aoTocar: () -> Unit,
@@ -457,8 +455,8 @@ private fun Ficha(
                 val forca = if (travada) .38f else 1f
                 if (pose != null) Image(pose, null, quadro, alpha = forca) else Image(pintura(R.drawable.obj_estrela), null, quadro, alpha = forca)
                 if (travada) Cadeado(paleta.tintaFraca, 24.dp)
-                // Sentado e falando são quase a mesma pose.
-                else if (late) Text("Au!", Modifier.align(Alignment.TopEnd).offset(10.dp), style = MaterialTheme.typography.labelMedium, color = tom.texto)
+                // Sentado e latindo são quase a mesma pose.
+                else if (late) Latido(tom.texto, Modifier.align(Alignment.TopEnd))
             }
             Text(
                 nome, style = MaterialTheme.typography.labelMedium,
@@ -469,6 +467,17 @@ private fun Ficha(
         }
     }
 }
+
+/** As ondas do som saindo da boca dele. */
+@Composable
+private fun Latido(cor: Color, modifier: Modifier) = Spacer(
+    modifier.size(20.dp, 26.dp).drawBehind {
+        val traco = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+        for (raio in listOf(8.dp, 15.dp)) raio.toPx().let { r ->
+            drawArc(cor, -62f, 62f, false, Offset(-r, size.height * .8f - r), Size(r * 2, r * 2), style = traco)
+        }
+    },
+)
 
 /** A tela inteira lê o gesto, e risca por onde o dedo passa. [treinando] é o truque da vez, se ele ainda não sabe. */
 @Composable

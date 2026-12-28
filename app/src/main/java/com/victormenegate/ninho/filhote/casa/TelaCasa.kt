@@ -1,7 +1,7 @@
 package com.victormenegate.ninho.filhote.casa
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -78,6 +79,7 @@ import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.recados.lembrarAbertos
 import com.victormenegate.ninho.recados.recados
 import com.victormenegate.ninho.tela.aoVivo
+import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Esperando
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
@@ -146,6 +148,14 @@ private fun diaDe(agora: Long, s: Sessao.Juntos): LocalDate = Instant.ofEpochMil
 private const val HA_POUCO_MS = 3 * 3_600_000L
 private const val SONECA_MS = 4_800L
 
+/** O que o app conta no alto da tela, com palavras. O que é do filhote vai em [ideia], no balão dele. */
+private data class Legenda(
+    val texto: String, @param:DrawableRes val figura: Int? = null, val ideia: Ideia? = null, val doOutro: Boolean = false,
+)
+
+private val SEM_SONO = Ideia(R.drawable.obj_almofada, "Sem sono", nao = true)
+private val LICAO = Legenda("Passe o dedo nele")
+
 /** Quadros por segundo da casa. Ela fica aberta e se mexe sem parar: em 120, respirar só esquentaria o celular. */
 private const val CALMO = 60f
 
@@ -182,17 +192,17 @@ fun CasaConteudo(
     val mimo = lembrarTarefa()
     var dormindo by remember { mutableStateOf(false) }
     var ensinando by remember { mutableStateOf(false) }
-    var dizendo by remember { mutableStateOf<String?>(null) }
+    var contando by remember { mutableStateOf<Legenda?>(null) }
     var brincando by remember { mutableStateOf(false) }
     var lendo by remember { mutableStateOf<Recado?>(null) }
     // Só é lido na hora de comemorar; estado aqui redesenharia a tela à toa.
     val meioDele = remember { arrayOf(Offset.Unspecified) }
 
-    LaunchedEffect(sono.erro) { sono.erro?.let { dizendo = it } }
-    LaunchedEffect(dizendo) {
-        if (dizendo != null) {
+    LaunchedEffect(sono.erro) { sono.erro?.let { contando = Legenda(it, ideia = SEM_SONO.takeIf { _ -> it == ACORDADO }) } }
+    LaunchedEffect(contando) {
+        if (contando != null) {
             delay(2_600)
-            dizendo = null
+            contando = null
             sono.erro = null
         }
     }
@@ -201,7 +211,7 @@ fun CasaConteudo(
     LaunchedEffect(s.sequencia.ultimoDia) {
         if (s.sequencia.ultimoDia == diaVisto) return@LaunchedEffect
         diaVisto = s.sequencia.ultimoDia
-        if (acesa) dizendo = falaDosDias(dias, true)
+        if (acesa) contando = Legenda(contaDosDias(dias, true), R.drawable.obj_fogo)
     }
     LaunchedEffect(ensinando) {
         if (ensinando) {
@@ -213,11 +223,12 @@ fun CasaConteudo(
     fun dormir() {
         val espera = filhote.esperaMs(Acao.DORMIR, contrato, agora)
         if (espera > 0) {
-            dizendo = if (quanto.getValue(Necessidade.ENERGIA) < POUCO) "Sono em ${minutos(espera)}" else "Tô sem sono"
+            contando = if (quanto.getValue(Necessidade.ENERGIA) < POUCO) Legenda("Sono em ${minutos(espera)}", R.drawable.obj_almofada, SEM_SONO)
+            else Legenda(ACORDADO, ideia = SEM_SONO)
             Sons.tocar(Som.NAO)
             return
         }
-        sono.fazer({ if (it == "muito-cedo") "Tô sem sono" else null }) {
+        sono.fazer({ if (it == "muito-cedo") ACORDADO else null }) {
             dormindo = true
             try {
                 val premio = coroutineScope {
@@ -226,7 +237,7 @@ fun CasaConteudo(
                     pedido.await()
                 }
                 dormindo = false
-                if (premio != null) festa.comemorar(premio, nivel, meioDele[0]) else dizendo = "Sem internet"
+                if (premio != null) festa.comemorar(premio, nivel, meioDele[0]) else contando = Legenda("Sem internet")
             } finally {
                 dormindo = false
             }
@@ -295,7 +306,7 @@ fun CasaConteudo(
     val deDia = Modifier.graphicsLayer { alpha = 1 - noite }
     FilhoteVivo(
         animacaoDo(filhote.jeito(contrato, agora)),
-        descricao = filhote.nome + (pior?.let { ". " + pedido(it).texto } ?: ""),
+        descricao = filhote.nome + (pior?.let { ". " + pedido(it).descricao } ?: ""),
         Modifier.offset((maxWidth - lado) / 2, alto).size(lado).onGloballyPositioned { meioDele[0] = it.boundsInRoot().center },
         filhote.vestindo,
         dormindo = dormindo,
@@ -322,28 +333,24 @@ fun CasaConteudo(
     )
     // No alto da cabeça, do lado de fora do chapéu.
     val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .2f).toPx()) }
-    val fala = when {
-        dizendo != null -> Fala(dizendo.orEmpty())
-        ensinando -> Fala("Passe o dedo")
-        recado != null -> Fala(if (recado.foto != null) "Foto!" else "Recado!", R.drawable.obj_envelope)
-        pior != null -> pedido(pior)
-        chama != null -> Fala("Tem ração?", chama.figura)
-        temTesouro -> Fala("Farejei algo!", R.drawable.obj_pa)
+    val ideia = contando?.ideia ?: when {
+        ensinando -> pedido(Necessidade.CARINHO)
+        recado != null -> if (recado.foto != null) Ideia(R.drawable.obj_camera, "Trouxe uma foto") else Ideia(R.drawable.obj_envelope, "Trouxe um recado")
+        chama != null -> pedido(chama)
+        temTesouro -> Ideia(R.drawable.obj_pa, "Farejou um tesouro")
         else -> null
     }
     AnimatedContent(
-        fala,
+        ideia,
         Modifier.saindoDe(nuca).then(deDia),
         transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .9f)) togetherWith fadeOut(tween(90)) },
         contentAlignment = Alignment.BottomStart,
         label = "pensamento",
-    ) { f ->
-        if (f != null) Pensamento(
-            f,
-            curto = baixa || soFigura,
-            largura = 104.dp,
+    ) { i ->
+        if (i != null) Pensamento(
+            i,
             aoTocar = when {
-                f.figura == null -> null
+                contando?.ideia != null || ensinando -> null
                 recado != null -> { { lendo = recado; aoLerRecado(recado) } }
                 chama != null -> { { atender(chama) } }
                 temTesouro -> { { abrir(Rota.TESOURO) } }
@@ -352,23 +359,26 @@ fun CasaConteudo(
         )
     }
 
-    val doOutro = filhote.ultimo?.takeIf { it.uid == s.outroUid && agora - it.em < HA_POUCO_MS }?.let { oQueFez(it.acao) }
-    AnimatedVisibility(
-        doOutro != null && cabeEtiqueta,
+    val doOutro = filhote.ultimo?.takeIf { cabeEtiqueta && it.uid == s.outroUid && agora - it.em < HA_POUCO_MS }
+        ?.let { oQueFez(it.acao) }?.let { (fez, figura) -> Legenda("${s.outroNome} $fez", figura, doOutro = true) }
+    AnimatedContent(
+        contando ?: LICAO.takeIf { ensinando } ?: doOutro,
         Modifier.align(Alignment.TopCenter).offset(y = alturaDoTopo + 2.dp).then(deDia),
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut(),
-    ) {
-        if (doOutro != null) Etiqueta(
-            "${s.outroNome} ${doOutro.first}",
-            cor = s.corDoOutro.macio, corDoTexto = s.corDoOutro.tinta, icone = doOutro.second,
+        transitionSpec = { (fadeIn() + slideInVertically { -it }) togetherWith fadeOut(tween(120)) },
+        contentAlignment = Alignment.TopCenter,
+        label = "legenda",
+    ) { dita ->
+        if (dita != null) Etiqueta(
+            dita.texto, icone = dita.figura,
+            cor = if (dita.doOutro) s.corDoOutro.macio else Color.White,
+            corDoTexto = if (dita.doOutro) s.corDoOutro.tinta else paleta.tinta,
         )
     }
 
     Topo(
         filhote.nome, nivel, filhote.progresso(contrato), s.ossinhos,
         dias, acesa, festa, abrir,
-        aoTocarNoFogo = { dizendo = falaDosDias(dias, acesa) },
+        aoTocarNoFogo = { contando = Legenda(contaDosDias(dias, acesa), R.drawable.obj_fogo) },
         Modifier.align(Alignment.TopCenter).onSizeChanged { medidaDoTopo = with(densidade) { it.height.toDp().value } }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).then(deDia),
     )
@@ -403,6 +413,8 @@ fun CasaConteudo(
         Brincadeiras(filhote, contrato, agora, temTesouro) { brincando = false; abrir(it) }
     }
 }
+
+private const val ACORDADO = "Ele está sem sono"
 
 /** De 86% a 100% até o nível 8: dá para ver que ele cresceu, e ele nunca some na tela. */
 internal fun tamanhoNoNivel(nivel: Int): Float = .86f + .14f * ((nivel - 1) / 7f).coerceIn(0f, 1f)

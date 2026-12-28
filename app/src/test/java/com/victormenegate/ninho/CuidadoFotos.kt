@@ -68,7 +68,7 @@ class CuidadoFotos : Fotos() {
         // Sem isto o que mudou no toque não é avisado com o relógio parado.
         tela.waitForIdle()
         denovo("comer-depois", 2_300)
-        tela.onNodeWithText("Delícia!").assertExists()
+        no("Gostou").assertExists()
         assertEquals(listOf("cenoura", "racao"), comidas)
         no("Bolo, comprar na loja").performTouchInput { click() }
         assertEquals(listOf("bolo"), lojas)
@@ -98,7 +98,7 @@ class CuidadoFotos : Fotos() {
         no("Ração, à vontade").performTouchInput { click() }
         tela.waitForIdle()
         denovo("comer-cheio", 250)
-        tela.onNodeWithText("Tô cheio").assertExists()
+        no("Cheio").assertExists()
         assertEquals(emptyList<String>(), comidas)
     }
 
@@ -132,7 +132,7 @@ class CuidadoFotos : Fotos() {
         tocarEnquantoHouver("Esponja")
         tocarEnquantoHouver("Chuveiro")
         denovo("banho-ja-dado", 3_500)
-        tela.onNodeWithText("Cheirosinho!").assertExists()
+        no("Cheiroso").assertExists()
         tela.onNodeWithText("Voltar").assertExists()
         tela.onNodeWithText("De novo").assertDoesNotExist()
     }
