@@ -100,8 +100,10 @@ class EntradaFotos : Fotos() {
         desenhar("desenhar", ana, Rascunho().apply { colar(desenho(-1, 0xFF2F6BFF).tracos) }, desenhos[0])
         tela.onNodeWithText("Mandar pra Beto").performClick()
         denovo("desenhar-dobrando", 420)
-        denovo("desenhar-levando", 1_300)
-        denovo("desenhar-foi", 2_200)
+        denovo("desenhar-levando", 1_450)
+        denovo("desenhar-entregue", 1_120)
+        denovo("desenhar-voltando", 850)
+        denovo("desenhar-foi", 1_000)
     }
 
     @Test fun desenharVazioRoxo() = desenhar("desenhar-vazio-roxo", beto, Rascunho().apply { pegarCarimbo(Carimbo.PATA) })

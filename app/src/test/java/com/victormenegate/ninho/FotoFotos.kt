@@ -95,8 +95,9 @@ class FotoFotos : Fotos() {
         semRede = true
         tela.onNodeWithText("Mandar pra Beto").performClick()
         denovo("foto-dobrando", 260)
-        denovo("foto-na-boca", 1_050)
-        tela.mainClock.advanceTimeBy(4_000)
+        denovo("foto-na-boca", 850)
+        denovo("foto-voltou-com-ela", 2_300)
+        tela.mainClock.advanceTimeBy(2_000)
         tela.onNodeWithText("Sem internet. Tente de novo.").assertExists()
         semRede = false
         tela.onNodeWithText("Mandar pra Beto").performClick()

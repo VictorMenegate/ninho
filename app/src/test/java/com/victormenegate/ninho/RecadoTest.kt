@@ -56,7 +56,7 @@ class RecadoTest : Fotos() {
         repeat(2) {
             tela.mainClock.advanceTimeBy(300)
             tela.onNodeWithText("Mandar").performClick()
-            tela.mainClock.advanceTimeBy(4_000)
+            tela.mainClock.advanceTimeBy(5_000)
         }
         assertEquals(2, mandados.size)
         assertEquals(mandados[0], mandados[1])
@@ -86,7 +86,7 @@ class RecadoTest : Fotos() {
         }
         fun mandar() {
             tela.onNodeWithText("Mandar").performClick()
-            esperar(4_000)
+            esperar(5_000)
         }
         mandar()
         sairEVoltar()

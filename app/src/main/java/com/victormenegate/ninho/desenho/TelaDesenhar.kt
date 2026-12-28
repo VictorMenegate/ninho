@@ -171,7 +171,7 @@ fun DesenharConteudo(
                 }
             }
         } else {
-            Entrega(desenho, s, vestindo, chegou, aoDesenharOutro = { indo = null }, aoSair = aoVoltar)
+            EntregaDoDesenho(desenho, s, vestindo, chegou, aoDesenharOutro = { indo = null }, aoSair = aoVoltar)
         }
     }
 }

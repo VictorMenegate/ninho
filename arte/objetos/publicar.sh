@@ -5,7 +5,7 @@ destino=$(git rev-parse --show-toplevel)/app/src/main/res/drawable-nodpi
 for png in "$1"/*.png; do
   nome=$(basename "$png" .png)
   case $nome in
-    arvore | balde | bau | bau_aberto | buraco | casinha | moita) lado=480 ;; # Aparecem grandes no jogo.
+    arvore | balde | bau | bau_aberto | buraco | casinha | correio_azul | correio_roxo | moita) lado=480 ;; # Aparecem grandes no jogo.
     *) lado=320 ;;
   esac
   magick "$png" -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \

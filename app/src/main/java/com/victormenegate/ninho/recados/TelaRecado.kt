@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.recados
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -224,7 +225,11 @@ fun RecadoConteudo(
             aoFechar = { lendo = null },
         )
     }
-    levando?.let { CenaDaEntrega(vestindo, entrega) { Dobravel(s, it) } }
+    levando?.let {
+        // Enquanto ele leva, voltar não faz nada.
+        BackHandler {}
+        CenaDaEntrega(s, vestindo, entrega) { Dobravel(s, it) }
+    }
 }
 
 /** O bilhete escrito, no começo da entrega. */

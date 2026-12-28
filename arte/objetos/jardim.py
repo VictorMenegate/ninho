@@ -88,6 +88,40 @@ def passarinho():
     return mover(corpo + barriga + bico + olhos + asas + rabo + topete, giro=(0, -6, 16))
 
 
+def _correio(cor, porta):
+    """Onde ele deixa o que leva. A letra de quem recebe é do app: a porta fica lisa."""
+    def arco(r, alto):
+        return np.array([(-r, 0), (r, 0), (r, alto)] + [(r * math.cos(t), alto + r * math.sin(t)) for t in np.linspace(.08, pi - .08, 28)] + [(-r, alto)])
+
+    p = mover(placa(arredondar(arco(.86, .62), .1, 4), 1.7, .09, cor), (0, .25, 0))
+    p += mover(placa(arredondar(arco(.76, .56), .08, 4), .12, .05, porta), (0, -.68, .05))
+    p += mover(tubo([(x, 0, z) for x, z in arredondar(arco(.8, .58), .08, 4)], .07, cor, fechado=True), (0, -.7, .03))
+    # A fresta por onde entra a carta, e o puxador embaixo.
+    p += mover(placa(retangulo(.94, .13, .06), .05, .015, NOITE), (0, -.76, 1.08)) + esfera((0, -.82, .16), (.1, .08, .1), MEL)
+    p += caixa((.99, -.05, .98), (.08, .12, .86), .035, BRANCO) + caixa((1.02, -.3, 1.26), (.08, .5, .32), .035, CORAL)
+    p += caixa((0, .25, -.1), (1.2, 1.2, .16), .06, "FFF6EC") + caixa((0, .25, -.98), (.32, .32, 1.8), .07, "FFF6EC")
+    for x, y, tam in ((-.42, -.1, 1.0), (.38, -.16, .82), (.05, -.3, .66), (-.1, .5, .9)):
+        for i in range(5):
+            a = i * 2 * pi / 5 + x
+            ponta = (x + .3 * tam * math.cos(a), y + .2 * tam * math.sin(a), -1.86 + .62 * tam * (1 - .12 * (i % 2)))
+            p += tubo(curva([(x, y, -1.9), (x + .1 * math.cos(a), y + .07 * math.sin(a), -1.86 + .34 * tam), ponta], 8), np.linspace(.085, .03, 17) * tam, "3DAE67")
+    for x, y, z, tom in ((-.56, -.3, -1.42, ROSA), (.5, -.36, -1.56, BRANCO)):
+        p += tubo([(x * .9, y, -1.9), (x, y, z)], .03, "2F9E55")
+        for i in range(5):
+            a = i * 2 * pi / 5
+            p += esfera((x + .13 * math.sin(a), y - .02, z + .13 * math.cos(a)), (.1, .06, .1), tom)
+        p += esfera((x, y - .07, z), (.08, .06, .08), MEL)
+    return mover(p, giro=(0, 0, 9))
+
+
+def correio_azul():
+    return _correio("2F6BFF", "5C8DFF")
+
+
+def correio_roxo():
+    return _correio("8344EE", "A06BFA")
+
+
 def _tampa():
     """Meio cano deitado em x, com a dobradiça em y = z = 0 e a frente em y = -1,4."""
     def meia_lua(r):
@@ -194,4 +228,5 @@ def xis():
 
 
 OBJETOS = dict(moita=moita, casinha=casinha, arvore=arvore, balde=balde, passarinho=passarinho, bau=bau, bau_aberto=bau_aberto, pa=pa, pazinha=pazinha,
-               buraco=buraco, xis=xis)
+               buraco=buraco, xis=xis,
+               correio_azul=correio_azul, correio_roxo=correio_roxo)

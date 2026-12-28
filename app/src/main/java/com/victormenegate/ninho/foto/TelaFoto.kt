@@ -400,7 +400,7 @@ private fun Pronta(
     val entrega = remember { Entrega() }
     val tremor = LocalHapticFeedback.current
     BackHandler(onBack = aoFechar)
-    RelogioClaro()
+    RelogioClaro(!levando)
     LaunchedEffect(foto) {
         launch { cai.animateTo(1f, spring(dampingRatio = .62f, stiffness = 130f)) }
         launch { revela.animateTo(1f, tween(1_700, delayMillis = 350, easing = LinearEasing)) }
@@ -477,7 +477,9 @@ private fun Pronta(
     }
 
     AnimatedVisibility(levando, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
-        CenaDaEntrega(foto.cena.vestindo, entrega) {
+        // Enquanto ele leva, voltar não faz nada.
+        BackHandler {}
+        CenaDaEntrega(s, foto.cena.vestindo, entrega) {
             Image(imagem, null, Modifier.size(150.dp, 150.dp * ALTURA / LARGURA).shadow(10.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp)))
         }
     }
