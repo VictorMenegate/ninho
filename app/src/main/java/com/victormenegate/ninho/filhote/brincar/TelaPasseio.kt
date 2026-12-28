@@ -129,7 +129,7 @@ fun TelaPasseio(s: Sessao.Juntos, nav: Navegador) {
 private val CEU = Color(0xFF4FB2F7)
 
 /** Onde a lama pega: barriga e pernas, nunca o rosto. */
-private val RESPINGOS = listOf(Triple(.3f, .66f, .042f), Triple(.5f, .7f, .05f), Triple(.4f, .8f, .032f))
+private val RESPINGOS = listOf(Triple(.33f, .69f, .036f), Triple(.5f, .71f, .042f), Triple(.34f, .81f, .028f))
 
 @Composable
 internal fun PasseioConteudo(

@@ -70,7 +70,9 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.ALTO_DELE
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
@@ -251,7 +253,7 @@ fun EscondeConteudo(
                 Sons.tocar(Som.LATIDO, volume = .8f)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 patio.soltas.poeira(jardim.meio, 1.3f)
-                patio.atras.explosao(jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * (CHAO - .33f)), jardim.base * CAO_NO_MEIO * .2f, coracao, estrela)
+                patio.atras.explosao(jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * (CHAO - CABECA_DELE)), jardim.base * CAO_NO_MEIO * .2f, coracao, estrela)
             }
             if (novo.vez == Vez.FIM && antes.vez != Vez.FIM) patio.premiar()
         }
@@ -320,7 +322,7 @@ fun EscondeConteudo(
         // ---- falas ----
         val auau by remember { derivedStateOf { pista(jogo)?.let { it.tipo == TipoDePista.AU || it.clareza > .6f } == true } }
         val pousou by remember { derivedStateOf { jogo.vez == Vez.ACHOU && jogo.tempo > SALTO_S } }
-        val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .96f else .84f)
+        val cabeca = jardim.meio - Offset(0f, jardim.base * CAO_NO_MEIO * if (Lugar.CABECA in filhote.vestindo) .98f else CHAO - ALTO_DELE)
         val errou = engano
         when {
             vez == Vez.COMECO -> Box(Modifier.apontando(cabeca)) { Balao("Feche os olhos!") }
@@ -422,13 +424,13 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
         val f = suave(dica.forca)
         return when {
             mostra == Parte.RABO -> {
-                val sai = (.37f - (.14f + .02f * dica.clareza) * f) * lado
+                val sai = (.37f - (.13f + .02f * dica.clareza) * f) * lado
                 Offset(beira - sentido * sai - lado / 2, chao - lado * (CHAO - t.desce))
             }
-            porCima -> Offset(quadro.left + quadro.width * t.meio - lado * .47f, topo - lado * (.1f + (.2f + .15f * dica.clareza) * f) + lado * .02f)
-            // Deitado ele vai até 87% do quadro. O focinho aponta para a direita: para a esquerda, sai espelhado.
+            porCima -> Offset(quadro.left + quadro.width * t.meio - lado * .47f, topo - lado * (ALTO_DELE + (.2f + .15f * dica.clareza) * f))
+            // Deitado ele vai até 82% do quadro. O focinho aponta para a direita: para a esquerda, sai espelhado.
             else -> Offset(
-                beira - lado / 2 - sentido * lado * (.39f - (.42f + t.sai + .1f * dica.clareza) * f),
+                beira - lado / 2 - sentido * lado * (.34f - (.42f + t.sai + .1f * dica.clareza) * f),
                 chao - quadro.height * t.recua - lado * CHAO,
             )
         }
@@ -438,11 +440,11 @@ private fun Escondido(jardim: Jardim, p: Posto, jogo: () -> Esconde, relogio: ()
         Modifier.fillMaxSize().drawWithContent {
             if (jogo().vez == Vez.ACHOU) return@drawWithContent drawContent()
             if (mostra == Parte.RABO) {
-                // De perfil, o rabo vai de 13% a 30% do quadro e fica acima de 66%; dali em diante já é ele.
+                // De perfil, o rabo vai de 14% a 26% do quadro e fica acima de 67%; dali em diante já é ele.
                 val c = canto()
-                val raiz = c.x + lado * (.5f + sentido * .2f)
+                val raiz = c.x + lado * (.5f + sentido * .24f)
                 return@drawWithContent clipRect(
-                    left = if (sentido > 0) raiz else 0f, right = if (sentido > 0) size.width else raiz, bottom = c.y + lado * .66f,
+                    left = if (sentido > 0) raiz else 0f, right = if (sentido > 0) size.width else raiz, bottom = c.y + lado * .67f,
                 ) { this@drawWithContent.drawContent() }
             }
             val dentro = lado * .06f

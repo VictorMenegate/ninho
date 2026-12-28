@@ -39,6 +39,7 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
@@ -133,7 +134,7 @@ fun BolinhaConteudo(
                     tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                     val rodada = novo.buscas % BUSCAS_DA_RODADA == 0
                     Sons.tocar(if (rodada) Som.CERTO else Som.AU, volume = .7f)
-                    val cabeca = tela.projetar(novo.caoX, novo.caoZ, CAO * (CHAO - .33f))
+                    val cabeca = tela.projetar(novo.caoX, novo.caoZ, CAO * (CHAO - CABECA_DELE))
                     patio.atras.explosao(cabeca, tela.width * CAO * escalaEm(novo.caoZ) * .2f, *if (rodada) arrayOf(estrela, coracao) else arrayOf(coracao))
                     if (rodada) patio.premiar()
                 }

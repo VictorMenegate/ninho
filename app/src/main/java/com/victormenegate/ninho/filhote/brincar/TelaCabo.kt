@@ -61,6 +61,7 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CABECA_DELE
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.PontoDaBoca
@@ -179,7 +180,7 @@ fun CaboConteudo(
                 val dele = novo.vencedor == Vencedor.ELE
                 Sons.tocar(if (dele) Som.LATIDO else Som.CERTO, volume = .8f)
                 if (!dele) patio.soltas.poeira(tela.ponto(.46f, PE_Y), 1.6f)
-                patio.atras.explosao(peDele() - Offset(0f, tela.width * CAO * (CHAO - .33f)), tela.width * CAO * .2f, if (dele) estrela else coracao)
+                patio.atras.explosao(peDele() - Offset(0f, tela.width * CAO * (CHAO - CABECA_DELE)), tela.width * CAO * .2f, if (dele) estrela else coracao)
             }
         }
 

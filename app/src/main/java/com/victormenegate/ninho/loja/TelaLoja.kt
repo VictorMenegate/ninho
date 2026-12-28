@@ -269,7 +269,7 @@ private fun Palco(
 ) = BoxWithConstraints(modifier.clip(RoundedCornerShape(30.dp)).background(paleta.macio).granulado().clipToBounds()) {
     val pe = maxHeight - 20.dp
     // Sobra em cima para o chapéu, que passa do quadro dele, e para o pulo.
-    val lado = min(pe / (CHAO + .09f), maxWidth)
+    val lado = min(pe / (CHAO + .06f), maxWidth)
     Cenario(imagem(figura("cenario_" + cenarioNoPalco(prova, filhote))), pe + 20.dp, Modifier.matchParentSize())
     Spacer(
         Modifier.fillMaxSize().drawBehind {

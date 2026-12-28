@@ -77,6 +77,6 @@ fun Modifier.chamarOlhar(olhar: Olhar): Modifier = onGloballyPositioned { olhar.
 /** No próprio filhote: diz onde ficam os olhos. */
 internal fun Modifier.donoDoOlhar(olhar: Olhar): Modifier = onGloballyPositioned {
     val lado = it.size.toSize()
-    olhar.meio = it.positionInRoot() + Offset(lado.width * .53f, lado.height * .27f)
+    olhar.meio = it.positionInRoot() + Offset(lado.width * .494f, lado.height * .305f)
     olhar.alcance = lado.width * .45f
 }

@@ -249,24 +249,29 @@ private val deitar = Encenacao(2.6f, false, { t -> if (t in .14f..<.86f) Corpo.D
     if (t in .3f..<.7f) olhos("contente")
 }
 
-/** Altura do meio do corpo deitado, contada do chão. */
-private const val MEIO_DEITADO = 118f
+/** Altura do meio dele deitado, contada do chão: é em volta daí que ele rola. */
+private const val MEIO_DEITADO = 190f
 
-/** Do meio do corpo deitado até o alto da cabeça: é o que encosta no chão de barriga para cima. */
-private const val CABECA_DEITADO = 226f
+/** Do meio dele deitado até o alto da cabeça, que encosta no chão de barriga para cima, e até o lado do corpo. */
+private const val CABECA_DEITADO = 256f
+private const val LADO_DEITADO = 225f
 
 private val rolar = Encenacao(2.2f, false, { t -> if (t in .12f..<.88f) Corpo.DEITADO else Corpo.FRENTE }) { t ->
     val giro = rampa(t, .2f, .78f)
     esmagar(.24f * janela(t, .02f, .24f, .1f) + .2f * janela(t, .76f, .98f, .1f))
-    // Ele gira em volta do meio do corpo, encolhido, e sobe o bastante para nunca entrar no chão.
+    // Ele gira encolhido e sobe o bastante para não entrar no chão: embaixo é quadrado, na cabeça é redondo.
     val r = giro * 2 * PI
     val encolhe = 1 - .3f * abs(sin(r)).toFloat()
     this["tudo"].sx *= encolhe
-    val alto = hypot(260 * encolhe * sin(r), (if (cos(r) > 0) MEIO_DEITADO else CABECA_DEITADO) * cos(r))
+    val lado = LADO_DEITADO * encolhe * abs(sin(r))
+    val alto = if (cos(r) > 0) lado + MEIO_DEITADO * cos(r) else hypot(lado, CABECA_DEITADO * cos(r))
     this["tudo"].graus = 360 * giro
     this["tudo"].x = (-MEIO_DEITADO * sin(r)).toFloat()
     this["tudo"].y = (MEIO_DEITADO * cos(r) - alto).toFloat()
-    orelhas(30 * onda(giro, 1))
+    // O rabo recolhe, e a orelha de baixo dobra para dentro em vez de atravessar o chão.
+    this["rabo"].graus = 72 * janela(giro, 0f, 1f, .1f)
+    this["orelha_e"].graus = 30 * onda(giro)
+    this["orelha_d"].graus = 15 * onda(giro)
     if (t in .16f..<.84f) olhos("contente")
 }
 
@@ -314,9 +319,9 @@ private val farejando = Encenacao(.9f, true, { Corpo.PERFIL }) { t ->
         this[perna].graus = -10 + 20 * onda(t, 1, atraso)
         this["${perna}_canela"].graus = 14 * max(0f, onda(t, 1, atraso + .25f))
     }
-    this["cabeca"].x = 44 + 5 * onda(t)
-    this["cabeca"].y = 190 + 4 * onda(t, 3)
-    this["cabeca"].graus = 14 + 2.5f * onda(t, 3, .2f)
+    this["cabeca"].x = 6 + 5 * onda(t)
+    this["cabeca"].y = 196 + 4 * onda(t, 3)
+    this["cabeca"].graus = 17 + 2.5f * onda(t, 3, .2f)
     this["rosto"].y = 5 + 2.5f * onda(t, 6)
     fecharBoca(1f)
     for (l in listOf("e", "d")) this["pupila_$l"].y = 9f

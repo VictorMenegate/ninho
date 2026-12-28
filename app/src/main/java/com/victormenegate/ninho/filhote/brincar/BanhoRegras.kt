@@ -3,16 +3,16 @@ package com.victormenegate.ninho.filhote.brincar
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
-/** O corpo dele em quadradinhos, em frações do quadro. A espuma é o conjunto dos quadradinhos cobertos. */
-internal val CORPO: List<Offset> = buildList {
-    val colunas = 8
-    val linhas = 9
-    for (l in 0 until linhas) for (c in 0 until colunas) {
-        val x = (c + .5f) / colunas * 2 - 1
-        val y = (l + .5f) / linhas * 2 - 1
-        if (x * x + y * y <= 1.05f) add(Offset(.5f + x * .28f, .54f + y * .36f))
-    }
+/** De onde a onde ele vai, de cima para baixo: cabeça larga, pescoço fino, patas abertas. */
+private val CONTORNO = listOf(.4f..0.62f, .3f..0.7f, .25f..0.69f, .28f..0.63f, .35f..0.63f, .36f..0.66f, .35f..0.67f, .3f..0.69f, .22f..0.71f)
+
+/** O corpo dele em pontos, em frações do quadro. A espuma é o conjunto dos pontos cobertos. */
+internal val CORPO: List<Offset> = CONTORNO.flatMapIndexed { linha, faixa ->
+    val largura = faixa.endInclusive - faixa.start
+    val colunas = (largura / .065f).roundToInt()
+    (0..colunas).map { Offset(faixa.start + largura * it / colunas, .22f + .08f * linha) }
 }
 
 private const val ESPONJA = .1f

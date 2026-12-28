@@ -39,7 +39,11 @@ enum class Animacao(val id: String) {
 const val CHAO = .92f
 
 /** Meio da boca, em fração do quadro, com ele sentado de frente. */
-val BOCA = Offset(.54f, .38f)
+val BOCA = Offset(.556f, .434f)
+
+/** A que altura ficam o alto e o meio da cabeça dele sentado de frente, em fração do quadro. */
+const val ALTO_DELE = .16f
+const val CABECA_DELE = .35f
 
 /** Acompanha a boca enquanto ele se mexe: passe um destes ao [FilhoteAnimado] e leia [onde] ao desenhar. */
 class PontoDaBoca {
@@ -180,9 +184,9 @@ private val NA_CABECA = mapOf(
 private val ALTOS = setOf("festa", "gorro", "coroa")
 
 private val NO_PESCOCO = mapOf(
-    Corpo.FRENTE to Caimento(345f, 352f, 250f),
-    Corpo.PERFIL to Caimento(500f, 452f, 210f, -8f),
-    Corpo.DEITADO to Caimento(388f, 590f, 250f),
+    Corpo.FRENTE to Caimento(342f, 350f, 290f),
+    Corpo.PERFIL to Caimento(536f, 428f, 240f, -10f),
+    Corpo.DEITADO to Caimento(388f, 592f, 290f),
 )
 
 private val imagens = HashMap<String, Bitmap>()

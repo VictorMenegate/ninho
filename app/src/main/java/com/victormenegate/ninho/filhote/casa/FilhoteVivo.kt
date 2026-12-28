@@ -142,8 +142,8 @@ fun FilhoteVivo(
             val letra = letras.measure("z", letraDoSono)
             val rumo = Random.nextInt(30, 70)
             soltas.soltar(2_400) { t ->
-                val x = size.width * .64f + rumo.dp.toPx() * t + sin(t * 2 * PI.toFloat()) * 8.dp.toPx()
-                val y = size.height * (.5f - .5f * t)
+                val x = size.width * .66f + rumo.dp.toPx() * t + sin(t * 2 * PI.toFloat()) * 8.dp.toPx()
+                val y = size.height * (.46f - .5f * t)
                 scale(.6f + t * .8f, Offset(x, y)) {
                     drawText(letra, Color.White, Offset(x, y), alpha = (sin(t * PI.toFloat()) * 1.4f).coerceIn(0f, 1f))
                 }
@@ -167,7 +167,7 @@ fun FilhoteVivo(
     }
     fun dedoDaLicao(tamanho: Size) = Offset(
         tamanho.width * (.5f + .17f * sin(licao.value * 6 * PI.toFloat())),
-        tamanho.height * .38f,
+        tamanho.height * .3f,
     )
     LaunchedEffect(ensinando) {
         while (ensinando) {
@@ -180,7 +180,7 @@ fun FilhoteVivo(
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val aperto = 1 - .28f * pulo.value
-            val sombra = Size(size.width * .82f * aperto, size.width * .13f * aperto)
+            val sombra = Size(size.width * .74f * aperto, size.width * .12f * aperto)
             val meio = Offset(size.width / 2, size.height * (CHAO - .008f))
             scale(1f, sombra.height / sombra.width, meio) {
                 drawCircle(

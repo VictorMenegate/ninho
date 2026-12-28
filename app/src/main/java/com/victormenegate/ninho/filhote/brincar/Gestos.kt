@@ -40,7 +40,7 @@ fun reconhecer(pontos: List<Ponto>): String? {
 
 /** Focinho no alto, patas embaixo; o resto do corpo não é truque. */
 private fun ondeTocou(p: Ponto): String? = when {
-    hypot(p.x - .5f, p.y - .34f) < .17f -> "latir"
+    hypot(p.x - .53f, p.y - .345f) < .17f -> "latir"
     p.x in .2f..<.8f && p.y in .66f..1f -> "pata"
     else -> null
 }
@@ -71,8 +71,8 @@ fun demonstracao(truque: String): List<Ponto> {
     fun linha(x: Float, de: Float, ate: Float, desde: Long, dura: Long) =
         (0..20).map { Ponto(x, de + (ate - de) * it / 20, desde + dura * it / 20) }
     return when (truque) {
-        "latir" -> listOf(Ponto(.5f, .34f, 0), Ponto(.5f, .34f, 120))
-        "pata" -> listOf(Ponto(.4f, .84f, 0), Ponto(.4f, .84f, 120))
+        "latir" -> listOf(Ponto(.53f, .345f, 0), Ponto(.53f, .345f, 120))
+        "pata" -> listOf(Ponto(.44f, .87f, 0), Ponto(.44f, .87f, 120))
         "sentar" -> linha(.5f, .28f, .72f, 0, 700)
         "deitar" -> linha(.5f, .28f, .72f, 0, 700) + Ponto(.5f, .72f, 1_700)
         "rolar" -> (0..36).map {

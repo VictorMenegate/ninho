@@ -58,6 +58,7 @@ import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.arte.ALTO_DELE
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
@@ -137,7 +138,7 @@ internal fun FilhoteNoPalco(
     val lado = with(LocalDensity.current) { palco.lado.toDp() }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            val sombra = Size(palco.lado * .66f, palco.lado * .1f)
+            val sombra = Size(palco.lado * .6f, palco.lado * .1f)
             drawOval(Color.Black.copy(alpha = .22f), palco.naTela(.5f, CHAO) - Offset(sombra.width / 2, sombra.height / 2), sombra)
         },
     )
@@ -153,7 +154,7 @@ internal fun FilhoteNoPalco(
 
 /** O que ele diz ou pensa, logo acima do alto da cabeça, para nunca tapar o rosto. */
 @Composable
-internal fun FalaNoPalco(palco: Palco, texto: String) = Pensamento(Fala(texto), null, Modifier.saindoDe(palco.naTela(.6f, .12f)))
+internal fun FalaNoPalco(palco: Palco, texto: String) = Pensamento(Fala(texto), null, Modifier.saindoDe(palco.naTela(.57f, ALTO_DELE)))
 
 /** Voltar, o medidor do que está sendo cuidado e os contadores que recebem o prêmio. */
 @Composable

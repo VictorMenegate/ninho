@@ -23,12 +23,12 @@ enum class PoseDaFoto(
     /** A largura da sombra no chão, em fração do quadro. */
     val sombra: Float,
 ) {
-    SENTADO("Sentado", Animacao.PARADO, 0f, null, .3f, .64f),
-    CONTENTE("Contente", Animacao.FELIZ, .25f, null, .28f, .64f),
-    PATA("Dá a pata", Animacao.PATA, .41f, 0.4f..0.62f, .3f, .64f),
-    DEITADO("Deitado", Animacao.DEITAR, .5f, 0.32f..0.68f, .5f, .8f),
-    PULANDO("Pulando", Animacao.PULO, .49f, 0.42f..0.56f, .2f, .46f),
-    DORMINDO("Dormindo", Animacao.DORMINDO, 0f, null, .58f, .8f),
+    SENTADO("Sentado", Animacao.PARADO, 0f, null, .35f, .56f),
+    CONTENTE("Contente", Animacao.FELIZ, .25f, null, .33f, .56f),
+    PATA("Dá a pata", Animacao.PATA, .41f, 0.4f..0.62f, .35f, .56f),
+    DEITADO("Deitado", Animacao.DEITAR, .5f, 0.32f..0.68f, .63f, .7f),
+    PULANDO("Pulando", Animacao.PULO, .49f, 0.42f..0.56f, .26f, .4f),
+    DORMINDO("Dormindo", Animacao.DORMINDO, 0f, null, .67f, .7f),
     ;
 
     fun outra(): PoseDaFoto = entries[(ordinal + 1) % entries.size]

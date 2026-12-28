@@ -92,7 +92,7 @@ class FotoTest {
         val lado = 300
         val folga = 200
         val linha = IntArray(lado)
-        for (chapeu in chapeus) {
+        val fora = chapeus.mapNotNull { chapeu ->
             val sobe = PoseDaFoto.entries.maxOf { pose ->
                 val desenho = createBitmap(lado, lado + folga)
                 val tela = Canvas(desenho).apply { translate(0f, folga.toFloat()) }
@@ -103,8 +103,9 @@ class FotoTest {
                 }
                 pose.cabeca - (topo - folga) / lado.toFloat()
             }
-            assertTrue("$chapeu sobe $sobe", alturaDoChapeu(chapeu) - sobe in 0f..0.03f)
+            "$chapeu sobe $sobe".takeIf { alturaDoChapeu(chapeu) - sobe !in 0f..0.03f }
         }
+        assertEquals(emptyList<String>(), fora)
         assertEquals(0f, alturaDoChapeu(mapOf(Lugar.PESCOCO to "gravata")), 0f)
     }
 

@@ -29,10 +29,10 @@ def so_cabeca():
     d.f("lagrima", "M288,196C300,214 302,226 288,230C274,226 276,214 288,196Z", "#6FB6FF")
     d.f("lagrima", elipse(284, 218, 3, 5), "#FFFFFF", alfa=.8)
     d.osso("sono", (520, 60), "tudo")
-    for x, y, k in ((500, 66, 1), (540, 22, .7)):
+    for x, y, k in ((484, 42, 1), (520, 2, .7)):
         d.f("sono", caminho(suave([(x, y), (x + 34 * k, y)], False), False) + f"L{x},{y + 38 * k}L{x + 36 * k},{y + 38 * k}", "#5B8CFF", traco=10 * k)
     pronto = d.pronto(lagrima={"alfa": 0}, sono={"alfa": 0})
-    pronto["quadro"] = [86, -44, 500]
+    pronto["quadro"] = [98, -22, 454]
     return pronto
 
 

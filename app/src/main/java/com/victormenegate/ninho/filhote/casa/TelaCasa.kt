@@ -321,7 +321,7 @@ fun CasaConteudo(
         Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = alturaDeBaixo + 2.dp).then(deDia),
     )
     // No alto da cabeça, do lado de fora do chapéu.
-    val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .175f).toPx()) }
+    val nuca = with(densidade) { Offset((maxWidth / 2 + lado * .16f).toPx(), (alto + lado * .2f).toPx()) }
     val fala = when {
         dizendo != null -> Fala(dizendo.orEmpty())
         ensinando -> Fala("Passe o dedo")

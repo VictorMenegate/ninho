@@ -384,13 +384,13 @@ private fun Passos(atual: Passo, quanto: Float) = Row(
 /** Centro e raio, em frações do quadro. */
 private class Bolha(val x: Float, val y: Float, val raio: Float) {
     /** Em cima de olhos, focinho ou boca. */
-    val noRosto get() = hypot((x - .53f) / .17f, (y - .33f) / .14f) < 1
+    val noRosto get() = hypot((x - .52f) / .16f, (y - .385f) / .14f) < 1
 }
 
 /** Um topete no alto da cabeça e uma barbicha embaixo da boca. */
 private val ENFEITES = listOf(
-    Bolha(.44f, .13f, .042f), Bolha(.62f, .13f, .042f), Bolha(.5f, .09f, .05f), Bolha(.57f, .08f, .05f), Bolha(.53f, .03f, .045f), Bolha(.56f, -.02f, .03f),
-    Bolha(.46f, .5f, .04f), Bolha(.61f, .5f, .04f), Bolha(.53f, .52f, .048f), Bolha(.5f, .58f, .036f), Bolha(.56f, .58f, .036f), Bolha(.53f, .63f, .03f),
+    Bolha(.38f, .22f, .042f), Bolha(.56f, .19f, .042f), Bolha(.43f, .18f, .05f), Bolha(.5f, .165f, .05f), Bolha(.46f, .115f, .045f), Bolha(.49f, .065f, .03f),
+    Bolha(.51f, .54f, .04f), Bolha(.65f, .52f, .04f), Bolha(.58f, .555f, .048f), Bolha(.55f, .615f, .036f), Bolha(.61f, .61f, .036f), Bolha(.58f, .66f, .03f),
 )
 
 /** As bolhas de cada quadradinho, sempre nos mesmos lugares. O rosto fica de fora: a graça é ver a cara dele. */
