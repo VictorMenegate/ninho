@@ -251,10 +251,10 @@ class SonsNasTelasTest : Fotos() {
         assertTrue(Som.OSSINHO in sons)
     }
 
-    @Test fun `no cabo ele rosna uma vez por tranco`() {
-        montar { CaboConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }) }
+    @Test fun `no cabo ele rosna uma vez por aviso, e so o fim das tres quedas traz o premio`() {
+        montar { CaboConteudo(ana, filhote, Contrato.de(LocalContext.current), agora, {}, { Premio(6, 2, false, false) }, semente = 4) }
         passar(300)
-        repeat(12) {
+        repeat(110) {
             if (tela.onAllNodesWithContentDescription("Puxar a corda").fetchSemanticsNodes().isEmpty()) return@repeat
             no("Puxar a corda").performTouchInput {
                 down(Offset(width * .3f, height * .8f))
@@ -264,9 +264,11 @@ class SonsNasTelasTest : Fotos() {
             passar(500)
         }
         val rosnados = tocou.filter { it.som == Som.ROSNADO }
-        assertTrue("$sons", rosnados.size in 2..4 && rosnados.zipWithNext().all { (a, b) -> b.ms - a.ms > 2_000 })
+        assertTrue("$sons", rosnados.size in 3..14 && rosnados.zipWithNext().all { (a, b) -> b.ms - a.ms > 2_000 })
         val puxoes = tocou.filter { it.som == Som.PUXAO }
-        assertTrue(puxoes.size > 6 && puxoes.zipWithNext().all { (a, b) -> b.ms - a.ms >= 130 })
+        assertTrue(puxoes.size > 20 && puxoes.zipWithNext().all { (a, b) -> b.ms - a.ms >= 130 })
+        // Quem puxa com ele rosnando ouve que não.
+        assertTrue(Som.NAO in sons)
         assertEquals(1, sons.count { it == Som.PREMIO })
     }
 
