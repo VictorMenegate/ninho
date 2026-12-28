@@ -371,22 +371,42 @@ private val carinho = Encenacao(3.2f, true) { t ->
     this["braco_d"].y = -4 * max(0f, onda(t, 22, .3f)) * coceira
 }
 
+/** As pernas do galope, contadas de quando a pata pousa: o chão a leva para trás, ela dobra e volta esticando. Negativo é para a frente. */
+private val frenteVai = Trilha(0f, -52f, .36f, 28f, .48f, 27f, .88f, -66f, 1f, -52f, volta = true)
+private val frenteDobra = Trilha(0f, 6f, .30f, 2f, .44f, 24f, .64f, 72f, .90f, 8f, 1f, 6f, volta = true)
+private val trasVai = Trilha(0f, -34f, .40f, 54f, .50f, 50f, .90f, -42f, 1f, -34f, volta = true)
+private val trasDobra = Trilha(0f, 2f, .38f, 10f, .52f, 42f, .72f, 52f, .93f, 6f, 1f, 2f, volta = true)
+
 private val correndo = Encenacao(.52f, true, Corpos(Corpo.PERFIL)) { t ->
     val ar = onda(t, 1, .1f)
-    this["tudo"].y = -22 - 16 * ar
-    this["tronco"].graus = -3 + 5 * onda(t, 1, .3f)
-    this["frente"].graus = -18 - 46 * onda(t)
-    this["frente_canela"].graus = 26 + 26 * onda(t, 1, .3f)
-    this["frente_longe"].graus = -14 - 44 * onda(t, 1, .1f)
-    this["frente_longe_canela"].graus = 26 + 26 * onda(t, 1, .4f)
-    this["tras"].graus = 8 + 46 * onda(t, 1, -.06f)
-    this["tras_canela"].graus = 20 + 26 * onda(t, 1, .2f)
-    this["tras_longe"].graus = 6 + 44 * onda(t, 1, .06f)
-    this["tras_longe_canela"].graus = 20 + 26 * onda(t, 1, .32f)
-    this["rabo"].graus = -16 + 12 * onda(t, 1, .4f)
-    this["cabeca"].graus = 5 - 5 * onda(t, 1, .35f)
-    this["orelha_e"].graus = 30 + 16 * onda(t, 1, .5f)
-    this["orelha_d"].graus = 12 + 10 * onda(t, 1, .5f)
+    // Esticado no voo, encolhido quando as patas se juntam embaixo dele.
+    val estica = onda(t, 1, -.03f)
+    this["tudo"].y = -22 - 17 * ar
+    with(this["tronco"]) {
+        graus = -3 + 5 * onda(t, 1, .3f)
+        sx = 1 + .035f * estica
+        sy = 1 - .025f * estica
+    }
+    this["frente"].graus = frenteVai.em((t - .30f).mod(1f))
+    this["frente_canela"].graus = frenteDobra.em((t - .30f).mod(1f))
+    this["frente_longe"].graus = frenteVai.em((t - .42f).mod(1f))
+    this["frente_longe_canela"].graus = frenteDobra.em((t - .42f).mod(1f))
+    this["tras"].graus = trasVai.em((t - .78f).mod(1f))
+    this["tras_canela"].graus = trasDobra.em((t - .78f).mod(1f))
+    this["tras_longe"].graus = trasVai.em((t - .89f).mod(1f))
+    this["tras_longe_canela"].graus = trasDobra.em((t - .89f).mod(1f))
+    this["rabo"].graus = -16 + 11 * onda(t, 1, .4f)
+    // A cabeça quase não sobe e desce: ele não tira o olho de onde vai.
+    with(this["cabeca"]) {
+        graus = 5 - 5 * onda(t, 1, .35f)
+        y = 6 * ar
+        x = 3 * estica
+        sx = 1 - .035f * estica
+        sy = 1 + .025f * estica
+    }
+    this["queixo"].sy = 1 + .05f * ar
+    this["orelha_e"].graus = 26 + 11 * onda(t, 1, .5f)
+    this["orelha_d"].graus = 10 + 7 * onda(t, 1, .5f)
 }
 
 /** Em que ponto do galope está a perna de um [lado], de 0 (pousou) a 1. As duas não batem juntas: a direita vem logo atrás. */
@@ -397,10 +417,10 @@ private const val DEIXA_O_CHAO = .34f
 private const val SOLA_SOME = .74f
 private val solaSobe = Trilha(DEIXA_O_CHAO, 4f, .52f, -92f, SOLA_SOME, -128f)
 private val solaAltura = Trilha(DEIXA_O_CHAO, .5f, .48f, 1.06f, .62f, .9f, SOLA_SOME, .5f)
-private val pernaSobe = Trilha(0f, -14f, DEIXA_O_CHAO, 14f, SOLA_SOME, -84f, 1f, -14f)
-private val pernaAltura = Trilha(0f, .92f, DEIXA_O_CHAO, 1.04f, SOLA_SOME, .6f, 1f, .92f)
-private val coxaSobe = Trilha(0f, 2f, DEIXA_O_CHAO, 0f, .54f, -14f, .8f, -6f, 1f, 2f)
-private val maoSobe = Trilha(0f, -8f, .36f, 10f, .6f, -70f, .85f, -60f, 1f, -8f)
+private val pernaSobe = Trilha(0f, -14f, DEIXA_O_CHAO, 14f, SOLA_SOME, -84f, 1f, -14f, volta = true)
+private val pernaAltura = Trilha(0f, .92f, DEIXA_O_CHAO, 1.04f, SOLA_SOME, .6f, 1f, .92f, volta = true)
+private val coxaSobe = Trilha(0f, 2f, DEIXA_O_CHAO, 0f, .54f, -14f, .8f, -6f, 1f, 2f, volta = true)
+private val maoSobe = Trilha(0f, -8f, .36f, 10f, .6f, -70f, .85f, -60f, 1f, -8f, volta = true)
 
 /** Correndo para longe, visto de trás. */
 private val indo = Encenacao(.52f, true, Corpos(Corpo.COSTAS)) { t ->
@@ -413,8 +433,9 @@ private val indo = Encenacao(.52f, true, Corpos(Corpo.COSTAS)) { t ->
     this["tronco"].y = 8 * baque
     this["cabeca"].graus = -4 * garupa
     this["cabeca"].y = 12 * baque
-    this["orelha_e"].graus = 12 + 26 * onda(t, 1, .62f)
-    this["orelha_d"].graus = -12 - 26 * onda(t, 1, .66f)
+    // O resto do bater das orelhas vem das molas.
+    this["orelha_e"].graus = 10 + 15 * onda(t, 1, .62f)
+    this["orelha_d"].graus = -10 - 15 * onda(t, 1, .66f)
     this["rabo"].graus = -46 + 46 * onda(t, 2)
     for (l in LADOS) {
         val p = daPerna(t, l.s)
@@ -437,12 +458,12 @@ private val indo = Encenacao(.52f, true, Corpos(Corpo.COSTAS)) { t ->
 }
 
 /** De frente, a perna pousa perto, o chão a leva para trás, ela dobra no ar e estica de novo. */
-private val bracoAltura = Trilha(0f, 1.08f, .36f, .95f, .56f, .6f, .72f, .66f, 1f, 1.08f)
-private val bracoDesce = Trilha(0f, 6f, .36f, -4f, .6f, -8f, 1f, 6f)
-private val bracoAbre = Trilha(0f, 0f, .36f, 2f, .6f, -9f, 1f, 0f)
-private val pataAltura = Trilha(0f, 1.08f, .36f, .96f, .56f, .82f, .78f, 1.1f, 1f, 1.08f)
-private val pataLargura = Trilha(0f, 1.12f, .36f, .97f, .6f, .94f, .84f, 1.12f, 1f, 1.12f)
-private val trasDesce = Trilha(0f, 8f, .36f, -12f, .6f, -70f, .85f, -50f, 1f, 8f)
+private val bracoAltura = Trilha(0f, 1.08f, .36f, .95f, .56f, .6f, .72f, .66f, 1f, 1.08f, volta = true)
+private val bracoDesce = Trilha(0f, 6f, .36f, -4f, .6f, -8f, 1f, 6f, volta = true)
+private val bracoAbre = Trilha(0f, 0f, .36f, 2f, .6f, -9f, 1f, 0f, volta = true)
+private val pataAltura = Trilha(0f, 1.08f, .36f, .96f, .56f, .82f, .78f, 1.1f, 1f, 1.08f, volta = true)
+private val pataLargura = Trilha(0f, 1.12f, .36f, .97f, .6f, .94f, .84f, 1.12f, 1f, 1.12f, volta = true)
+private val trasDesce = Trilha(0f, 8f, .36f, -12f, .6f, -70f, .85f, -50f, 1f, 8f, volta = true)
 
 /** Correndo para cá. */
 private val vindo = Encenacao(.52f, true, Corpos(Corpo.VINDO)) { t ->
@@ -451,8 +472,8 @@ private val vindo = Encenacao(.52f, true, Corpos(Corpo.VINDO)) { t ->
     this["tronco"].y = 6 * onda(t, 1, .55f)
     this["cabeca"].graus = 4 * onda(t, 1, .16f)
     this["cabeca"].y = 8 * onda(t, 1, .62f)
-    this["orelha_e"].graus = 20 + 18 * onda(t, 1, .62f)
-    this["orelha_d"].graus = -18 - 16 * onda(t, 1, .66f)
+    this["orelha_e"].graus = 17 + 10 * onda(t, 1, .62f)
+    this["orelha_d"].graus = -15 - 9 * onda(t, 1, .66f)
     this["rabo"].graus = 54 * onda(t, 2)
     for (l in LADOS) {
         val p = daPerna(t, l.s)
@@ -471,50 +492,89 @@ private val vindo = Encenacao(.52f, true, Corpos(Corpo.VINDO)) { t ->
     }
 }
 
+/** Agacha e segura, com o traseiro inquieto; estica, voa, cai e ainda afunda um pouco. */
+private val puloEsmaga = Trilha(0f, 0f, .15f, .15f, .30f, .17f, .39f, -.11f, .51f, -.02f, .76f, -.05f, .85f, .15f, .94f, -.025f, 1f, 0f)
+private val puloCabeca = Trilha(0f, 0f, .17f, 15f, .30f, 16f, .40f, -9f, .58f, -4f, .76f, -7f, .87f, 17f, .95f, -3f, 1f, 0f)
+
 private val pulo = Encenacao(1.1f, false) { t ->
-    val agacha = janela(t, 0f, .26f, .12f)
-    val voo = arco(t, .24f, .74f)
-    val cai = janela(t, .72f, .98f, .11f)
-    this["tudo"].y = -84 * voo
-    esmagar(.13f * agacha + .12f * cai - .07f * janela(t, .24f, .5f, .1f))
-    this["cabeca"].y = 12 * agacha + 10 * cai - 6 * voo
-    orelhas(26 * janela(t, .45f, .8f, .14f) - 12 * janela(t, .22f, .45f, .1f))
-    this["braco_e"].graus = 20 * voo
-    this["braco_d"].graus = -20 * voo
-    this["rabo"].graus = 30 * voo
-    if (voo > .15f) olhos("contente")
+    val voo = arco(t, .37f, .80f)
+    val abre = janela(t, .36f, .82f, .1f)
+    this["tudo"].y = -92 * voo
+    esmagar(puloEsmaga.em(t))
+    this["tronco"].graus = 1.6f * vaivem(t, .08f, .33f, 2, .08f)
+    this["cabeca"].y = puloCabeca.em(t)
+    this["cabeca"].graus = 4 * janela(t, .08f, .38f, .1f) - 5 * abre
+    for (l in LADOS) with(this[l.braco]) {
+        graus = -24f * l.s * abre
+        y = -16 * abre
+    }
+    this["coxa"].y = -9 * abre
+    this["rabo"].graus = 14 * vaivem(t, .03f, .36f, 3, .08f) + 30 * abre
+    this["queixo"].sy = 1 + .1f * abre
+    for (l in LADOS) this[l.pupila].y = -4 * janela(t, .06f, .38f, .08f)
+    olhos("contente", janela(t, .36f, .95f, .07f))
 }
+
+/** Uma sacudida que começa no focinho e acaba na ponta do rabo. */
+private fun sacode(t: Float, atraso: Float) = onda((t - .15f) / .62f, 7, atraso) * janela(t, .15f + atraso * .05f, .77f + atraso * .05f, .11f)
 
 private val sacudir = Encenacao(1.5f, false, Corpos(Corpo.FRENTE, .1f to Corpo.PERFIL, .8f to Corpo.FRENTE)) { t ->
-    val forca = janela(t, .06f, .94f, .22f)
-    this["tronco"].graus = 5 * onda(t, 11) * forca
-    this["tronco"].sx = 1 + .03f * onda(t, 22) * forca
-    this["cabeca"].graus = 17 * onda(t, 11, .2f) * forca
-    this["orelha_e"].graus = 26 * forca + 34 * onda(t, 11, .35f) * forca
-    this["orelha_d"].graus = -26 * forca + 34 * onda(t, 11, .35f) * forca
-    this["rabo"].graus = 30 * onda(t, 11, .5f) * forca
-    if (forca > .1f) {
-        olhos("fechado")
-        fecharBoca(.8f)
+    val forca = janela(t, .12f, .80f, .08f)
+    // Baixa a cabeça e finca as patas antes de começar.
+    this["tronco"].graus = 3 * forca + 6 * sacode(t, .25f)
+    this["tronco"].sx = 1 + .025f * sacode(t, .5f)
+    this["cabeca"].y = 16 * forca
+    this["cabeca"].x = 5 * sacode(t, .1f)
+    this["cabeca"].graus = 19 * sacode(t, 0f)
+    this["rosto"].x = 7 * sacode(t, .1f)
+    this["orelha_e"].graus = 22 * forca + 22 * sacode(t, .3f)
+    this["orelha_d"].graus = -20 * forca + 22 * sacode(t, .3f)
+    this["rabo"].graus = 34 * sacode(t, .55f)
+    olhos("fechado", janela(t, .09f, .86f, .05f))
+    fecharBoca(.8f * janela(t, .08f, .84f, .06f))
+}
+
+private val emPePeso = Trilha(.04f, 0f, .2f, 1f, .44f, .8f, .6f, -1f, .82f, -.8f, .97f, 0f)
+
+/** De pé à espera da ordem: não tira o olho de quem manda, mas o rabo não se aguenta. */
+private val emPe = Encenacao(4.8f, true, Corpos(Corpo.PERFIL)) { t ->
+    val ar = folego(t * 2)
+    val peso = emPePeso.em(t)
+    this["tronco"].y = -1.8f * ar
+    this["tronco"].x = 4 * peso
+    this["tronco"].graus = .8f * peso
+    // As patas ficam onde estão: o corpo é que anda por cima delas.
+    for (perna in PERNAS) {
+        this[perna].graus = 1.4f * peso - .8f * peso
+        this[perna].sy = 1 + .012f * ar
     }
-    esmagar(.1f * (janela(t, 0f, .12f, .05f) + janela(t, .88f, 1f, .05f)))
+    this["cabeca"].y = -2.5f * folego(t * 2 - .06f)
+    this["cabeca"].graus = 3.5f * embalo(t, 1, .14f)
+    this["rosto"].x = 3 * embalo(t, 1, .1f)
+    this["rabo"].graus = 17 * (vaivem(t, .02f, .46f, 5, .08f) + vaivem(t, .58f, .96f, 5, .06f))
+    orelhas(5 * janela(t, .5f, .8f, .06f))
+    this["queixo"].sy = 1 - .06f * janela(t, .5f, .8f, .06f)
+    piscarEm(t, .17f, .52f, .86f, dura = .024f)
 }
 
-private val emPe = Encenacao(4f, true, Corpos(Corpo.PERFIL)) { t ->
-    respirar(t, 2)
-    piscarEm(t, .3f, .74f, dura = .02f)
-    this["rabo"].graus = 16 * onda(t, 6)
-    this["cabeca"].graus = 3 * onda(t, 1, .2f)
-    orelhas(3 * onda(t, 2, .25f))
-}
+internal val PERNAS = arrayOf("frente", "frente_longe", "tras", "tras_longe")
 
-/** [levantaAntes] é para quem já está sentado: sem levantar, sentar não se vê. */
+private val sentaEsmaga = Trilha(.5f, 0f, .60f, .10f, .74f, -.035f, .86f, .01f, .95f, 0f)
+private val sentaCabeca = Trilha(.5f, 0f, .63f, 13f, .77f, -5f, .90f, 0f)
+
+/** Primeiro desce o traseiro, depois o resto; sentado, ele abana e espera o elogio. Quem já está sentado se levanta antes. */
 private fun sentando(corpos: Corpos) = Encenacao(1.2f, false, corpos) { t ->
-    esmagar(.14f * janela(t, .02f, .22f, .09f) + .16f * janela(t, .42f, .72f, .1f) - .05f * janela(t, .68f, .9f, .08f))
-    this["rabo"].graus = 20 * onda(t, 5) * rampa(t, .5f, .7f)
-    this["cabeca"].y = 12 * janela(t, .42f, .72f, .1f)
-    orelhas(14 * janela(t, .5f, .8f, .12f))
-    if (t > .62f && t < .95f) olhos("contente")
+    val desce = janela(t, .30f, .62f, .16f)
+    if (corpos(t) == Corpo.PERFIL) {
+        this["tronco"].graus = -9 * desce
+        this["tronco"].y = 12 * desce
+        for (perna in PERNAS) this[perna].graus = 9 * desce
+        this["cabeca"].graus = 7 * desce
+    }
+    esmagar(sentaEsmaga.em(t))
+    this["cabeca"].y = sentaCabeca.em(t)
+    this["rabo"].graus = 21 * vaivem(t, .56f, 1f, 3, .1f)
+    olhos("contente", janela(t, .60f, .98f, .08f))
 }
 
 private val sentar = sentando(Corpos(Corpo.FRENTE, .13f to Corpo.PERFIL, .5f to Corpo.FRENTE))
@@ -522,6 +582,9 @@ private val sentarDePe = sentando(Corpos(Corpo.PERFIL, .5f to Corpo.FRENTE))
 
 /** A pata da esquerda do desenho, de sola para cá. Só girada, a perna sumiria atrás da coxa. */
 internal fun Pose.erguerPata(quanto: Float, graus: Float) {
+    // O braço encolhe na nossa direção até caber na patinha, e só aí um dá lugar ao outro.
+    this["braco_e"].sy *= 1 - 1.1f * quanto.coerceIn(0f, .35f)
+    this["braco_e"].graus += 34 * quanto.coerceIn(0f, .35f)
     if (quanto > .35f) {
         this["braco_e"].alfa = 0f
         this["patinha"].alfa = 1f
@@ -532,21 +595,45 @@ internal fun Pose.erguerPata(quanto: Float, graus: Float) {
     this["patinha"].graus = graus
 }
 
+private val pataErgue = Trilha(.06f, 0f, .12f, -.03f, .24f, 1.1f, .32f, .97f, .40f, 1f, .80f, 1f, .84f, 1.05f, .96f, 0f)
+
+/** Passa o peso para o outro lado, ergue a pata e acena com o punho, que vai atrás do braço. */
 private val pata = Encenacao(2f, false) { t ->
-    val ergue = janela(t, .08f, .9f, .13f)
-    erguerPata(ergue, -26 * (1 - ergue) + 7 * onda(t, 4) * janela(t, .28f, .78f, .1f))
-    this["braco_e"].y = -12 * ergue
-    this["cabeca"].graus = 9 * ergue
-    this["tronco"].graus = 1.5f * ergue
-    this["rabo"].graus = 20 * onda(t, 6) * ergue
-    piscarEm(t, .5f)
+    val ergue = pataErgue.em(t)
+    val acena = janela(t, .34f, .80f, .1f)
+    val braco = onda((t - .34f) / .46f, 3)
+    val punho = onda((t - .34f) / .46f, 3, .2f)
+    respirar(t, 1)
+    erguerPata(ergue.coerceIn(0f, 1.1f), -24 * (1 - ergue) + 15 * punho * acena)
+    with(this["patinha"]) {
+        x = 8 * braco * acena
+        y = -11 * braco * acena
+        // Na ponta do aceno a sola vira um pouco para baixo.
+        sy *= 1 - .1f * (.5f + .5f * punho) * acena
+        sx *= 1 + .04f * (.5f + .5f * punho) * acena
+    }
+    this["braco_e"].y = -14 * max(0f, ergue)
+    val peso = janela(t, .02f, .95f, .14f)
+    this["tronco"].graus = 2.6f * peso + .4f * braco * acena
+    this["cabeca"].graus = 10 * janela(t, .08f, .96f, .16f) + 1.5f * onda((t - .34f) / .46f, 3, .4f) * acena
+    this["cabeca"].y = -4 * ergue
+    this["rosto"].x = -5 * peso
+    this["rabo"].graus = 20 * vaivem(t, .12f, 1f, 5, .12f)
+    olhos("contente", janela(t, .55f, .93f, .05f))
+    piscarEm(t, .2f, dura = .045f)
 }
 
+/** Deita de vez, abana o rabo no chão, olha para um lado e para o outro e se levanta. */
 private val deitar = Encenacao(2.6f, false, Corpos(Corpo.FRENTE, .1f to Corpo.DEITADO, .82f to Corpo.FRENTE)) { t ->
-    esmagar(.24f * janela(t, .02f, .26f, .11f) + .2f * janela(t, .74f, .98f, .11f))
-    this["rabo"].graus = 14 * onda(t, 6)
-    this["cabeca"].graus = 5 * onda(t, 2) * janela(t, .2f, .8f, .1f)
-    if (t in .3f..<.7f) olhos("contente")
+    if (t in .1f..<.82f) {
+        val ar = folego((t - .28f) / .27f) * janela(t, .28f, .82f, .02f)
+        this["tronco"].sy = 1 + .035f * ar
+        this["cabeca"].y = -3 * ar + 5 * janela(t, .70f, .90f, .08f)
+    } else esmagar(.05f * janela(t, .0f, .1f, .04f) + .07f * janela(t, .86f, .95f, .035f) - .03f * janela(t, .92f, 1f, .03f))
+    this["cabeca"].graus = 6 * embalo((t - .26f) / .5f) * janela(t, .26f, .76f, .06f)
+    this["rosto"].x = 4 * embalo((t - .24f) / .5f) * janela(t, .24f, .74f, .06f)
+    this["rabo"].graus = 15 * vaivem(t, .20f, .78f, 6, .06f) + 12 * vaivem(t, .86f, 1f, 1, .04f)
+    olhos("contente", janela(t, .30f, .72f, .045f))
 }
 
 /** Altura do meio dele deitado, contada do chão: é em volta daí que ele rola. */
@@ -567,7 +654,8 @@ private val rolarRabo = Trilha(.08f, 0f, .19f, 40f, .27f, 74f, .36f, 74f, .44f, 
 private val rolar = Encenacao(3.2f, false, Corpos(Corpo.FRENTE, .08f to Corpo.DEITADO, .9f to Corpo.FRENTE)) { t ->
     val esmaga = .24f * janela(t, 0f, .17f, .07f) + .1f * janela(t, .8f, .92f, .05f) + .2f * janela(t, .86f, 1f, .06f)
     if (t !in .08f..<.9f) {
-        esmagar(esmaga)
+        // Sentado ele é o dobro da altura: achatado igual, a cabeça passaria da que ele tem deitado.
+        esmagar(.55f * esmaga)
         this["tudo"].x = rolarAnda.em(t)
         this["rabo"].graus = 14 * onda(t, 8)
         return@Encenacao
@@ -619,59 +707,97 @@ private val rolar = Encenacao(3.2f, false, Corpos(Corpo.FRENTE, .08f to Corpo.DE
     else if (t < .19f) for (l in LADOS) this[l.pupila].x = 4 * rampa(t, .1f, .15f)
 }
 
+/** 1 é o latido todo para fora: sai de uma vez e murcha devagar. Antes de cada um ele se enche de ar. */
+private val latidoSolta = Trilha(.11f, 0f, .165f, 1f, .24f, .9f, .37f, 0f, .47f, 0f, .53f, 1.12f, .61f, 1f, .75f, 0f)
+private val latidoEnche = Trilha(0f, 0f, .10f, 1f, .18f, 0f, .35f, 0f, .455f, 1.1f, .54f, 0f)
+
 private val latir = Encenacao(1.2f, false) { t ->
-    val au = max(janela(t, .1f, .36f, .09f), janela(t, .48f, .74f, .09f))
-    this["cabeca"].graus = -7 * au
-    this["cabeca"].y = -12 * au
-    this["queixo"].sy = .62f + .6f * au
-    this["queixo"].y = -20 * (1 - au) * janela(t, .02f, .9f, .08f)
-    this["tronco"].sy = 1 + .035f * au
-    esmagar(-.02f * au)
-    orelhas(14 * au)
-    this["rabo"].graus = 22 * onda(t, 5)
+    val au = latidoSolta.em(t)
+    val ar = latidoEnche.em(t)
+    // O tranco do latido empurra o corpo todo para trás; a cabeça é que vai para cima.
+    encher(1.7f * ar)
+    esmagar(.05f * ar - .035f * au)
+    this["tudo"].y = -9 * au
+    this["tronco"].graus = -1.6f * au + .8f * ar
+    this["cabeca"].graus = 5 * ar - 9 * au
+    this["cabeca"].y += 7 * ar - 13 * au
+    this["rosto"].y = -4 * au
+    fecharBoca(.62f * ar)
+    this["queixo"].sy *= 1 + .3f * au
+    this["queixo"].y += 3 * au
+    this["queixo"].sx = 1 - .04f * au
+    this["lingua"].sy = 1 - .1f * au
+    orelhas(9 * latidoSolta.em(t - .025f))
+    for (l in LADOS) this[l.testa].y = -4 * au
+    for (l in LADOS) with(this[l.aberto]) { sy = 1 - .22f * au }
+    this["rabo"].graus = 20 * vaivem(t, 0f, 1f, 5, .12f)
+    piscarEm(t, .86f, dura = .06f)
 }
 
+/** Puxa de uma vez, segura tremendo e cede devagar. */
+private val puxao = Trilha(0f, -.75f, .24f, 1f, .52f, .75f, 1f, -.75f, volta = true)
+
 private val puxar = Encenacao(.7f, true, Corpos(Corpo.PERFIL)) { t ->
-    val f = onda(t)
+    val f = puxao.em(t)
+    val atras = puxao.em((t - .07f).mod(1f))
     // Peito baixo, traseiro para cima e patas da frente fincadas: é assim que filhote puxa brinquedo.
-    this["tudo"].x = -14 + 8 * f
-    this["tronco"].graus = 13 + 2 * f
-    this["tronco"].y = 6f
-    this["frente"].graus = -62 + 3 * f
+    this["tudo"].x = -16 - 11 * f
+    this["tronco"].graus = 13 - 3 * f
+    this["tronco"].y = 6f + 3 * f
+    this["frente"].graus = -62 - 4 * f
     this["frente_canela"].graus = -4f
-    this["frente_longe"].graus = -54 + 3 * f
-    this["tras"].graus = -26 + 3 * f
-    this["tras_canela"].graus = 12f
-    this["tras_longe"].graus = -18 + 3 * f
-    this["cabeca"].graus = -8 + 5 * onda(t, 2)
+    this["frente_longe"].graus = -54 - 4 * f
+    this["tras"].graus = -26 - 5 * f
+    this["tras_canela"].graus = 12f + 5 * f
+    this["tras_longe"].graus = -18 - 5 * f
+    this["tras_longe_canela"].graus = 5 * f
+    // Sacode a cabeça de um lado para o outro para arrancar da mão.
+    this["cabeca"].graus = -8 - 4 * atras + 5 * onda(t, 2, .1f)
+    this["cabeca"].x = -4 * atras
+    this["rosto"].x = 3 * onda(t, 2, .18f)
     fecharBoca(.72f)
     this["lingua"].alfa = 0f
     for (l in LADOS) {
         this[l.testa].graus = -24f * l.s
         this[l.testa].y = 6f
     }
-    orelhas(8 * onda(t, 2, .2f))
-    this["rabo"].graus = 18 * onda(t, 4)
+    orelhas(3 * atras)
+    this["rabo"].graus = 18 * onda(t, 3)
 }
 
-/** Anda devagar com o focinho no chão, cheirando depressa. */
-private val farejando = Encenacao(.9f, true, Corpos(Corpo.PERFIL)) { t ->
-    this["tudo"].y = -3 * abs(onda(t))
-    this["tronco"].graus = 10 + 1.5f * onda(t, 2)
+private val passoPerna = Trilha(0f, -13f, .55f, 11f, .62f, 11f, .94f, -14f, 1f, -13f, volta = true)
+
+/** Anda devagar com o focinho no chão, de um lado para o outro do rastro. Cheira três vezes, para, e cheira de novo. */
+private val farejando = Encenacao(1.8f, true, Corpos(Corpo.PERFIL)) { t ->
+    val p = t * 2
+    val cheira = max(janela(t, .04f, .44f, .06f), janela(t, .56f, .90f, .06f))
+    this["tudo"].y = -3 * abs(onda(p))
+    this["tronco"].graus = 10 + 1.4f * onda(p, 2)
     this["tronco"].y = 4f
-    for ((perna, atraso) in listOf("frente" to 0f, "tras_longe" to .1f, "tras" to .5f, "frente_longe" to .6f)) {
-        this[perna].graus = -10 + 20 * onda(t, 1, atraso)
-        this["${perna}_canela"].graus = 14 * max(0f, onda(t, 1, atraso + .25f))
+    for (i in PERNAS.indices) {
+        val q = (p - PASSO_DA_PERNA[i]).mod(1f)
+        this[PERNAS[i]].graus = passoPerna.em(q)
+        this[CANELAS[i]].graus = 20 * arco(q, .56f, 1f)
     }
-    this["cabeca"].x = 6 + 5 * onda(t)
-    this["cabeca"].y = 196 + 4 * onda(t, 3)
-    this["cabeca"].graus = 17 + 2.5f * onda(t, 3, .2f)
-    this["rosto"].y = 5 + 2.5f * onda(t, 6)
+    this["cabeca"].x = 6 + 9 * embalo(t)
+    this["cabeca"].y = 195 + 2.5f * onda(p) - 5 * abs(onda(t))
+    this["cabeca"].graus = 17 + 4 * embalo(t, 1, .06f)
+    this["rosto"].x = 3 * embalo(t)
+    this["rosto"].y = 5 + 3 * onda(t, 14) * cheira
     fecharBoca(1f)
-    for (l in LADOS) this[l.pupila].y = 9f
-    piscarEm(t, .4f, dura = .05f)
-    orelhas(-6 + 4 * onda(t, 2, .2f))
+    for (l in LADOS) {
+        this[l.pupila].x = 4 * embalo(t, 1, -.04f)
+        this[l.pupila].y = 9f
+    }
+    piscarEm(t, .49f, dura = .04f)
+    orelhas(-5f)
+    this["rabo"].graus = 10 * onda(t, 5)
 }
+
+private val CANELAS = Array(PERNAS.size) { "${PERNAS[it]}_canela" }
+
+/** Quando cada perna de [PERNAS] dá o passo dela: três no chão, uma no ar. */
+private val PASSO_DA_PERNA = floatArrayOf(0f, .5f, .28f, .78f)
 
 fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.PARADO -> parado

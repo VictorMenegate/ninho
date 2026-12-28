@@ -56,17 +56,17 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 | comendo | sim | morde três vezes, mastiga de um lado e do outro, engole levantando a cabeça |
 | carinho | sim | empurra a cabeça na mão, escorrega para o outro lado e empurra de novo; a perna de trás treme sozinha |
 | correndo | sim | galope de perfil, virado para a direita |
-| pulo | não | agacha, pula de frente com as quatro patas, cai |
-| sacudir | não | sacode a água, orelhas voando |
-| sentar | não | levanta e senta de novo |
-| pata | não | oferece a pata da frente |
+| pulo | não | agacha e segura, estica, voa com as patas abertas, cai e afunda |
+| sacudir | não | finca as patas e se sacode do focinho à ponta do rabo |
+| sentar | não | levanta e senta: primeiro o traseiro, depois o resto, e abana esperando o elogio |
+| pata | não | passa o peso para o outro lado, ergue a pata e acena com o punho |
 | deitar | não | deita de barriga e volta |
 | rolar | não | rola no chão e volta |
-| latir | não | dois latidos, a cabeça vai junto |
-| puxar | sim | de perfil para a direita, corpo para trás, puxando com a boca |
-| em-pe | sim | de pé, esperando a ordem no treino |
+| latir | não | dois latidos: enche o peito, e a cabeça sobe e a boca abre no latido |
+| puxar | sim | de perfil para a direita, patas fincadas: puxa de uma vez, segura sacudindo a cabeça e cede devagar |
+| em-pe | sim | de pé, esperando a ordem no treino: abana, para, abana de novo |
 | sentar-de-pe | não | de pé, senta e fica sentado |
-| farejando | sim | de perfil para a direita, anda com o focinho no chão |
+| farejando | sim | de perfil para a direita, anda com o focinho no chão: três fungadas, uma pausa, mais três |
 | indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
 | vindo | sim | galope visto de frente |
 
