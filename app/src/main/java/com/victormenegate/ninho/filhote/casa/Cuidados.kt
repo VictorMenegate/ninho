@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.Acao
@@ -54,6 +57,7 @@ import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
+import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoFigura
 import com.victormenegate.ninho.tela.pecas.Tecla
@@ -115,10 +119,13 @@ private fun Medidor(n: Necessidade, valor: Int, chamando: Boolean, aoTocar: () -
         }
         Text(
             n.nome,
-            Modifier.clip(CircleShape).background(if (valor < POUCO) Coral.quina else Color.White).padding(horizontal = 9.dp, vertical = 2.dp),
+            Modifier.height(24.dp).clip(CircleShape).background(if (valor < POUCO) Coral.quina else Color.White)
+                .padding(horizontal = 7.dp).wrapContentHeight(),
             style = MaterialTheme.typography.labelMedium,
             color = if (valor < POUCO) Color.White else paleta.tinta,
-            maxLines = 1,
+            // Com a letra do celular aumentada ela encolhe até a palavra caber inteira.
+            autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize),
+            maxLines = 1, softWrap = false,
         )
     }
 }
@@ -150,13 +157,23 @@ private val BRINCADEIRAS = listOf(
     Brincadeira(Rota.TRUQUES, "Truques", R.drawable.obj_estrela, Acao.TRUQUE),
 )
 
-/** O que vai na folha do Brincar. [temTesouro] é se o de hoje ainda está enterrado. */
+/** As que dão ossinho, com o banho, que também dá. Treinar truque só ensina. */
+private val AS_QUE_PAGAM = BRINCADEIRAS.filter { it.acao != Acao.TRUQUE } + Brincadeira(Rota.BANHO, "Banho", R.drawable.obj_esponja, Acao.BANHO)
+
+/** O que vai na folha do Brincar. [temTesouro] é se o de hoje ainda está enterrado; [paraGanhar] mostra as que dão ossinho. */
 @Composable
-fun Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, temTesouro: Boolean = true, abrir: (Rota) -> Unit) = BoxWithConstraints {
+fun Brincadeiras(
+    filhote: Filhote,
+    contrato: Contrato,
+    agora: Long,
+    temTesouro: Boolean = true,
+    paraGanhar: Boolean = false,
+    abrir: (Rota) -> Unit,
+) = BoxWithConstraints {
     // Em tela baixa as três linhas cabem sem rolar.
     val figura = if (maxHeight < 560.dp) 60.dp else 84.dp
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (linha in BRINCADEIRAS.chunked(2)) Row(
+        for (linha in (if (paraGanhar) AS_QUE_PAGAM else BRINCADEIRAS).chunked(2)) Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -169,7 +186,7 @@ fun Brincadeiras(filhote: Filhote, contrato: Contrato, agora: Long, temTesouro: 
 private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, agora: Long, temTesouro: Boolean, figura: Dp, modifier: Modifier, aoTocar: () -> Unit) {
     val chama = b.acao == Acao.TESOURO && temTesouro
     val balanco = lembrarBalanco(chama)
-    Tecla(aoTocar, modifier.semantics { contentDescription = b.nome }, if (chama) Mel else Papel) {
+    Tecla(aoTocar, modifier.semantics { contentDescription = b.nome }, if (chama) Mel else Tom(paleta.fundo, paleta.macio, paleta.tinta)) {
         Column(
             Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -180,7 +197,8 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
             else Modifier.graphicsLayer { rotationZ = balanco() }
             val desenho = if (b.acao == Acao.TESOURO && !temTesouro) R.drawable.obj_bau_aberto else b.figura
             Image(pintura(desenho), null, Modifier.size(figura).then(ajuste))
-            Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            val letra = MaterialTheme.typography.labelMedium
+            Text(b.nome, style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize), maxLines = 1, softWrap = false)
             val falta = filhote.esperaMs(b.acao, contrato, agora)
             val premio = contrato.acoes.getValue(b.acao).ossinhos
             when {
@@ -196,7 +214,7 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
 
 @Composable
 private fun Rodape(texto: String, figura: Int? = null, forca: Float = 1f) = Row(
-    Modifier.padding(top = 2.dp).clip(CircleShape).background(paleta.fundo).padding(horizontal = 10.dp, vertical = 3.dp),
+    Modifier.padding(top = 2.dp).clip(CircleShape).background(Color.White).padding(horizontal = 10.dp, vertical = 3.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {

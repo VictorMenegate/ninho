@@ -29,9 +29,10 @@ enum class Marco { DESENHO, RECADO, PEDIDO, VALE, DATA, HUMORES }
 /** Tudo de onde as figurinhas saem. Nada disto é gravado por causa delas. */
 data class Fatos(
     val filhote: Filhote,
-    /** Os dias seguidos que o banco guarda. Se já se quebrou, ainda vale para ganhar, mas não para continuar. */
+    /** Os dias seguidos de agora: 0 se já se quebrou. */
     val sequencia: Int,
-    val sequenciaViva: Boolean,
+    /** A maior sequência que já fizeram: a que se quebrou ainda vale para ganhar. */
+    val recorde: Int,
     val agora: Long,
     /** Quantos de cada marco; o que ainda não chegou do banco não está aqui. */
     val marcos: Map<Marco, Int> = emptyMap(),
@@ -96,7 +97,7 @@ fun figurinhas(contrato: Contrato): List<Figurinha> = buildList {
 
     for (n in listOf(3, 7, 30)) {
         add(Figurinha("sequencia-$n", Grupo.TODO_DIA, "$n dias", "Seguidos, sem faltar", "$n dias seguidos", Arte.Objeto("obj_fogo", n, selo = true), Rota.CASA, n) {
-            if (sequencia >= n || sequenciaViva) sequencia else 0
+            if (recorde >= n) n else sequencia
         })
     }
 

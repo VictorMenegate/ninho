@@ -198,7 +198,11 @@ object Nuvem {
             corDoOutro = Paleta.de(cores[outro]),
             ossinhos = ossinhos[uid]?.toInt() ?: 0,
             ossinhosDoOutro = ossinhos[outro]?.toInt() ?: 0,
-            sequencia = Sequencia(casal.getLong("sequencia.dias")?.toInt() ?: 0, casal.getString("sequencia.ultimoDia")),
+            sequencia = Sequencia(
+                casal.getLong("sequencia.dias")?.toInt() ?: 0,
+                casal.getString("sequencia.ultimoDia"),
+                casal.getLong("sequencia.recorde")?.toInt() ?: 0,
+            ),
             fuso = casal.getString("fuso") ?: "America/Sao_Paulo",
         )
     }

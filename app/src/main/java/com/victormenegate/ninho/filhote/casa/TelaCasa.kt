@@ -2,7 +2,6 @@ package com.victormenegate.ninho.filhote.casa
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,9 +24,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -144,6 +146,9 @@ private fun diaDe(agora: Long, s: Sessao.Juntos): LocalDate = Instant.ofEpochMil
 private const val HA_POUCO_MS = 3 * 3_600_000L
 private const val SONECA_MS = 4_800L
 
+/** Quadros por segundo da casa. Ela fica aberta e se mexe sem parar: em 120, respirar só esquentaria o celular. */
+private const val CALMO = 60f
+
 @Composable
 fun CasaConteudo(
     s: Sessao.Juntos,
@@ -161,12 +166,16 @@ fun CasaConteudo(
     aoLerRecado: (Recado) -> Unit = {},
     figurinhaNova: Boolean = false,
     olhar: Olhar = lembrarOlhar(),
-) = BoxWithConstraints(modifier.fillMaxSize().chamarOlhar(olhar)) {
+) = BoxWithConstraints(modifier.fillMaxSize().preferredFrameRate(CALMO).chamarOlhar(olhar)) {
     val hoje = diaDe(agora, s)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
     val temTesouro = filhote.temTesouro(hoje)
     val pior = filhote.maisPrecisa(contrato, agora).takeIf { it.second < POUCO }?.first
+    // Antes do primeiro cuidado ele não precisa de nada, mas é por aqui que se começa.
+    val chama = pior ?: Necessidade.BARRIGA.takeIf { filhote.xp == 0 }
+    val acesa = diasAtras(s.sequencia.ultimoDia, hoje) == 0L
+    val dias = if (diasAtras(s.sequencia.ultimoDia, hoje) in 0..1) s.sequencia.dias else 0
 
     val festa = lembrarFesta()
     val sono = lembrarTarefa()
@@ -186,6 +195,13 @@ fun CasaConteudo(
             dizendo = null
             sono.erro = null
         }
+    }
+    // O primeiro cuidado do dia quase sempre é em outra tela: na volta ele conta.
+    var diaVisto by rememberSaveable { mutableStateOf(s.sequencia.ultimoDia) }
+    LaunchedEffect(s.sequencia.ultimoDia) {
+        if (s.sequencia.ultimoDia == diaVisto) return@LaunchedEffect
+        diaVisto = s.sequencia.ultimoDia
+        if (acesa) dizendo = falaDosDias(dias, true)
     }
     LaunchedEffect(ensinando) {
         if (ensinando) {
@@ -233,18 +249,25 @@ fun CasaConteudo(
 
     // ---- medidas: tudo se arruma em volta de onde ele pisa ----
     val densidade = LocalDensity.current
-    var alturaDoTopo by remember { mutableStateOf(84.dp) }
-    var alturaDeBaixo by remember { mutableStateOf(190.dp) }
+    // Guardadas em dp: na volta a casa já nasce arrumada.
+    var medidaDoTopo by rememberSaveable { mutableFloatStateOf(84f) }
+    var medidaDeBaixo by rememberSaveable { mutableFloatStateOf(190f) }
+    val alturaDoTopo = medidaDoTopo.dp
+    val alturaDeBaixo = medidaDeBaixo.dp
     val pe = maxHeight - alturaDeBaixo - 14.dp
     val vao = pe - alturaDoTopo
     val baixa = vao < 360.dp
     val cheio = minOf(maxWidth * .95f, vao * .74f)
-    val lado by animateDpAsState(cheio * tamanhoNoNivel(nivel), spring(dampingRatio = .5f, stiffness = 200f), label = "tamanho dele")
+    // Só crescer tem mola. Com o lado inteiro nela, ele se ajeitava quicando a cada entrada na casa.
+    val porte by animateFloatAsState(tamanhoNoNivel(nivel), spring(dampingRatio = .5f, stiffness = 200f), label = "porte dele")
+    val lado = cheio * porte
     val alto = pe - lado * CHAO
     // Com altura, a parede guarda uma linha para a etiqueta de quem cuidou.
     val cabeEtiqueta = vao >= 380.dp
     val barbante = alturaDoTopo + if (cabeEtiqueta) 38.dp else 10.dp
     val apertado = vao < 440.dp || maxWidth < 380.dp
+    // Em tela estreita com a letra aumentada, as palavras dos balões cobririam o rosto dele e o calendário.
+    val soFigura = maxWidth < 380.dp && densidade.fontScale > 1.15f
     val peca = if (apertado) 84.dp else 110.dp
     val pertoDaCabeca = maxHeight - alto - lado * if (baixa) .36f else if (apertado) .21f else .17f
 
@@ -287,6 +310,7 @@ fun CasaConteudo(
     HumorDeHoje(
         s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
         Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
+        curto = soFigura,
     )
     Lembrancas(
         figurinhaNova, abrir,
@@ -302,7 +326,10 @@ fun CasaConteudo(
         dizendo != null -> Fala(dizendo.orEmpty())
         ensinando -> Fala("Passe o dedo")
         recado != null -> Fala("Recado!", R.drawable.obj_envelope)
-        else -> pior?.let(::pedido)
+        pior != null -> pedido(pior)
+        chama != null -> Fala("Tem ração?", chama.figura)
+        temTesouro -> Fala("Farejei algo!", R.drawable.obj_pa)
+        else -> null
     }
     AnimatedContent(
         fala,
@@ -313,12 +340,13 @@ fun CasaConteudo(
     ) { f ->
         if (f != null) Pensamento(
             f,
-            curto = baixa,
+            curto = baixa || soFigura,
             largura = 104.dp,
             aoTocar = when {
                 f.figura == null -> null
                 recado != null -> { { lendo = recado; aoLerRecado(recado) } }
-                pior != null -> { { atender(pior) } }
+                chama != null -> { { atender(chama) } }
+                temTesouro -> { { abrir(Rota.TESOURO) } }
                 else -> null
             },
         )
@@ -339,18 +367,17 @@ fun CasaConteudo(
 
     Topo(
         filhote.nome, nivel, filhote.progresso(contrato), s.ossinhos,
-        sequencia = if (diasAtras(s.sequencia.ultimoDia, hoje) in 0..1) s.sequencia.dias else 0,
-        acesa = diasAtras(s.sequencia.ultimoDia, hoje) == 0L,
-        festa, abrir,
-        Modifier.align(Alignment.TopCenter).onSizeChanged { alturaDoTopo = with(densidade) { it.height.toDp() } }
+        dias, acesa, festa, abrir,
+        aoTocarNoFogo = { dizendo = falaDosDias(dias, acesa) },
+        Modifier.align(Alignment.TopCenter).onSizeChanged { medidaDoTopo = with(densidade) { it.height.toDp().value } }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).then(deDia),
     )
     Column(
-        Modifier.align(Alignment.BottomCenter).onSizeChanged { alturaDeBaixo = with(densidade) { it.height.toDp() } }
+        Modifier.align(Alignment.BottomCenter).onSizeChanged { medidaDeBaixo = with(densidade) { it.height.toDp().value } }
             .padding(start = 14.dp, end = 14.dp, bottom = 12.dp).then(deDia),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Medidores(quanto, pior, ::atender)
+        Medidores(quanto, chama, ::atender)
         LinhaDeAcoes({ brincando = true }, abrir)
     }
 

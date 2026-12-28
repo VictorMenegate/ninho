@@ -1,49 +1,48 @@
 package com.victormenegate.ninho
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
-import com.victormenegate.ninho.filhote.Acao
 import com.victormenegate.ninho.filhote.Contrato
-import com.victormenegate.ninho.filhote.Cuidador
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
-import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.loja.GanharMais
 import com.victormenegate.ninho.loja.LojaConteudo
 import com.victormenegate.ninho.loja.lerMiniaturas
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.pedidos.Pedido
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.recados.RecadoConteudo
 import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.tela.Paleta
+import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 class LojaFotos : Fotos() {
     private val feitos = mutableListOf<String>()
     private val abertas = mutableListOf<Rota>()
-    private val cuidador = object : Cuidador {
-        override suspend fun cuidar(acao: Acao, item: String?) = Premio(0, 0, false, false)
-        override suspend fun comprar(item: String) { feitos += "comprar $item" }
-        override suspend fun vestir(lugar: Lugar, item: String?) {
-            feitos += "vestir $item"
-            filhote = filhote.copy(tem = filhote.tem + item!!, vestindo = filhote.vestindo + (lugar to item))
-        }
-        override suspend fun morarEm(cenario: String) {
-            feitos += "morar $cenario"
-            filhote = filhote.copy(tem = filhote.tem + cenario, cenario = cenario)
-        }
-        override suspend fun batizar(nome: String) {}
-    }
     private var filhote by mutableStateOf(
         Filhote(
             nome = "Golden", nasceu = 0, xp = 105, necessidades = emptyMap(),
@@ -54,7 +53,19 @@ class LojaFotos : Fotos() {
 
     @Composable
     private fun Loja(s: Sessao.Juntos) =
-        LojaConteudo(s, filhote, Contrato.de(LocalContext.current), cuidador, { abertas += it }, {})
+        LojaConteudo(
+            s, filhote, Contrato.de(LocalContext.current), agora, hoje,
+            comprar = { feitos += "comprar $it" },
+            vestir = { lugar, item ->
+                feitos += "vestir $item"
+                filhote = filhote.copy(tem = filhote.tem + item!!, vestindo = filhote.vestindo + (lugar to item))
+            },
+            morar = {
+                feitos += "morar $it"
+                filhote = filhote.copy(tem = filhote.tem + it, cenario = it)
+            },
+            abrir = { abertas += it }, aoVoltar = {},
+        )
 
     private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
 
@@ -65,6 +76,8 @@ class LojaFotos : Fotos() {
         tela.onNodeWithText("Comprar").performClick()
         denovo("loja-comprou", 600)
         assertEquals(listOf("comprar biscoito"), feitos)
+        tela.onNodeWithText("Dar").performClick()
+        assertEquals(listOf(Rota.COMER), abertas)
     }
 
     @Test fun roupas() {
@@ -74,6 +87,40 @@ class LojaFotos : Fotos() {
         tocar("Coroa")
         denovo("loja-prova-roxo")
         tela.onNodeWithText("Ganhar mais").performClick()
+        tela.mainClock.advanceTimeBy(800)
+        // Abre ali mesmo o que dá ossinho; truque não dá.
+        assertEquals(emptyList<Rota>(), abertas)
+        tela.onNodeWithContentDescription("Truques").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Bolinha").performClick()
+        assertEquals(listOf(Rota.BOLINHA), abertas)
+    }
+
+    /** De volta da brincadeira, a peça que ela queria continua escolhida. */
+    @Test fun `quem sai para ganhar ossinho volta para a mesma peca`() {
+        val estado = SairEVoltar(tela)
+        montar { estado.Guardando { Loja(ana) } }
+        tocar("Roupas")
+        tela.mainClock.advanceTimeBy(300)
+        tocar("Coroa")
+        tela.mainClock.advanceTimeBy(300)
+        estado.agora()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Ganhar mais").assertExists()
+        tela.onNodeWithText("faltam 18").assertExists()
+    }
+
+    @Test fun ganhar() {
+        foto("loja-ganhar") {
+            Box(Modifier.background(Color.White)) {
+                ConteudoDaFolha("Ganhar mais") {
+                    GanharMais(
+                        ana, filhote.copy(ultimas = mapOf("banho" to agora - 600_000, "bolinha" to agora - 240_000)),
+                        Contrato.de(LocalContext.current), agora, hoje, Pedido("p", "beto", "ana", "Lavar a louça", 10),
+                    ) { abertas += it }
+                }
+            }
+        }
+        tela.onNodeWithText("Lavar a louça").performClick()
         assertEquals(listOf(Rota.PEDIDOS), abertas)
     }
 
@@ -110,8 +157,32 @@ class LojaFotos : Fotos() {
         tela.mainClock.advanceTimeBy(300)
         tocar("Laço")
         denovo("loja-baixa")
+        tocar("Comidas")
+        tela.mainClock.advanceTimeBy(300)
+        tocar("Biscoito")
+        denovo("loja-baixa-comida")
     }
 
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    @Test fun letraGrande() {
+        var ossinhos by mutableIntStateOf(2)
+        foto("loja-letra-grande") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Loja(ana.copy(ossinhos = ossinhos)) }
+        }
+        tocar("Biscoito")
+        denovo("loja-letra-grande")
+        fun cabe(texto: String) {
+            val textos = mutableListOf<TextLayoutResult>()
+            tela.onNodeWithText(texto, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { ver -> ver(textos) }
+            assertEquals(texto, false, textos.single().hasVisualOverflow)
+        }
+        listOf("Dar", "Ganhar mais").forEach(::cabe)
+        ossinhos = 42
+        denovo("loja-letra-grande-comprar")
+        listOf("Dar", "Comprar").forEach(::cabe)
+    }
+
+    private val hoje = LocalDate.of(2026, 12, 23)
     private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
     private val bilhetes = listOf(
         Recado("3", "ana", "Deixei chocolate na gaveta de cima, não conta pra ninguém", agora, false),

@@ -8,7 +8,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.loja.BotaoDaLoja
 import com.victormenegate.ninho.loja.Prova
-import com.victormenegate.ninho.loja.botaoDe
+import com.victormenegate.ninho.loja.botoesDe
 import com.victormenegate.ninho.loja.cenarioNoPalco
 import com.victormenegate.ninho.loja.vestidoNoPalco
 import org.junit.Assert.assertEquals
@@ -27,7 +27,8 @@ class LojaTest {
         tem = setOf("sala", "quintal", "gorro", "laco"), vestindo = mapOf(Lugar.CABECA to "gorro"),
     )
 
-    private fun botao(id: String, ossinhos: Int = 30) = botaoDe(contrato.item(id)!!, filhote, ossinhos)
+    private fun botoes(id: String, ossinhos: Int = 30, ele: Filhote = filhote) = botoesDe(contrato.item(id)!!, ele, ossinhos)
+    private fun botao(id: String, ossinhos: Int = 30) = botoes(id, ossinhos).single()
 
     @Test fun botaoMudaConformeOCaso() {
         assertEquals(BotaoDaLoja.Comprar(25), botao("oculos"))
@@ -42,7 +43,14 @@ class LojaTest {
     @Test fun comidaSeCompraSempreEARacaoNunca() {
         assertEquals(BotaoDaLoja.Comprar(3), botao("biscoito", ossinhos = 3))
         assertEquals(BotaoDaLoja.Faltam(1), botao("biscoito", ossinhos = 2))
-        assertEquals(BotaoDaLoja.DarRacao, botao("racao", ossinhos = 0))
+        assertEquals(BotaoDaLoja.Dar, botao("racao", ossinhos = 0))
+    }
+
+    @Test fun `comida guardada ja da para dar, com ou sem ossinho para outra`() {
+        val comBiscoito = filhote.copy(mochila = mapOf("biscoito" to 1))
+        assertEquals(listOf(BotaoDaLoja.Dar, BotaoDaLoja.Comprar(3)), botoes("biscoito", ele = comBiscoito))
+        assertEquals(listOf(BotaoDaLoja.Dar, BotaoDaLoja.Faltam(3)), botoes("biscoito", ossinhos = 0, ele = comBiscoito))
+        assertEquals(listOf(BotaoDaLoja.Comprar(2)), botoes("cenoura", ele = comBiscoito))
     }
 
     @Test fun provarTrocaSoOLugarDaPeca() {
