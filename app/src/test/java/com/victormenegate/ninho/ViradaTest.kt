@@ -1,6 +1,7 @@
 package com.victormenegate.ninho
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.Boneco
@@ -71,16 +72,21 @@ class ViradaTest {
         pata - ponto(pose, "tronco", 255f, 450f)
     }
 
-    /** O que a pata anda entre um quadro e o seguinte: na hora em que o braço vira patinha, ou o contrário, e no pior quadro. */
-    private fun andou(poses: List<Pose>): Pair<Float, Float> {
-        val passos = poses.zipWithNext { a, b -> (a["patinha_e"].alfa != b["patinha_e"].alfa) to (pata(a) - pata(b)).getDistance() }
+    /** O pé de trás com que ele se coça, o da coxa ou o erguido, em fração do quadro. */
+    private fun pe(pose: Pose) = Boneco.de(app, Corpo.FRENTE).run {
+        if (pose["perna_erguida"].alfa > .5f) ponto(pose, "pe_erguido", 522f, 370f) else ponto(pose, "coxa_d", 522f, 650f)
+    }
+
+    /** O que [onde] anda entre um quadro e o seguinte: na hora em que a perna do chão dá lugar à [erguida], ou o contrário, e no pior quadro. */
+    private fun andou(poses: List<Pose>, erguida: String = "patinha_e", onde: (Pose) -> Offset = ::pata): Pair<Float, Float> {
+        val passos = poses.zipWithNext { a, b -> (a[erguida].alfa != b[erguida].alfa) to (onde(a) - onde(b)).getDistance() }
         assertTrue("nenhuma troca", passos.any { it.first })
         return passos.filter { it.first }.maxOf { it.second } to passos.maxOf { it.second }
     }
 
     @Test fun `o braco vira patinha com a pata ainda embaixo`() {
         val parado = pose(Animacao.PARADO, 0f)
-        val fora = listOf(Animacao.PATA, Animacao.COCAR, Animacao.PASSO_E, Animacao.PASSO_ALTO, Animacao.VITORIA).flatMap { a ->
+        val fora = listOf(Animacao.PATA, Animacao.PASSO_E, Animacao.PASSO_ALTO, Animacao.VITORIA).flatMap { a ->
             val quadros = (encenar(a).segundos * 60).toInt()
             fun em(i: Int) = pose(a, i / quadros.toFloat())
             val sobe = (0 until quadros).map { i -> em(i).also { it.vir(parado, rampa(i / 60f, 0f, PASSAGEM)) } }
@@ -93,6 +99,18 @@ class ViradaTest {
             }
         }
         assertEquals(emptyList<String>(), fora)
+    }
+
+    @Test fun `a perna de tras sobe do chao e volta a ele, mesmo interrompida no alto`() {
+        val quadros = (encenar(Animacao.COCAR).segundos * 60).toInt()
+        val coca = (0..quadros).map { i -> pose(Animacao.COCAR, i / quadros.toFloat()) }
+        val alto = coca[quadros / 2]
+        assertEquals("no meio ela está no ar", 1f, alto["perna_erguida"].alfa, 0f)
+        val larga = (0..15).map { i -> pose(Animacao.PARADO, 0f).also { it.vir(alto, rampa(i / 60f, 0f, PASSAGEM)) } }
+        for ((como, poses) in listOf("inteira" to coca, "interrompida" to larga)) {
+            val (troca, pior) = andou(poses, "perna_erguida", ::pe)
+            assertTrue("$como: troca $troca, pior $pior", troca < .06f && pior < .09f)
+        }
     }
 
     @Test fun `o olho troca de desenho com a palpebra quase fechada`() {

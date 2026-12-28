@@ -16,15 +16,19 @@ PATA_LONGE = ((0, "#E0A462"), (1, "#C67C3C"))
 
 
 def perna(d, nome, pivo, joelho, coxa, tinta, tras_da_coxa, na_frente, canela, pata, perto, veus):
-    """[tras_da_coxa] é o trecho do contorno contra o fundo; [na_frente], o que cai sobre o tronco."""
+    """
+    [tras_da_coxa] é o trecho do contorno contra o fundo; [na_frente], o que cai sobre o tronco. A pata gira no tornozelo,
+    para pisar chata com a perna dobrada ou esticada. As medidas das juntas se repetem em `Encenacao.kt`.
+    """
     f = d.f
     d.osso(nome, pivo, "tronco")
     d.osso(f"{nome}_canela", joelho, nome)
-    b = f"{nome}_canela"
+    b, p = f"{nome}_canela", f"{nome}_pata"
     x, y = pata[0]
-    f(b, forma(pata), linha(0, y - 26, 0, 668, *(PATA if perto else PATA_LONGE)), id=f"{nome}_pata")
+    d.osso(p, (x + 42, 628), b)
+    f(p, forma(pata), linha(0, y - 26, 0, 668, *(PATA if perto else PATA_LONGE)), id=p)
     for dx in (62, 80):
-        f(b, fios([((x + dx, 640), (x + dx + 5, 652), (x + dx - 3, 668), 6)]), "#8E4C22", dentro=f"{nome}_pata", alfa=.7)
+        f(p, fios([((x + dx, 640), (x + dx + 5, 652), (x + dx - 3, 668), 6)]), "#8E4C22", dentro=p, alfa=.7)
     d.peca(b, b, canela, PELO if perto else LONGE, junto=[(6.7, 5.3)], semente=3, veus=[(MEIA, .85)] if perto else ())
     if perto:
         f(b, franja([(x + 4, 622), (x + 8, 604), (x + 38, 598), (x + 72, 604), (x + 78, 622)],
@@ -59,4 +63,4 @@ def rabo(d):
 
 
 # Onde ele encosta no chão: osso, meio e largura de cada sola. É daí que sai a sombra.
-SOLAS = [[f"{p}_canela", x, 668, 116] for p, x in (("frente_longe", 535), ("tras_longe", 291), ("tras", 235), ("frente", 501))]
+SOLAS = [[f"{p}_pata", x, 668, 116] for p, x in (("frente_longe", 535), ("tras_longe", 291), ("tras", 235), ("frente", 501))]

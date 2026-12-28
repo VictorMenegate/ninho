@@ -48,7 +48,12 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
   peito e da cabeça não têm osso próprio e não balançam.
 - **Pata erguida é outro desenho** (`patinha_e` e `patinha_d`, iguais), de sola para cá: girada, a perna sumiria atrás da coxa.
-  `erguerPata` e `abanarPata` trocam o `braco` por ela com a pata ainda embaixo, onde os dois se parecem.
+  `erguerPata` e `abanarPata` trocam o `braco` por ela com a pata ainda embaixo, onde os dois se parecem. A de trás com que ele
+  se coça (`perna_erguida` e `pe_erguido`) toma o lugar da `coxa_d` do mesmo jeito, com `erguerPerna`; o pé passa por cima da orelha.
+  Perna nova assim entra em `ERGUIDAS`, para não sumir no ar quando outra animação o interrompe.
+- **De lado, a pata pisa** (`apoiar`, em `Encenacao.kt`): incline o tronco com `inclinar` e apoie cada perna depois; joelho e
+  tornozelo dobram o que for preciso para a pata ficar chata no chão. As medidas em `APOIOS` são as das juntas de `de_lado.py`
+  (perna, `_canela` e `_pata`): mudou uma, mude a outra.
 - **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
   patas da frente no mesmo ponto do chão, o meio da cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
   animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula. Para o de
@@ -64,22 +69,22 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 | Animação | Volta | O que acontece |
 | --- | --- | --- |
 | parado | sim | dez segundos: respira, passa o peso de um lado para o outro, o rabo varre e para, às vezes pisca duas vezes. Entre uma coisa e outra ele retoma de onde estava |
-| feliz | sim | dois pulinhos por volta, um para cada lado, a cabeça chega depois |
+| feliz | sim | a traseira inteira rebola com o rabo, a cabeça fica no lugar e as patas da frente sapateiam, uma de cada vez |
 | triste | sim | cabeça baixa; um suspiro levanta os ombros e o deixa mais murcho; pede com os olhos, o rabo tenta e desiste |
-| dormindo | sim | três fôlegos fundos por volta; uma vez a orelha espanta o nada, outra as patas correm no sonho |
-| comendo | sim | morde três vezes, mastiga de um lado e do outro, engole levantando a cabeça |
+| dormindo | sim | a cabeça caída no travesseiro da pata; três fôlegos fundos por volta, o do meio um suspiro; uma vez a orelha espanta o nada, outra as patas correm no sonho |
+| comendo | sim | três vezes o focinho mergulha, abocanha e ergue de um tranco, um lado da boca de cada vez; mastiga, engole levantando a cabeça; o rabo fica baixo e contente |
 | carinho | sim | empurra a cabeça na mão, escorrega para o outro lado e empurra de novo; a perna de trás treme sozinha |
 | correndo | sim | galope de perfil, virado para a direita |
 | pulo | não | agacha e segura, estica, voa com as patas abertas, cai e afunda |
-| sacudir | não | finca as patas e se sacode do focinho à ponta do rabo |
-| sentar | não | levanta e senta: primeiro o traseiro, depois o resto, e abana esperando o elogio |
+| sacudir | não | fica de pé, finca as patas abertas e se sacode: começa na cabeça, passa pelo tronco e acaba na ponta do rabo, com as orelhas voando; senta de novo |
+| sentar | não | levanta e senta de lado: a traseira desce primeiro, com as patas da frente no lugar e as de trás entrando debaixo dele; vira para nós e abana esperando o elogio |
 | pata | não | passa o peso para o outro lado, ergue a pata e acena com o punho |
-| deitar | não | deita de barriga e volta |
+| deitar | não | as patas da frente escorregam, uma e depois a outra, e o peito desce por último; abana deitado e levanta |
 | rolar | não | deita, procura o chão com a bochecha e tomba; de costas, se esfrega de um lado para o outro, para olhando para nós, rola por cima, sai agachado, estica as pernas, se sacode e senta |
-| latir | não | dois latidos: enche o peito, e a cabeça sobe e a boca abre no latido |
-| puxar | sim | de perfil para a direita, patas fincadas: puxa de uma vez, segura sacudindo a cabeça e cede devagar |
+| latir | não | dois latidos: enche o peito, e o tranco joga a frente para cima, com as patas da frente saindo do chão e a anca parada |
+| puxar | sim | de perfil para a direita, o peso todo na traseira e as patas da frente freando: puxa de uma vez, segura sacudindo a cabeça de um lado para o outro e cede devagar |
 | em-pe | sim | de pé, esperando a ordem no treino: abana, para, abana de novo |
-| sentar-de-pe | não | de pé, senta e fica sentado |
+| sentar-de-pe | não | de pé, senta como em `sentar` e fica sentado |
 | farejando | sim | anda para a direita com o nariz rente ao chão, de um lado ao outro do rastro: puxa o ar em rajadas, para e puxa de novo |
 | indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
 | vindo | sim | galope visto de frente |
@@ -92,11 +97,11 @@ poucos segundos, sem repetir as três últimas, e em casa a chance muda com o qu
 | espiar | ouve um barulho: fecha a boca, o rabo para, procura dos dois lados |
 | inclinar | cabeça caída para um lado e depois para o outro |
 | bocejar | boca toda aberta, treme no fim e mastiga o sono |
-| cocar | coça embaixo da orelha com a pata, para um instante, coça de novo |
+| cocar | a orelha treme, o peso cai para um lado e a perna de trás sobe até a orelha: seis patadas, para de pé no ar para sentir, coça de novo e sacode a cabeça |
 | lamber | língua no focinho, de um lado ao outro |
 | linguinha | esquece a língua para fora |
 | fungar | focinho para o alto, seguindo um cheiro |
-| espreguicar | levanta, espicha a frente e depois uma perna de trás |
+| espreguicar | levanta e faz a reverência: peito no chão, traseira no alto, patas esticadas e um bocejo; depois o peso vai para a frente e uma perna de trás se estica |
 | espirrar | ah, ah... e a cabeça desce de uma vez |
 | rodar | duas voltas atrás do rabo, e senta tonto |
 | orelha | a orelha espanta uma mosca |

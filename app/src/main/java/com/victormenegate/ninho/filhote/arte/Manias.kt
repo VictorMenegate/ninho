@@ -2,7 +2,6 @@ package com.victormenegate.ninho.filhote.arte
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
@@ -119,40 +118,50 @@ internal val bocejar = Encenacao(3.4f, false) { t ->
     palpebras(max(rampa(t, .06f, .21f) * (1 - rampa(t, .57f, .67f)), .4f * janela(t, .56f, .97f, .06f)))
 }
 
-private val cocaCabeca = Trilha(.02f, 0f, .07f, 3f, .19f, -15f, .50f, -13f, .56f, -19f, .62f, -15f, .82f, -13f, .97f, 0f)
+private const val COCAR = 3.4f
+private val cocaPerna = Trilha(.26f, 0f, .56f, 1.06f, .64f, 1f, 1.62f, 1f, 1.74f, .9f, 1.88f, .92f, 1.98f, 1.02f, 2.64f, 1f, 2.90f, 0f)
+private val cocaCabeca = Trilha(.06f, 0f, .16f, 6f, .30f, 5f, .60f, 21f, 1.10f, 25f, 1.60f, 21f, 1.78f, 12f, 1.90f, 13f, 2.10f, 26f, 2.62f, 23f, 2.92f, 0f)
+private val cocaPeso = Trilha(.12f, 0f, .46f, 1f, 2.66f, 1f, 2.96f, -.12f, 3.16f, 0f)
 
-/** Coça embaixo da orelha com gosto: a cabeça se oferece, e a cada patada a orelha pula. No meio ele para, de olho virado. */
-internal val cocar = Encenacao(3f, false) { t ->
-    val vai = janela(t, .05f, .95f, .13f)
-    val coca = janela(t, .18f, .51f, .05f) + janela(t, .59f, .83f, .05f)
-    aToa(t, 1, 5, 9 + 6 * coca)
-    val braco = min(vai, .3f)
-    this["braco_e"].y = -40 * braco
-    this["braco_e"].sy = 1 - .8f * braco
-    this["braco_e"].graus = 40 * braco
-    if (vai > .3f) {
-        this["braco_e"].alfa = 0f
-        this["patinha_e"].alfa = 1f
-        this["sombra_da_pata_e"].alfa = 0f
+/** Quantas patadas ele já deu: seis e meia por segundo, e na segunda vez mais depressa. */
+private fun patadas(s: Float) = 6.5f * (s - .60f).coerceIn(0f, 1.06f) + 7.4f * (s - 1.94f).coerceIn(0f, .72f)
+
+/**
+ * Coça embaixo da orelha com a perna de trás. A orelha avisa, o peso cai no quadril do outro lado, a perna sobe e a cabeça
+ * vai ao encontro dela. No meio ele para de pé no ar, para sentir se passou, e recomeça; no fim, sacode a cabeça.
+ */
+internal val cocar = Encenacao(COCAR, false) { t ->
+    val s = t * COCAR
+    val ergue = cocaPerna.em(s)
+    val coca = janela(s, .56f, 1.66f, .1f) + janela(s, 1.92f, 2.66f, .08f)
+    val patada = onda(patadas(s)) * coca
+    val peso = cocaPeso.em(s)
+    respirar(t, 1)
+    // A pata raspa para fora e volta: quem bate é o jarrete, e a coxa só acompanha.
+    erguerPerna(ergue)
+    this["perna_erguida"].graus += 4 * patada
+    this["perna_erguida"].y += 5 * patada
+    this["pe_erguido"].graus += 13 * patada
+    // Sentado de lado no próprio peso, com as patas da frente fincadas.
+    this["tronco"].graus = -6 * peso + .7f * patada
+    this["coxa_e"].x = -5 * peso
+    this["coxa_e"].sx = 1 + .05f * peso
+    for (l in LADOS) this[l.braco].y += 9.5f * l.s * peso
+    val sacode = onda((s - 2.90f) / .42f, 3) * janela(s, 2.88f, 3.36f, .1f)
+    with(this["cabeca"]) {
+        graus = cocaCabeca.em(s) + 1.8f * onda(patadas(s) - .2f) * coca + 9 * sacode
+        x = .75f * cocaCabeca.em(s)
+        y += .8f * cocaCabeca.em(s) + 2 * patada
     }
-    // Vai depressa e volta depressa, sempre encostando: 19 patadas em 3 segundos.
-    val patada = onda(t, 19)
-    with(this["patinha_e"]) {
-        x = -64 * vai + 5 * onda(t, 19, .25f) * coca
-        y = -84 * vai + 13 * patada * coca
-        graus = -20 + 42 * vai + 9 * patada * coca
-        ir(ESQUERDA.pataNoChao, 1 - rampa(vai, .2f, .95f))
-    }
-    this["tronco"].graus = 3f * vai + .5f * patada * coca
-    this["cabeca"].graus = cocaCabeca.em(t) + 1.6f * onda(t, 19, .3f) * coca
-    this["cabeca"].x = 10 * vai
-    this["cabeca"].y += 6 * vai + 1.5f * patada * coca
-    this["rosto"].x = -4 * vai
-    this["orelha_e"].graus = 10 * vai + 15 * max(0f, onda(t, 19, .32f)) * coca
-    this["orelha_d"].graus = -5 * vai
-    // A perna de trás bate junto, à toa.
-    this["coxa_e"].y = -4 * max(0f, onda(t, 19, .5f)) * coca
-    olhos("contente", janela(t, .16f, .96f, .05f))
+    this["rosto"].x = .22f * cocaCabeca.em(s) + 4 * sacode
+    // A orelha treme de coceira antes de tudo, e depois pula a cada patada.
+    this["orelha_d"].graus = -20 * vaivem(s, .02f, .26f, 2, .06f) - 13 * max(0f, patada)
+    this["orelha_e"].graus = 6 * janela(s, .4f, 2.8f, .2f)
+    this["rabo"].graus = 4 * patada + 14 * vaivem(s, 2.9f, COCAR, 2, .12f)
+    val gosto = janela(s, .56f, 2.86f, .14f)
+    fecharBoca(.34f * gosto + .3f * janela(s, 1.68f, 1.94f, .08f))
+    pupilas(6 * (janela(s, .10f, .52f, .1f) + janela(s, 1.66f, 1.96f, .06f)), 3 * janela(s, .10f, .52f, .1f))
+    olhos("contente", janela(s, .52f, 1.74f, .1f) + janela(s, 1.88f, 3.2f, .1f))
 }
 
 private val lambeSobe = Trilha(.10f, 0f, .22f, 1f, .44f, .96f, .50f, .1f, .56f, .1f, .64f, .92f, .74f, .9f, .82f, 0f)
@@ -211,34 +220,42 @@ internal val fungar = Encenacao(3f, false) { t ->
     olhos("fechado", janela(t, .14f, .50f, .06f))
 }
 
-private val esticaTronco = Trilha(.10f, 0f, .20f, -4f, .36f, 17f, .58f, 16f, .70f, -5f, .80f, -3f, .86f, 0f)
-private val esticaFrente = Trilha(.10f, 0f, .20f, 6f, .36f, -86f, .58f, -84f, .70f, 12f, .80f, 8f, .86f, 0f)
-private val esticaTras = Trilha(.10f, 0f, .36f, -17f, .58f, -16f, .70f, 34f, .78f, 32f, .86f, 0f)
-private val esticaCabeca = Trilha(.10f, 0f, .22f, 6f, .38f, -20f, .58f, -18f, .72f, -8f, .80f, -4f, .86f, 0f)
+private const val ESPREGUICAR = 4.4f
 
-/** Levanta, espicha a frente com o traseiro para cima e um bocejo, e depois estica uma perna de trás. */
-internal val espreguicar = Encenacao(3.8f, false, Corpos(Corpo.FRENTE, .1f to Corpo.PERFIL, .86f to Corpo.FRENTE)) { t ->
-    if (t !in .1f..<.86f) {
-        this["rabo"].graus = 12 * vaivem(t, .87f, 1f, 2, .04f)
+/** Quanto o peito desce, quanto o corpo recua e avança, quanto as patas da frente vão adiante e quanto uma de trás fica para trás. */
+private val esticaPeito = Trilha(.90f, 0f, 1.42f, 1f, 2.14f, 1.05f, 2.60f, -.10f, 3.24f, -.08f, 3.52f, 0f)
+private val esticaVai = Trilha(.84f, 0f, 1.38f, -36f, 2.14f, -39f, 2.42f, -33f, 2.76f, 34f, 3.24f, 38f, 3.54f, 0f)
+private val esticaPatas = Trilha(.80f, 0f, 1.16f, 64f, 1.42f, 74f, 2.44f, 74f, 2.74f, 42f, 3.26f, 40f, 3.56f, 0f)
+private val esticaPerna = Trilha(2.52f, 0f, 2.84f, 1f, 3.18f, 1.04f, 3.46f, 0f)
+
+/**
+ * Levanta e faz a reverência: o peito vai ao chão com as patas esticadas e a traseira no alto, e ele boceja. Depois o peso
+ * passa para a frente, e é a vez de uma perna de trás. Senta de novo.
+ */
+internal val espreguicar = Encenacao(ESPREGUICAR, false, Corpos(Corpo.FRENTE, .4f / ESPREGUICAR to Corpo.PERFIL, 3.9f / ESPREGUICAR to Corpo.FRENTE)) { t ->
+    val s = t * ESPREGUICAR
+    if (s < .4f) return@Encenacao esmagar(.05f * rampa(s, .1f, .4f))
+    if (s >= 3.9f) {
+        assentar(s - 3.9f)
+        this["rabo"].graus = 14 * vaivem(s, 3.96f, ESPREGUICAR, 2, .12f)
         return@Encenacao
     }
-    val boceja = janela(t, .3f, .6f, .08f)
-    val tremor = onda(t, 46) * janela(t, .38f, .58f, .05f) + onda(t, 46) * janela(t, .69f, .80f, .04f)
-    this["tronco"].graus = esticaTronco.em(t) + .5f * tremor
-    this["tronco"].y = 30 * boceja
-    this["tudo"].x = -16 * boceja + 8 * janela(t, .62f, .84f, .08f)
-    this["frente"].graus = esticaFrente.em(t)
-    this["frente_longe"].graus = esticaFrente.em(t) * .9f
-    this["frente_canela"].graus = -4 * boceja
-    this["tras"].graus = esticaTras.em(t) + 1.2f * tremor
-    this["tras_longe"].graus = -14 * boceja
-    this["cabeca"].graus = esticaCabeca.em(t) + .7f * tremor
+    val desce = esticaPeito.em(s)
+    val boceja = janela(s, 1.24f, 2.30f, .26f)
+    val perna = esticaPerna.em(s)
+    // No fundo de cada esticada o corpo treme.
+    val tremor = onda(s, 11) * (janela(s, 1.44f, 2.14f, .2f) + janela(s, 2.80f, 3.22f, .14f))
+    espreguicarDeLado(desce, esticaVai.em(s) + 1.2f * tremor, esticaPatas.em(s), perna, sentado = 1 - rampa(s, .42f, .78f) + rampa(s, 3.56f, 3.86f))
+    this["cabeca"].graus += -40 * desce - 9 * perna + .9f * tremor
+    this["cabeca"].x += 10 * desce + 14 * perna
+    this["cabeca"].y += 6 * desce - 6 * perna
+    segurarCabeca(1 - rampa(s, .4f, .7f) + rampa(s, 3.7f, 3.9f))
     this["queixo"].sy = 1 + .45f * boceja
     this["queixo"].y = 4 * boceja
-    this["rabo"].graus = 26 * boceja + 7 * onda(t, 5)
+    fecharBoca(.7f * janela(s, 2.36f, 3.5f, .2f))
+    this["rabo"].graus = -10 * desce + 2 * tremor + 12 * vaivem(s, 2.4f, 3.6f, 3, .2f)
     orelhas(-8 * boceja)
-    olhos("fechado", janela(t, .30f, .64f, .05f))
-    piscarEm(t, .72f, dura = .025f)
+    olhos("fechado", janela(s, 1.2f, 2.36f, .16f) + janela(s, 2.72f, 3.3f, .14f))
 }
 
 private val espirroCabeca = Trilha(.02f, 0f, .12f, -5f, .17f, -4f, .28f, -10f, .36f, -13f, .42f, 13f, .52f, -3f, .60f, 0f)

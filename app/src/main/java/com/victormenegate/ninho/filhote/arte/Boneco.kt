@@ -72,10 +72,11 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
         val outroD = olhoQueSeVe(OLHOS_D) != saida.olhoQueSeVe(OLHOS_D)
         // Pego no meio de uma piscada, o mesmo olho só acaba de abrir.
         val doOlho = if (outroE || outroD) olhos else min(1f, 3 * olhos)
-        val outraPataE = trocarPata(ESQUERDA, saida, quanto)
-        val outraPataD = trocarPata(DIREITA, saida, quanto)
+        var trocam = 0
+        for (i in ERGUIDAS.indices) if (trocar(ERGUIDAS[i], saida, quanto)) trocam = trocam or (1 shl i)
         for ((nome, j) in juntas) {
-            if (outraPataE && nome in DA_PATA_E || outraPataD && nome in DA_PATA_D) continue
+            val erguida = DA_ERGUIDA[nome]
+            if (erguida != null && trocam shr erguida and 1 == 1) continue
             val la = saida.juntas.getValue(nome)
             val k = if (nome in DOS_OLHOS) doOlho else quanto
             j.ir(la, 1 - k)
@@ -86,26 +87,25 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
     }
 
     /**
-     * O braço e a patinha, um no lugar do outro, se [saida] mostra o que esta não mostra. Quem sai vai primeiro até onde os
-     * dois se parecem, o braço encolhido e a patinha apontada para o chão, e só dali vem o outro.
+     * A perna do chão e a erguida, uma no lugar da outra, se [saida] mostra a que esta não mostra. Quem sai vai primeiro até
+     * onde as duas se parecem, a do chão encolhida e a erguida dobrada embaixo, e só dali vem a outra.
      */
-    private fun trocarPata(l: Lado, saida: Pose, quanto: Float): Boolean {
-        val braco = this[l.braco]
-        val patinha = this[l.patinha]
-        if (patinha.alfa == saida[l.patinha].alfa) return false
+    private fun trocar(e: Erguida, saida: Pose, quanto: Float): Boolean {
+        val erguida = this[e.ossos[0]].alfa
+        val erguidaLa = saida[e.ossos[0]].alfa
+        if (erguida == erguidaLa) return false
         val vai = rampa(quanto, 0f, TROCA_A_PATA)
         val vem = rampa(quanto, TROCA_A_PATA, 1f)
-        if (patinha.alfa > .5f) {
-            braco.ir(saida[l.braco], 1 - vai)
-            patinha.ir(l.pataNoChao, 1 - vem)
-        } else {
-            braco.ir(saida[l.braco], 1 - vem)
-            patinha.copiar(l.pataNoChao)
-            patinha.ir(saida[l.patinha], 1 - vai)
+        val noChao = this[e.noChao]
+        noChao.ir(saida[e.noChao], 1 - if (erguida > .5f) vai else vem)
+        for (i in e.ossos.indices) with(this[e.ossos[i]]) {
+            if (erguida > .5f) return@with ir(e.dobrada[i], 1 - vem)
+            copiar(e.dobrada[i])
+            ir(saida[e.ossos[i]], 1 - vai)
         }
         if (quanto < TROCA_A_PATA) {
-            braco.alfa = saida[l.braco].alfa
-            patinha.alfa = saida[l.patinha].alfa
+            noChao.alfa = saida[e.noChao].alfa
+            this[e.ossos[0]].alfa = erguidaLa
         }
         return true
     }
@@ -139,8 +139,14 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
     private companion object {
         val NEUTRA = Junta()
         val DOS_OLHOS = setOf(*OLHOS_E, *OLHOS_D)
-        val DA_PATA_E = setOf(ESQUERDA.braco, ESQUERDA.patinha)
-        val DA_PATA_D = setOf(DIREITA.braco, DIREITA.patinha)
+
+        /** De qual das [ERGUIDAS] é cada osso. */
+        val DA_ERGUIDA = HashMap<String, Int>().apply {
+            ERGUIDAS.forEachIndexed { i, e ->
+                put(e.noChao, i)
+                for (osso in e.ossos) put(osso, i)
+            }
+        }
         const val TROCA_A_PATA = .4f
         val EM_TODO_CORPO = setOf("tudo", "cabeca", "rosto", "queixo")
     }

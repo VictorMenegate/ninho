@@ -4,6 +4,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -252,49 +255,58 @@ private val parado = Encenacao(10f, true) { t ->
     piscarEm(t, .125f, .455f, .485f, .75f, dura = .011f)
 }
 
-/** Um pulinho: agacha, empurra, estica, cai mole. */
-private val pulinho = Trilha(0f, .055f, .11f, .075f, .26f, -.05f, .50f, -.012f, .74f, -.045f, .89f, .06f, 1f, .055f, volta = true)
+/** A anca vai para um lado e o ombro para o outro, com as patas da frente no lugar e a cabeça em pé: de -1 a 1. */
+private fun Pose.rebolar(quanto: Float) {
+    this["tudo"].x += 11 * quanto
+    this["tronco"].graus -= 3.6f * quanto
+    this["cabeca"].graus += 3.6f * quanto
+    for (l in LADOS) this[l.braco].graus += 3.6f * quanto
+}
 
-/** Dois pulinhos por volta, um para cada lado, e a cabeça chega sempre depois. */
-private val feliz = Encenacao(1.2f, true) { t ->
-    val p = (t * 2).mod(1f)
-    val alto = arco(p, .22f, .80f)
-    val lado = embalo(t, 1, .13f)
-    with(this["tudo"]) {
-        x = 7 * lado
-        y = -25 * alto
+/** Sentado, só a frente dele sai do chão: a anca fica, o peito sobe e as patas vão com ele. */
+private fun Pose.saltarNaFrente(peito: Float, patas: Float) {
+    with(this["tronco"]) {
+        y -= 9 * peito
+        sy *= 1 + .03f * peito
+        sx *= 1 - .015f * peito
     }
-    esmagar(pulinho.em(p))
-    this["tronco"].graus = 2.6f * lado
-    this["cabeca"].graus = 6.5f * embalo(t, 1, .2f)
-    // Quando as patas batem no chão, a cabeça ainda desce.
-    this["cabeca"].y = -4 * alto + 9 * janela((p + .18f).mod(1f), 0f, .44f, .2f)
     for (l in LADOS) with(this[l.braco]) {
-        y = -11 * alto
-        graus = -7f * l.s * alto
+        y += 9 * peito - 22 * patas
+        graus -= 5f * l.s * patas
     }
-    for (l in LADOS) this[l.coxa].y = -5 * alto
-    this["rabo"].graus = 25 * onda(t, 4)
-    this["queixo"].sy = 1 + .1f * alto
+}
+
+/** A traseira inteira rebola com o rabo, e as patas da frente não param quietas: uma, outra. */
+private val feliz = Encenacao(1.2f, true) { t ->
+    val passo = (t * 2 + .25f).mod(1f)
+    val esquerda = arco(passo, 0f, .46f)
+    val direita = arco(passo, .5f, .96f)
+    rebolar(onda(t, 4, .75f))
+    // O peito cai um pouco cada vez que uma pata bate no chão.
+    esmagar(.02f - .035f * (esquerda + direita))
+    this["braco_e"].y = -19 * esquerda
+    this["braco_d"].y = -19 * direita
+    this["tronco"].graus += 1.6f * (esquerda - direita)
+    this["cabeca"].graus += 6 * onda(t, 1, .1f)
+    this["cabeca"].y = -4 * (esquerda + direita)
+    this["rabo"].graus = 28 * onda(t, 4, .87f)
+    this["queixo"].sy = 1 + .08f * (esquerda + direita)
     orelhas(4f)
     olhos("contente")
 }
 
-/** Com o recado na boca: dois pulinhos para chamar, e depois ele espera abanando o rabo, a cabeça de um lado para o outro. */
+/** Agacha a frente, salta e cai mole: 1 é o alto, abaixo de 0 ele se encolhe. */
+private val chamaPeito = Trilha(0f, 0f, .07f, -.7f, .20f, 2.1f, .33f, -.8f, .46f, 2.3f, .60f, -.6f, .70f, .15f, .78f, 0f)
+
+/** Com o recado na boca: salta com a frente duas vezes para chamar, e depois espera rebolando, a cabeça de um lado para o outro. */
 private val chamar = Encenacao(2.6f, true) { t ->
-    val pula = janela(t, 0f, .5f, .04f)
-    val p = (t * 4).mod(1f)
-    val alto = arco(p, .22f, .80f) * pula
-    this["tudo"].y = -44 * alto
-    esmagar(1.3f * pulinho.em(p) * pula)
-    this["cabeca"].y = -5 * alto + 9 * janela((p + .18f).mod(1f), 0f, .44f, .2f) * pula
-    for (l in LADOS) with(this[l.braco]) {
-        y = -16 * alto
-        graus = -13f * l.s * alto
-    }
-    for (l in LADOS) this[l.coxa].y = -8 * alto
-    this["tronco"].graus = 2.2f * vaivem(t, .5f, 1f, 3)
-    this["cabeca"].graus = 7 * vaivem(t, .5f, 1f, 1)
+    val peito = chamaPeito.em(t / .6f)
+    val alto = arco(t, .072f, .168f) + 1.1f * arco(t, .228f, .33f)
+    esmagar(.05f * max(0f, -peito))
+    saltarNaFrente(max(0f, peito), 1.5f * alto)
+    rebolar(vaivem(t, .36f, 1f, 5, .1f))
+    this["cabeca"].y = -6 * peito
+    this["cabeca"].graus += -5 * max(0f, peito) + 8 * vaivem(t, .5f, 1f, 1)
     this["rabo"].graus = 27 * onda(t, 9)
     orelhas(5 * janela(t, 0f, .98f, .06f))
 }
@@ -333,25 +345,31 @@ private val triste = Encenacao(6f, true) { t ->
     this["rabo"].graus = -7 + 10 * vaivem(t, .56f, .80f, 2)
 }
 
-/** Dorme fundo: um fôlego a cada 4,8 segundos, no passo do ronco. Uma vez a orelha espanta o nada, outra ele corre no sonho. */
+/** Dorme fundo: um fôlego a cada 4,8 segundos, no passo do ronco, e o do meio é um suspiro. Uma vez a orelha espanta o nada, outra ele corre no sonho. */
 private val dormindo = Encenacao(14.4f, true, Corpos(Corpo.DEITADO)) { t ->
-    val ar = folego(t * 3 - .146f)
-    val depois = folego(t * 3 - .19f)
-    this["tronco"].sy = 1 + .08f * ar
-    this["tronco"].sx = 1 + .022f * ar
+    val suspiro = 1 + .55f * janela(t, .37f, .72f, .04f)
+    val ar = folego(t * 3 - .146f) * suspiro
+    val depois = folego(t * 3 - .19f) * suspiro
+    // A barriga enche atrás da cabeça e a levanta; quando ela esvazia, ele se espalha.
+    this["tronco"].sy = 1 + .10f * ar
+    this["tronco"].sx = 1 + .03f * ar
+    this["cabeca"].sy = 1 - .07f * ar
+    this["cabeca"].sx = 1 - .02f * ar
     olhos("fechado")
     fecharBoca(1f)
-    val sonho = janela(t, .715f, .80f, .02f)
-    this["cabeca"].y = 32 - 10 * depois
-    this["cabeca"].graus = -5 + 2 * depois + .5f * onda(t, 70) * sonho
+    val sonho = janela(t, .745f, .82f, .02f)
+    // A cabeça cai para o lado, no travesseiro da pata.
+    this["cabeca"].x = -10f
+    this["cabeca"].y = 34 - 8 * depois
+    this["cabeca"].graus = -10 + 3 * depois + .5f * onda(t, 70) * sonho
     this["rosto"].y = 1.6f * max(0f, onda(t, 52)) * sonho
     orelhas(-2.5f * depois)
-    this["orelha_d"].graus -= 15 * (arco(t, .400f, .409f) + .7f * arco(t, .414f, .424f))
+    this["orelha_d"].graus -= 15 * (arco(t, .280f, .289f) + .7f * arco(t, .294f, .304f))
     for (l in LADOS) {
         this[l.braco].x = 3.2f * onda(t, 70, if (l.s < 0) 0f else .5f) * sonho
         this[l.braco].y = -3 * max(0f, onda(t, 70, if (l.s < 0) 0f else .5f)) * sonho
     }
-    this["rabo"].graus = 2.5f * depois - 7 * abs(vaivem(t, .745f, .81f, 2))
+    this["rabo"].graus = 2.5f * depois - 7 * abs(vaivem(t, .77f, .83f, 2))
 }
 
 /** 1 é a boca fechada: três mordidas, mastiga miúdo e engole. */
@@ -359,24 +377,34 @@ private val comendoBoca = Trilha(
     0f, .5f, .07f, .05f, .165f, 1f, .24f, .1f, .335f, 1f, .41f, .15f, .5f, 1f,
     .55f, .62f, .60f, 1f, .65f, .66f, .70f, 1f, .75f, .7f, .80f, 1f, .93f, .98f, 1f, .5f, volta = true,
 )
-private val comendoAlto = Trilha(
-    0f, 26f, .07f, 24f, .165f, 44f, .24f, 27f, .335f, 45f, .41f, 28f, .5f, 43f, .60f, 36f, .70f, 38f, .80f, 34f, .87f, 16f, .92f, 27f, 1f, 26f,
+/** Quanto a boca está abaixo do lugar dela. A 45 ela alcança a comida. */
+private val comendoFundo = Trilha(
+    0f, 18f, .07f, 9f, .165f, 45f, .235f, 11f, .335f, 46f, .405f, 12f, .5f, 45f, .58f, 20f, .68f, 24f, .78f, 19f, .87f, -2f, .94f, 15f, 1f, 18f, volta = true,
 )
 
-/** Morde três vezes, mastiga de um lado e do outro, e engole levantando a cabeça. */
+/** Morde com os dentes do lado, um lado de cada vez. */
+private val comendoLado = Trilha(0f, 4f, .07f, 6f, .165f, 11f, .335f, -8f, .5f, 10f, .64f, 5f, .80f, -3f, 1f, 4f, volta = true)
+
+/** Mergulha o focinho, abocanha e ergue de um tranco, três vezes. Mastiga de um lado e do outro, e engole levantando a cabeça. */
 private val comendo = Encenacao(1.68f, true) { t ->
-    val mastiga = janela(t, .48f, .84f, .07f)
+    val fundo = comendoFundo.em(t)
+    val mastiga = janela(t, .52f, .84f, .07f)
     val engole = janela(t, .80f, .97f, .06f)
     val roda = onda((t - .5f) / .3f, 3)
-    this["cabeca"].y = comendoAlto.em(t)
-    this["cabeca"].graus = 13 + 2.5f * onda(t, 3, .1f) * (1 - mastiga) * (1 - engole) + 2.2f * roda * mastiga - 4 * engole
+    // O focinho vai na frente e os ombros descem com ele.
+    esmagar(.035f * fundo / 45)
+    this["cabeca"].y = .74f * fundo
+    this["cabeca"].graus = comendoLado.em(t) + 2.4f * roda * mastiga
     this["rosto"].x = 3 * roda * mastiga
+    this["rosto"].y = .13f * fundo
     fecharBoca(comendoBoca.em(t))
     this["queixo"].x = 4 * onda((t - .5f) / .3f, 3, .25f) * mastiga
-    this["tronco"].graus = 1.2f * onda(t)
+    this["queixo"].y += .13f * fundo
+    this["tronco"].graus = -.12f * comendoLado.em((t - .03f).mod(1f))
     encher(.7f * engole)
     olhos("contente")
-    this["rabo"].graus = 18 * onda(t, 5)
+    // Baixo e contente, o rabo não para.
+    this["rabo"].graus = -13 + 10 * onda(t, 5)
 }
 
 private val carinhoAlto = Trilha(0f, 4f, .15f, -17f, .32f, -13f, .5f, 4f, .66f, -15f, .82f, -12f, 1f, 4f)
@@ -552,22 +580,59 @@ private val pulo = Encenacao(1.1f, false) { t ->
     olhos("contente", janela(t, .36f, .95f, .07f))
 }
 
-/** Uma sacudida que começa no focinho e acaba na ponta do rabo. */
-private fun sacode(t: Float, atraso: Float) = onda((t - .15f) / .62f, 7, atraso) * janela(t, .15f + atraso * .05f, .77f + atraso * .05f, .11f)
+/**
+ * Uma sacudida que nasce na cabeça, passa pelo tronco e acaba na ponta do rabo: com [atraso], em voltas, cada parte começa e
+ * para depois da outra.
+ */
+private fun sacode(t: Float, atraso: Float) =
+    onda((t - .15f) / .62f, 6, atraso) * janela(t, .13f + .12f * atraso, .70f + .16f * atraso, .09f)
 
-private val sacudir = Encenacao(1.5f, false, Corpos(Corpo.FRENTE, .1f to Corpo.PERFIL, .8f to Corpo.FRENTE)) { t ->
-    val forca = janela(t, .12f, .80f, .08f)
-    // Baixa a cabeça e finca as patas antes de começar.
-    this["tronco"].graus = 3 * forca + 6 * sacode(t, .25f)
-    this["tronco"].sx = 1 + .025f * sacode(t, .5f)
-    this["cabeca"].y = 16 * forca
-    this["cabeca"].x = 5 * sacode(t, .1f)
-    this["cabeca"].graus = 19 * sacode(t, 0f)
-    this["rosto"].x = 7 * sacode(t, .1f)
-    this["orelha_e"].graus = 22 * forca + 22 * sacode(t, .3f)
-    this["orelha_d"].graus = -20 * forca + 22 * sacode(t, .3f)
-    this["rabo"].graus = 34 * sacode(t, .55f)
-    olhos("fechado", janela(t, .09f, .86f, .05f))
+/**
+ * De pé e de frente, o tronco torce por cima das patas da frente, que não saem do chão: elas ficam [abre] mais afastadas, e
+ * ele, [baixa] mais perto delas.
+ */
+private fun Pose.torcer(graus: Float, abre: Float, baixa: Float) {
+    this["tronco"].graus = graus
+    this["tronco"].y = baixa
+    val r = graus / GRAUS
+    for (l in LADOS) {
+        // Do ombro, que foi com o tronco, à pata, que ficou.
+        val x = l.s * (94 + abre) - 88 * l.s * cos(r) - 128 * sin(r)
+        val y = 61 - baixa - 88 * l.s * sin(r) + 128 * cos(r)
+        val gira = (atan2(-x, y) - atan2(-6f * l.s, 189f)) * GRAUS
+        val estica = hypot(x, y) / hypot(6f, 189f)
+        this[l.braco].graus = gira - graus
+        this[l.braco].sy = estica
+        this[l.pata].graus = -gira
+        this[l.pata].sy = 1 / estica
+        this[l.tras].x = .3f * abre * l.s
+    }
+}
+
+private val sacodeSenta = Trilha(.80f, 0f, .865f, .075f, .94f, -.02f, 1f, 0f)
+
+/** Fica de pé, finca as patas abertas, se sacode inteiro com as orelhas voando e se senta de novo. */
+private val sacudir = Encenacao(1.5f, false, Corpos(Corpo.FRENTE, .1f to Corpo.VINDO, .8f to Corpo.FRENTE)) { t ->
+    if (t >= .8f) {
+        esmagar(sacodeSenta.em(t))
+        this["cabeca"].y = 90 * sacodeSenta.em(t - .015f)
+        this["rabo"].graus = 14 * vaivem(t, .82f, 1f, 1, .04f)
+    } else if (t >= .1f) {
+        val firme = janela(t, .1f, .8f, .09f)
+        val gira = 27 * sacode(t, 0f)
+        val tronco = 8 * sacode(t, .2f)
+        torcer(tronco, 22 * firme, 11 * firme)
+        // Ela roda em volta do focinho, e não do pescoço.
+        this["cabeca"].graus = gira - tronco
+        this["cabeca"].x = -1.1f * gira
+        this["cabeca"].y = 14 * firme
+        this["rosto"].x = 7 * sacode(t, .1f)
+        orelhas(24 * firme)
+        this["orelha_e"].graus += 26 * sacode(t, .3f)
+        this["orelha_d"].graus += 26 * sacode(t, .3f)
+        this["rabo"].graus = 38 * sacode(t, .55f)
+    }
+    olhos("fechado", janela(t, .08f, .86f, .05f))
     fecharBoca(.8f * janela(t, .08f, .84f, .06f))
 }
 
@@ -621,26 +686,172 @@ internal fun Pose.agachar(quanto: Float) {
 
 private const val GRAUS = 180 / PI.toFloat()
 
-private val sentaEsmaga = Trilha(.5f, 0f, .60f, .10f, .74f, -.035f, .86f, .01f, .95f, 0f)
-private val sentaCabeca = Trilha(.5f, 0f, .63f, 13f, .77f, -5f, .90f, 0f)
+/** O eixo do tronco de lado, e onde a anca e o ombro ficam nele. */
+private const val TRONCO_X = 340f
+private const val TRONCO_Y = 460f
+private const val ANCA_X = 232f
+private const val ANCA_Y = 476f
+private const val OMBRO_X = 486f
+private const val OMBRO_Y = 490f
 
-/** Primeiro desce o traseiro, depois o resto; sentado, ele abana e espera o elogio. Quem já está sentado se levanta antes. */
-private fun sentando(corpos: Corpos) = Encenacao(1.2f, false, corpos) { t ->
-    val desce = janela(t, .30f, .62f, .16f)
-    if (corpos(t) == Corpo.PERFIL) {
-        this["tronco"].graus = -9 * desce
-        this["tronco"].y = 12 * desce
-        for (perna in PERNAS) this[perna].graus = 9 * desce
-        this["cabeca"].graus = 7 * desce
-    }
-    esmagar(sentaEsmaga.em(t))
-    this["cabeca"].y = sentaCabeca.em(t)
-    this["rabo"].graus = 21 * vaivem(t, .56f, 1f, 3, .1f)
-    olhos("contente", janela(t, .60f, .98f, .08f))
+/** A que altura ficam o joelho e o tornozelo das pernas de lado. */
+private const val JOELHO = 578f
+private const val TORNOZELO = 628f
+
+/**
+ * Uma perna de lado, nas medidas do desenho: de onde ela sai, onde estão o joelho e o tornozelo, e para que lado ela [dobra]:
+ * o cotovelo vai para trás e o joelho, para a frente.
+ */
+private class Perna(val osso: String, val x: Float, val y: Float, joelho: Float, val tornozelo: Float, val dobra: Int) {
+    val canela = "${osso}_canela"
+    val pata = "${osso}_pata"
+    val alto = hypot(joelho - x, JOELHO - y)
+    val baixo = hypot(tornozelo - joelho, TORNOZELO - JOELHO)
+
+    /** Quanto cada parte já pende no desenho. */
+    val altoPende = atan2(x - joelho, JOELHO - y) * GRAUS
+    val baixoPende = atan2(joelho - tornozelo, TORNOZELO - JOELHO) * GRAUS
 }
 
-private val sentar = sentando(Corpos(Corpo.FRENTE, .13f to Corpo.PERFIL, .5f to Corpo.FRENTE))
-private val sentarDePe = sentando(Corpos(Corpo.PERFIL, .5f to Corpo.FRENTE))
+/** Na ordem de [PERNAS]. */
+private val APOIOS = arrayOf(
+    Perna(PERNAS[0], OMBRO_X, OMBRO_Y, 486f, 488f, 1), Perna(PERNAS[1], 520f, OMBRO_Y, 520f, 522f, 1),
+    Perna(PERNAS[2], ANCA_X, ANCA_Y, 226f, 222f, -1), Perna(PERNAS[3], 288f, ANCA_Y, 282f, 278f, -1),
+)
+
+/** Gira o tronco de lado em volta do ponto ([x], [y]) dele: da anca, só o peito sobe ou desce; do ombro, só a traseira. */
+private fun Pose.inclinar(graus: Float, x: Float, y: Float) {
+    val r = graus / GRAUS
+    val dx = x - TRONCO_X
+    val dy = y - TRONCO_Y
+    with(this["tronco"]) {
+        this.graus = graus
+        this.x = dx - dx * cos(r) + dy * sin(r)
+        this.y = dy - dx * sin(r) - dy * cos(r)
+    }
+}
+
+/**
+ * Apoia uma perna de [PERNAS] com o tronco já no lugar: a pata pisa chata, [adiante] de onde fica em repouso, e a perna dobra
+ * ou estica o que for preciso. Com [alto] ela sai do chão, e com [ponta] gira no tornozelo: 90 é na ponta dos dedos.
+ */
+private fun Pose.apoiar(i: Int, adiante: Float = 0f, alto: Float = 0f, ponta: Float = 0f) {
+    val p = APOIOS[i]
+    val tronco = this["tronco"]
+    val r = tronco.graus / GRAUS
+    val dx = p.x - TRONCO_X
+    val dy = p.y - TRONCO_Y
+    val x = p.tornozelo + adiante - TRONCO_X - tronco.x - dx * cos(r) + dy * sin(r)
+    val y = TORNOZELO - alto - TRONCO_Y - tronco.y - dx * sin(r) - dy * cos(r)
+    val longe = hypot(x, y)
+    val d = longe.coerceIn(p.alto - p.baixo, p.alto + p.baixo)
+    val rumo = atan2(-x, y) * GRAUS
+    val noAlto = acos(((p.alto * p.alto + d * d - p.baixo * p.baixo) / (2 * p.alto * d)).coerceIn(-1f, 1f)) * GRAUS
+    val embaixo = acos(((p.baixo * p.baixo + d * d - p.alto * p.alto) / (2 * p.baixo * d)).coerceIn(-1f, 1f)) * GRAUS
+    val gira = rumo + p.dobra * noAlto - p.altoPende
+    val canela = rumo - p.dobra * embaixo - p.baixoPende
+    this[p.osso].graus = gira - tronco.graus
+    this[p.osso].sy = max(1f, longe / (p.alto + p.baixo))
+    this[p.canela].graus = canela - gira
+    this[p.pata].graus = ponta - canela
+}
+
+/** Onde a cabeça de lado se prende, e quanto ela já nasce caída e maior. */
+private const val CABECA_X = 535f
+private const val CABECA_Y = 374f
+private const val CAIDA = -6f
+private const val MAIOR = 1.07f
+
+/**
+ * Desfaz na cabeça [quanto] do que o tronco de lado girou e andou. Em 1 ela está onde estaria com ele em repouso, que é com
+ * o que a virada para outro corpo conta.
+ */
+internal fun Pose.segurarCabeca(quanto: Float) {
+    if (quanto <= 0) return
+    val tronco = this["tronco"]
+    val r = tronco.graus / GRAUS
+    val dx = CABECA_X - TRONCO_X
+    val dy = CABECA_Y - TRONCO_Y
+    val foiX = tronco.x + dx * cos(r) - dy * sin(r) - dx
+    val foiY = tronco.y + dx * sin(r) + dy * cos(r) - dy
+    val a = (tronco.graus + CAIDA) / GRAUS
+    with(this["cabeca"]) {
+        x -= quanto * (foiX * cos(a) + foiY * sin(a)) / MAIOR
+        y -= quanto * (foiY * cos(a) - foiX * sin(a)) / MAIOR
+        graus -= quanto * tronco.graus
+    }
+}
+
+/**
+ * De lado, a traseira desce até o chão: 0 é de pé, 1 é sentado. As patas da frente não saem do lugar, e as de trás entram
+ * debaixo dele, uma por vez.
+ */
+internal fun Pose.sentarDeLado(quanto: Float) {
+    inclinar(-22 * quanto, OMBRO_X, OMBRO_Y)
+    apoiar(0)
+    apoiar(1)
+    apoiar(2, 72 * rampa(quanto, 0f, .65f), 14 * arco(quanto, 0f, .65f))
+    apoiar(3, 58 * rampa(quanto, .35f, 1f), 14 * arco(quanto, .35f, 1f))
+}
+
+/**
+ * As poses de quem se espreguiça de lado. [desce] leva o peito ao chão com a traseira no alto, [vai] é quanto o corpo anda por
+ * cima das patas, [patas], quanto as da frente vão adiante, e [perna] estica uma de trás até só a ponta dos dedos tocar o chão.
+ */
+internal fun Pose.espreguicarDeLado(desce: Float, vai: Float, patas: Float, perna: Float, sentado: Float) {
+    if (sentado > 0) return sentarDeLado(sentado)
+    inclinar(28 * desce, ANCA_X, ANCA_Y)
+    this["tronco"].x += vai
+    // Avançando, cada pata da frente dá o seu passo.
+    apoiar(0, patas)
+    apoiar(1, .92f * patas)
+    apoiar(2, -62 * perna, 27 * perna, 68 * perna)
+    apoiar(3)
+}
+
+/** A traseira bate no chão, ele amassa um pouco, cresce e assenta. Em segundos, desde que ficou de frente. */
+private val sentaEsmaga = Trilha(0f, 0f, .10f, .10f, .27f, -.035f, .42f, .01f, .54f, 0f)
+private val sentaCabeca = Trilha(0f, 0f, .14f, 14f, .32f, -7f, .50f, 0f)
+
+internal fun Pose.assentar(s: Float) {
+    if (s <= 0) return
+    esmagar(sentaEsmaga.em(s))
+    this["cabeca"].y = sentaCabeca.em(s)
+    // Os quadris abrem com a batida; depois o rabo varre o chão.
+    for (l in LADOS) this[l.coxa].x = 9f * l.s * janela(s, 0f, .5f, .12f)
+}
+
+/** Quando a traseira começa a descer, depois de ele olhar para quem mandou, e quando ele se vira para nós, em segundos. */
+private const val DESCE = .28f
+private const val VIROU = .60f
+
+private fun Pose.sentando(s: Float) {
+    if (s < VIROU) {
+        val desce = rampa(s, DESCE, DESCE + .3f)
+        sentarDeLado(desce)
+        // A cabeça sobe antes, e fica olhando para cima enquanto o resto desce.
+        this["cabeca"].graus += 14 * desce - 5 * janela(s, 0f, VIROU, .2f)
+        this["cabeca"].y -= 6 * janela(s, 0f, VIROU, .2f)
+        segurarCabeca(rampa(s, VIROU - .2f, VIROU))
+    } else assentar(s - VIROU)
+    this["rabo"].graus = 21 * vaivem(s, VIROU + .08f, 1.2f, 3, .12f)
+    olhos("contente", janela(s, VIROU + .12f, 1.18f, .1f))
+}
+
+/** Primeiro desce a traseira, depois o resto; sentado, ele abana e espera o elogio. */
+private val sentarDePe = Encenacao(1.2f, false, Corpos(Corpo.PERFIL, VIROU / 1.2f to Corpo.FRENTE)) { t -> sentando(1.2f * t) }
+
+/** Quem já está sentado se levanta antes: a traseira sobe por último, e desce por primeiro. */
+private const val SENTAR = 1.7f
+private const val LEVANTOU = .5f
+private val sentar = Encenacao(SENTAR, false, Corpos(Corpo.FRENTE, .15f / SENTAR to Corpo.PERFIL, (LEVANTOU + VIROU) / SENTAR to Corpo.FRENTE)) { t ->
+    val s = t * SENTAR
+    if (s >= LEVANTOU) return@Encenacao sentando(s - LEVANTOU)
+    if (s < .15f) return@Encenacao esmagar(.05f * rampa(s, 0f, .15f))
+    esmagar(.05f * (1 - rampa(s, .15f, .30f)))
+    sentarDeLado(1 - rampa(s, .17f, .46f))
+    segurarCabeca(1 - rampa(s, .15f, .40f))
+}
 
 /** Com a pata erguida até aqui, o braço dá lugar à patinha. */
 internal const val VIRA_PATINHA = .35f
@@ -661,6 +872,37 @@ internal fun Pose.erguerPata(l: Lado, quanto: Float, graus: Float) {
         ir(l.pataNoChao, 1 - rampa(quanto, VIRA_PATINHA - .1f, .95f))
     }
 }
+
+/** Com a perna de trás erguida até aqui, a coxa dá lugar a ela. */
+private const val VIRA_PERNA = .3f
+
+/** A perna de trás dobrada debaixo dele, com o pé onde está o da coxa: é dali que ela sobe, e é ali que ela some. */
+private val PERNA_DOBRADA = Junta(x = -16f, y = -14f, graus = 24f, sx = .84f, sy = .84f, alfa = 0f)
+private val PE_DOBRADO = Junta(graus = -30f, sy = -.72f)
+
+/** A perna de trás da direita sobe por fora do corpo: em 0 o pé está no chão, em 1 na orelha. */
+internal fun Pose.erguerPerna(quanto: Float) {
+    this["coxa_d"].y -= 90 * quanto.coerceIn(0f, .6f)
+    if (quanto > VIRA_PERNA) {
+        this["coxa_d"].alfa = 0f
+        this["perna_erguida"].alfa = 1f
+    }
+    val dobra = 1 - rampa(quanto, VIRA_PERNA, 1f)
+    this["perna_erguida"].ir(PERNA_DOBRADA, dobra)
+    this["pe_erguido"].ir(PE_DOBRADO, dobra)
+}
+
+/**
+ * Uma perna que, no ar, é outro desenho: os [ossos] dele, do de cima para o de baixo, e como estão quando ele se parece com
+ * a do chão, que é onde um dá lugar ao outro.
+ */
+internal class Erguida(val noChao: String, val ossos: Array<String>, val dobrada: Array<Junta>)
+
+internal val ERGUIDAS = arrayOf(
+    Erguida(ESQUERDA.braco, arrayOf(ESQUERDA.patinha), arrayOf(ESQUERDA.pataNoChao)),
+    Erguida(DIREITA.braco, arrayOf(DIREITA.patinha), arrayOf(DIREITA.pataNoChao)),
+    Erguida("coxa_d", arrayOf("perna_erguida", "pe_erguido"), arrayOf(PERNA_DOBRADA, PE_DOBRADO)),
+)
 
 private val pataErgue = Trilha(.06f, 0f, .12f, -.03f, .24f, 1.1f, .32f, .97f, .40f, 1f, .80f, 1f, .84f, 1.05f, .96f, 0f)
 
@@ -690,17 +932,32 @@ private val pata = Encenacao(2f, false) { t ->
     piscarEm(t, .2f, dura = .045f)
 }
 
-/** Deita de vez, abana o rabo no chão, olha para um lado e para o outro e se levanta. */
-private val deitar = Encenacao(2.6f, false, Corpos(Corpo.FRENTE, .1f to Corpo.DEITADO, .82f to Corpo.FRENTE)) { t ->
-    if (t in .1f..<.82f) {
-        val ar = folego((t - .28f) / .27f) * janela(t, .28f, .82f, .02f)
-        this["tronco"].sy = 1 + .035f * ar
+/** O peito é o último a descer: segura um pouco, cai e assenta. */
+private val deitaPeito = Trilha(.16f, 0f, .205f, .10f, .275f, -.07f, .33f, .02f, .38f, 0f)
+
+/** As patas da frente escorregam, uma e depois a outra, e o peito desce por último. Olha para os lados abanando o rabo e se levanta. */
+private val deitar = Encenacao(2.6f, false, Corpos(Corpo.FRENTE, .16f to Corpo.DEITADO, .82f to Corpo.FRENTE)) { t ->
+    val volta = 1 - rampa(t, .74f, .82f)
+    for (l in LADOS) with(this[l.braco]) {
+        val escorrega = (if (l.s < 0) rampa(t, .03f, .10f) else rampa(t, .08f, .15f)) * volta
+        y = 7 * escorrega
+        sx = 1 + .05f * escorrega
+        sy = 1 + .04f * escorrega
+    }
+    if (t in .16f..<.82f) {
+        val ar = folego((t - .28f) / .27f) * janela(t, .36f, .82f, .04f)
+        this["tronco"].sy = 1 + .035f * ar + deitaPeito.em(t)
         this["cabeca"].y = -3 * ar + 5 * janela(t, .70f, .90f, .08f)
-    } else esmagar(.05f * janela(t, .0f, .1f, .04f) + .07f * janela(t, .86f, .95f, .035f) - .03f * janela(t, .92f, 1f, .03f))
-    this["cabeca"].graus = 6 * embalo((t - .26f) / .5f) * janela(t, .26f, .76f, .06f)
-    this["rosto"].x = 4 * embalo((t - .24f) / .5f) * janela(t, .24f, .74f, .06f)
-    this["rabo"].graus = 15 * vaivem(t, .20f, .78f, 6, .06f) + 12 * vaivem(t, .86f, 1f, 1, .04f)
-    olhos("contente", janela(t, .30f, .72f, .045f))
+        // Deitada junto, a cabeça perderia a cara.
+        this["cabeca"].sy = 1 - .8f * deitaPeito.em(t)
+    } else esmagar(.09f * janela(t, .02f, .24f, .10f) + .07f * janela(t, .86f, .95f, .035f) - .03f * janela(t, .92f, 1f, .03f))
+    this["cabeca"].graus = 6 * embalo((t - .30f) / .5f) * janela(t, .30f, .76f, .06f)
+    this["rosto"].x = 4 * embalo((t - .28f) / .5f) * janela(t, .28f, .74f, .06f)
+    // Antes de deitar ele olha onde.
+    this["rosto"].y = 6 * janela(t, .02f, .22f, .06f)
+    this["queixo"].y += 6 * janela(t, .02f, .22f, .06f)
+    this["rabo"].graus = 15 * vaivem(t, .24f, .78f, 6, .06f) + 12 * vaivem(t, .86f, 1f, 1, .04f)
+    olhos("contente", janela(t, .33f, .72f, .045f))
 }
 
 private val rolaCabeca = Trilha(.10f, 0f, .15f, -7f, .215f, 13f, .25f, 0f, .30f, 6f, .345f, -3f, .39f, 0f, .60f, 0f, .65f, 5f, .69f, 0f)
@@ -773,13 +1030,13 @@ private val latidoEnche = Trilha(0f, 0f, .10f, 1f, .18f, 0f, .35f, 0f, .455f, 1.
 private val latir = Encenacao(1.2f, false) { t ->
     val au = latidoSolta.em(t)
     val ar = latidoEnche.em(t)
-    // O tranco do latido empurra o corpo todo para trás; a cabeça é que vai para cima.
+    // O tranco joga a frente para cima e para trás. A anca fica, as patas da frente saltam e ele cai mole em cima delas.
     encher(1.7f * ar)
-    esmagar(.05f * ar - .035f * au)
-    this["tudo"].y = -9 * au
-    this["tronco"].graus = -1.6f * au + .8f * ar
+    esmagar(.05f * ar + .035f * (janela(t, .27f, .39f, .05f) + janela(t, .65f, .79f, .06f)))
+    saltarNaFrente(au, arco(t, .12f, .29f) + 1.15f * arco(t, .485f, .67f))
+    this["tronco"].graus = -1.8f * au + .8f * ar
     this["cabeca"].graus = 5 * ar - 9 * au
-    this["cabeca"].y += 7 * ar - 13 * au
+    this["cabeca"].y += 7 * ar - 12 * au
     this["rosto"].y = -4 * au
     fecharBoca(.62f * ar)
     this["queixo"].sy *= 1 + .3f * au
@@ -799,29 +1056,28 @@ private val puxao = Trilha(0f, -.75f, .24f, 1f, .52f, .75f, 1f, -.75f, volta = t
 private val puxar = Encenacao(.7f, true, Corpos(Corpo.PERFIL)) { t ->
     val f = puxao.em(t)
     val atras = puxao.em((t - .07f).mod(1f))
-    // Peito baixo, traseiro para cima e patas da frente fincadas: é assim que filhote puxa brinquedo.
-    this["tudo"].x = -16 - 11 * f
-    this["tronco"].graus = 13 - 3 * f
-    this["tronco"].y = 6f + 3 * f
-    this["frente"].graus = -62 - 4 * f
-    this["frente_canela"].graus = -4f
-    this["frente_longe"].graus = -38 - 4 * f
-    this["tras"].graus = -26 - 5 * f
-    this["tras_canela"].graus = 12f + 5 * f
-    this["tras_longe"].graus = -18 - 5 * f
-    this["tras_longe_canela"].graus = 5 * f
-    // Sacode a cabeça de um lado para o outro para arrancar da mão.
-    this["cabeca"].graus = -8 - 4 * atras + 5 * onda(t, 2, .1f)
-    this["cabeca"].x = -4 * atras
-    this["rosto"].x = 3 * onda(t, 2, .18f)
+    // O peso todo na traseira, que desce e recua; as patas não saem do lugar, e as da frente freiam esticadas.
+    inclinar(-3 - 3 * f, ANCA_X, ANCA_Y)
+    this["tronco"].x += -38 - 12 * f
+    this["tronco"].y += 44 + 7 * f
+    apoiar(0, 46f)
+    apoiar(1, 54f)
+    apoiar(2, 22f)
+    apoiar(3, 40f)
+    // Sacode a cabeça de um lado para o outro para arrancar da mão, com o pescoço esticado para ela.
+    val sacode = onda(t, 3, .1f)
+    this["cabeca"].graus = 6 - 4 * atras + 8 * sacode
+    this["cabeca"].x = 28 + 5 * sacode
+    this["cabeca"].y = 24 - 3 * atras
+    this["rosto"].x = 8 * onda(t, 3, .16f)
     fecharBoca(.72f)
     this["lingua"].alfa = 0f
     for (l in LADOS) {
         this[l.testa].graus = -24f * l.s
         this[l.testa].y = 6f
     }
-    orelhas(3 * atras)
-    this["rabo"].graus = 18 * onda(t, 3)
+    orelhas(-6f)
+    this["rabo"].graus = 8 + 16 * onda(t, 3)
 }
 
 private val passoPerna = Trilha(0f, -13f, .55f, 11f, .62f, 11f, .94f, -14f, 1f, -13f, volta = true)
