@@ -29,11 +29,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.datas.Escolha
+import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Campo
+import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
@@ -71,7 +73,7 @@ private fun Sugestoes(opcoes: List<String>, atual: String, escolher: (String) ->
 
 /** [ideia] é o título com que a folha já abre. */
 @Composable
-fun ColumnScope.NovoPedido(ideia: String, tarefa: Tarefa, pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit) {
+fun ColumnScope.NovoPedido(s: Sessao.Juntos, ideia: String, tarefa: Tarefa, pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit) {
     var titulo by rememberSaveable { mutableStateOf(ideia) }
     // `null` até a pessoa escolher: enquanto isso vale o tamanho da sugestão.
     var escolhido by rememberSaveable { mutableStateOf<Tamanho?>(null) }
@@ -81,6 +83,10 @@ fun ColumnScope.NovoPedido(ideia: String, tarefa: Tarefa, pedir: (id: String, ti
     Miolo {
         Campo(titulo, { titulo = it }, "O que você quer?", maximo = 60)
         Sugestoes(PEDIDOS_PRONTOS.map { it.titulo }, titulo) { titulo = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Rosto(s.outroNome, s.corDoOutro, lado = 34.dp)
+            Text("${s.outroNome} ganha", style = MaterialTheme.typography.titleMedium)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (t in Tamanho.entries) {
                 val aqui = t == tamanho
@@ -94,7 +100,7 @@ fun ColumnScope.NovoPedido(ideia: String, tarefa: Tarefa, pedir: (id: String, ti
                         Column(Modifier.height(62.dp), verticalArrangement = Arrangement.Center) {
                             Image(pintura(R.drawable.obj_ossinho), null, Modifier.size((28 + t.ordinal * 17).dp))
                         }
-                        Text("${t.ossinhos}", style = MaterialTheme.typography.headlineSmall)
+                        Text("+${t.ossinhos}", style = MaterialTheme.typography.headlineSmall)
                         Text(t.nome, style = MaterialTheme.typography.labelMedium)
                     }
                 }

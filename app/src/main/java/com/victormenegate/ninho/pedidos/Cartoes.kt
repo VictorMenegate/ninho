@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -65,6 +68,18 @@ private fun BotaoDoCartao(texto: String, estado: Botao, tom: Tom, modifier: Modi
 
 @Composable
 internal fun Ganho(ossinhos: Int) = Etiqueta("+$ossinhos", cor = Color.White, corDoTexto = Papel.texto, icone = R.drawable.obj_ossinho)
+
+/** Quanto a outra pessoa ganha: com o rosto dela, para o número não parecer meu. */
+@Composable
+private fun GanhoDoOutro(ossinhos: Int, s: Sessao.Juntos) = Row(
+    Modifier.clip(CircleShape).background(s.corDoOutro.macio).padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)
+        .clearAndSetSemantics { contentDescription = "${s.outroNome} ganha $ossinhos" },
+    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Rosto(s.outroNome, s.corDoOutro, lado = 30.dp)
+    Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(20.dp))
+    Text("+$ossinhos", style = MaterialTheme.typography.labelMedium, color = s.corDoOutro.tinta)
+}
 
 /** O que eu tenho para fazer, cheio, na cor de quem espera. */
 @Composable
@@ -169,13 +184,13 @@ internal fun Sossego(animacao: Animacao, frase: String, lado: Dp = 150.dp) = Col
 
 /** Abre a folha de pedir já preenchida. */
 @Composable
-internal fun IdeiaDePedido(ideia: PedidoPronto, aoTocar: () -> Unit) = Tecla(aoTocar, Modifier.fillMaxWidth(), Papel.copy(texto = paleta.tinta)) {
+internal fun IdeiaDePedido(ideia: PedidoPronto, s: Sessao.Juntos, aoTocar: () -> Unit) = Tecla(aoTocar, Modifier.fillMaxWidth(), Papel.copy(texto = paleta.tinta)) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ideia.figura != null) Image(pintura(ideia.figura), null, Modifier.size(42.dp))
         Text(ideia.titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Etiqueta("+${ideia.tamanho.ossinhos}", icone = R.drawable.obj_ossinho)
+        GanhoDoOutro(ideia.tamanho.ossinhos, s)
     }
 }

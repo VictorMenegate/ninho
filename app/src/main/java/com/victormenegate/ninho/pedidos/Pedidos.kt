@@ -41,6 +41,7 @@ data class Guardado(
     val uso: Uso = Uso.GUARDADO,
 )
 
+/** Os valores de `pedidos` em `filhote.json`, que é de onde o servidor paga; um teste confere os dois. */
 enum class Tamanho(val id: String, val nome: String, val ossinhos: Int) {
     PEQUENO("pequeno", "Pequeno", 5),
     MEDIO("medio", "Médio", 10),

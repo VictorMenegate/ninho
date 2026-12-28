@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { diaAnterior, diaEm, fusoValido } from '../src/comum/dias.js';
+import { ateMeiaNoite, diaAnterior, diaEm, fusoValido } from '../src/comum/dias.js';
 
 describe('dias', () => {
   it('usa o fuso do casal, não o do servidor', () => {
     const agora = Date.parse('2026-12-24T01:30:00Z');
     expect(diaEm('America/Sao_Paulo', agora)).toBe('2026-12-23');
     expect(diaEm('Europe/Lisbon', agora)).toBe('2026-12-24');
+  });
+
+  it('conta quanto falta para o dia virar, no fuso do casal', () => {
+    const agora = Date.parse('2026-12-24T01:30:00Z');
+    expect(ateMeiaNoite('America/Sao_Paulo', agora)).toBe(1.5 * 3_600_000);
+    expect(ateMeiaNoite('Europe/Lisbon', agora)).toBe(22.5 * 3_600_000);
+    expect(ateMeiaNoite('America/Sao_Paulo', Date.parse('2026-12-24T03:00:00Z'))).toBe(24 * 3_600_000);
   });
 
   it('volta um dia por cima de mês, ano e bissexto', () => {

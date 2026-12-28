@@ -3,9 +3,10 @@ import type { Aviso } from '../comum/avisos.js';
 import { meuCasal, type Pessoa } from '../comum/chamada.js';
 import { ErroDeRegra } from '../comum/erros.js';
 import { mexerOssinhos } from '../comum/ossinhos.js';
+import contrato from '../contrato/filhote.json' with { type: 'json' };
 import type { Avisar } from '../filhote/filhote.js';
 
-export const TAMANHOS = { pequeno: 5, medio: 10, grande: 20 } as const;
+export const TAMANHOS = contrato.pedidos;
 export type Tamanho = keyof typeof TAMANHOS;
 
 export type Motivo = 'nao-tem' | 'nao-e-seu' | 'ja-foi' | 'ja-tem';

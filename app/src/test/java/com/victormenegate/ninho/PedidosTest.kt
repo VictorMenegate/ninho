@@ -1,5 +1,6 @@
 package com.victormenegate.ninho
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,12 +16,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.victormenegate.ninho.pedidos.Acoes
 import com.victormenegate.ninho.pedidos.Estado
 import com.victormenegate.ninho.pedidos.Guardado
 import com.victormenegate.ninho.pedidos.Pedido
 import com.victormenegate.ninho.pedidos.PedidosConteudo
+import com.victormenegate.ninho.pedidos.Tamanho
 import com.victormenegate.ninho.pedidos.Uso
 import com.victormenegate.ninho.pedidos.ganhosDesde
 import com.victormenegate.ninho.pedidos.juntar
@@ -31,6 +34,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.json.JSONObject
 
 class PedidosTest : Fotos() {
     private val naFolha = hasAnyAncestor(isDialog())
@@ -100,6 +104,17 @@ class PedidosTest : Fotos() {
         tela.onNode(naFolha and hasText("Pedir")).performClick()
         passar()
         assertEquals(listOf("Comprar pão 5"), pedidos)
+    }
+
+    @Test fun `o que a folha promete e o que o servidor paga`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val pago = JSONObject(app.assets.open("filhote.json").bufferedReader().readText()).getJSONObject("pedidos")
+        assertEquals(pago.keys().asSequence().associateWith(pago::getInt), Tamanho.entries.associate { it.id to it.ossinhos })
+    }
+
+    @Test fun `o ganho da ideia e de quem faz`() {
+        foto("pedidos-base") { PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), Acoes()) }
+        tela.onNodeWithContentDescription("Beto ganha 10").assertExists()
     }
 
     @Test fun `vale cobrado conta para quem deve cumprir, e so para ele`() {

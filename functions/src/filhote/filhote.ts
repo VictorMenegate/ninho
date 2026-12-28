@@ -1,5 +1,4 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { FieldPath } from 'firebase-admin/firestore';
 import type { Aviso } from '../comum/avisos.js';
 import { meuCasal, type Pessoa } from '../comum/chamada.js';
 import { diaAnterior, diaEm, fusoValido } from '../comum/dias.js';
@@ -43,7 +42,7 @@ type Casal = Awaited<ReturnType<typeof meuCasal>>;
 const nivel = (xp: number) => 1 + Math.floor(xp / XP_POR_NIVEL);
 
 /** A mesma conta de `Filhote.quanto` no app, sem arredondar o que é guardado. */
-function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number) {
+export function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number) {
   const horas = Math.max(0, agora - m.em) / 3_600_000;
   return Math.min(100, Math.max(0, m.valor - (horas * 100) / HORAS_ATE_ZERO[n]));
 }
@@ -67,6 +66,7 @@ export function comFilhote<T>(
     const feito = id && f.feitos?.find((p) => p.id === id);
     if (feito) return feito.resposta as T;
     const r = mudar(f, casal, tx);
+    f.mexeu = uid;
     if (id) f.feitos = [...(f.feitos ?? []), { id, resposta: r ?? null }].slice(-FEITOS_GUARDADOS);
     tx.set(ref, f);
     return r;
@@ -86,10 +86,12 @@ export function registrar(f: Filhote, { ref, doc }: Casal, tx: Transaction, uid:
   f.ultimo = { uid, acao, em: agora };
 
   const hoje = diaEm(fusoValido(doc.get('fuso')), agora);
-  const ultimoDia = doc.get(new FieldPath('sequencia', 'ultimoDia')) as string | null | undefined;
-  if (ultimoDia !== hoje) {
-    const dias = ultimoDia === diaAnterior(hoje) ? (doc.get('sequencia.dias') as number) + 1 : 1;
-    tx.update(ref, { sequencia: { dias, ultimoDia: hoje } });
+  const seguidos = doc.get('sequencia') as { dias: number; ultimoDia: string | null; recorde?: number };
+  if (seguidos.ultimoDia !== hoje) {
+    const dias = seguidos.ultimoDia === diaAnterior(hoje) ? seguidos.dias + 1 : 1;
+    // Casal de antes do recorde existir começa com os dias que já tinha.
+    const recorde = Math.max(seguidos.recorde ?? seguidos.dias, dias);
+    tx.update(ref, { sequencia: { dias, ultimoDia: hoje, recorde } });
   }
   return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes };
 }
