@@ -1,5 +1,10 @@
 package com.victormenegate.ninho.humor
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,9 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,13 +42,13 @@ import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoFigura
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.Cabecalho
-import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
@@ -59,54 +61,44 @@ import java.time.LocalDate
 fun TelaHumor(s: Sessao.Juntos, nav: Navegador) {
     val hoje = lembrarHoje(s)
     val todos by aoVivo(s, "humores até $hoje", emptyList()) { humores(s) }
-    HumorConteudo(s, hoje, todos, nav::voltar, { nav.abrir(Rota.RECADO) }) { humor, frase ->
-        contarHumor(s, humor, frase)
+    HumorConteudo(s, hoje, todos, nav::voltar, { nav.abrir(Rota.RECADO) }) {
+        contarHumor(s, it)
         Sons.tocar(Som.CERTO)
-        nav.voltar()
     }
 }
 
+/** Tocar já conta. O escolhido é o que está gravado para hoje, e dá para trocar. */
 @Composable
 fun HumorConteudo(
     s: Sessao.Juntos,
     hoje: LocalDate,
     humores: List<HumorDoDia>,
     aoVoltar: () -> Unit = {},
-    aoResponder: () -> Unit = {},
-    aoSalvar: (Humor, String) -> Unit = { _, _ -> },
+    aoMandarRecado: () -> Unit = {},
+    aoContar: (Humor) -> Unit = {},
 ) {
-    val jaContei = humores.firstOrNull { it.autor == s.uid && it.dia == hoje }
+    val meu = humores.firstOrNull { it.autor == s.uid && it.dia == hoje }?.humor
     val doOutro = humores.firstOrNull { it.autor == s.outroUid && it.dia == hoje }
-    // `null` enquanto a pessoa não mexe: vale o que já foi contado hoje, mesmo que chegue depois.
-    var tocado by rememberSaveable { mutableStateOf<Humor?>(null) }
-    var escrito by rememberSaveable { mutableStateOf<String?>(null) }
-    val humor = tocado ?: jaContei?.humor
-    val frase = escrito ?: jaContei?.frase.orEmpty()
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Cabecalho("Como você está?", aoVoltar = aoVoltar)
-        if (doOutro != null) HumorDoOutro(s, doOutro, aoResponder)
+        if (doOutro != null) HumorDoOutro(s, doOutro, aoMandarRecado)
         Humor.entries.chunked(3).forEach { linha ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 for (um in linha) {
                     BotaoFigura(
-                        um.figura, um.nome, { tocado = um }, Modifier.weight(1f).semantics { selected = um == humor },
-                        if (um == humor) paleta.forte else Papel, figuraDp = 80.dp, escolhido = um == humor,
+                        um.figura, um.nome, { if (um != meu) aoContar(um) }, Modifier.weight(1f).semantics { selected = um == meu },
+                        if (um == meu) paleta.forte else Papel, figuraDp = 80.dp, escolhido = um == meu,
                     )
                 }
             }
         }
-        // No branco, como nas folhas: solto no fundo da tela o campo some.
-        Cartao(recuo = 12.dp) {
-            Campo(frase, { escrito = it }, "Uma frase (se quiser)", maximo = 140)
-            BotaoGordo(
-                "Salvar", { humor?.let { aoSalvar(it, frase.trim()) } },
-                Modifier.fillMaxWidth().padding(top = 12.dp), ligado = humor != null,
-            )
+        AnimatedVisibility(meu != null, enter = expandVertically() + scaleIn(spring(.6f, 400f)) + fadeIn()) {
+            BotaoGordo("Mandar recado", aoMandarRecado, Modifier.fillMaxWidth(), Mel, R.drawable.obj_envelope)
         }
         Tirinha(s, hoje, humores)
     }
@@ -114,8 +106,8 @@ fun HumorConteudo(
 
 /** O dia da outra pessoa por inteiro, na cor dela. Tocar responde com um recado. */
 @Composable
-private fun HumorDoOutro(s: Sessao.Juntos, um: HumorDoDia, aoResponder: () -> Unit) =
-    Tecla(aoResponder, Modifier.fillMaxWidth(), s.corDoOutro.forte, MaterialTheme.shapes.large) {
+private fun HumorDoOutro(s: Sessao.Juntos, um: HumorDoDia, aoMandarRecado: () -> Unit) =
+    Tecla(aoMandarRecado, Modifier.fillMaxWidth(), s.corDoOutro.forte, MaterialTheme.shapes.large) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -5,16 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.victormenegate.ninho.afazeres.Afazer
 import com.victormenegate.ninho.afazeres.FormDoAfazer
@@ -95,19 +98,42 @@ class NossoFotos : Fotos() {
         ComBarra { NossoConteudo(ana, hoje, listOf(meu), listOf(datas[0].copy(titulo = "Nosso namoro", dia = hoje.minusYears(3), icone = "coracao")) + datas.drop(1), planos) }
     }
 
-    @Test fun humor() {
-        var salvo: Pair<Humor, String>? = null
-        val historia = listOf(HumorDoDia("beto", hoje, Humor.TRISTE, "Hoje o dia foi comprido, queria só um abraço e um chocolate")) + (1L..13L).flatMap { i ->
-            listOfNotNull(
-                HumorDoDia("ana", hoje.minusDays(i), Humor.entries[(i % 6).toInt()], "").takeIf { i % 4 != 0L },
-                HumorDoDia("beto", hoje.minusDays(i), Humor.entries[((i + 2) % 6).toInt()], "").takeIf { i % 5 != 2L },
-            )
+    /** Os últimos dias dos dois, com o de hoje da Ana por contar. */
+    private val historia = listOf(HumorDoDia("beto", hoje, Humor.TRISTE, "Hoje o dia foi comprido, queria só um abraço e um chocolate")) + (1L..13L).flatMap { i ->
+        listOfNotNull(
+            HumorDoDia("ana", hoje.minusDays(i), Humor.entries[(i % 6).toInt()]).takeIf { i % 4 != 0L },
+            HumorDoDia("beto", hoje.minusDays(i), Humor.entries[((i + 2) % 6).toInt()]).takeIf { i % 5 != 2L },
+        )
+    }
+
+    @Test fun `tocar no humor ja conta, e so entao aparece o recado`() {
+        var todos by mutableStateOf(historia)
+        val contados = mutableListOf<Humor>()
+        var recados = 0
+        foto("humor") {
+            HumorConteudo(ana, hoje, todos, aoMandarRecado = { recados++ }) {
+                contados += it
+                todos = listOf(HumorDoDia("ana", hoje, it)) + todos.filterNot { um -> um.autor == "ana" && um.dia == hoje }
+            }
         }
-        foto("humor") { HumorConteudo(ana, hoje, historia) { h, f -> salvo = h to f } }
+        tela.onNodeWithText("Mandar recado").assertDoesNotExist()
         tela.onNodeWithContentDescription("De boa").performClick()
-        denovo("humor-escolhido")
-        tela.onNodeWithText("Salvar").performClick()
-        assertEquals(Humor.TRANQUILO to "", salvo)
+        denovo("humor-contado", 1_200)
+        // Tocar no mesmo não conta de novo; em outro, troca.
+        tela.onNodeWithContentDescription("De boa").performClick()
+        tela.mainClock.advanceTimeBy(500)
+        tela.onNodeWithContentDescription("Feliz").performClick()
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(listOf(Humor.TRANQUILO, Humor.FELIZ), contados)
+        tela.onNodeWithText("Mandar recado").performClick()
+        assertEquals(1, recados)
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun humorPequeno() = foto("humor-pequeno-roxo", Paleta.ROXO) {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+            HumorConteudo(beto, hoje, historia + HumorDoDia("ana", hoje, Humor.BRAVO))
+        }
     }
 
     @Test fun formData() = foto("nosso-form-data") {

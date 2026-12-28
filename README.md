@@ -16,7 +16,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 - **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
 - **Recado**: um bilhete que o filhote entrega na boca.
 - **Pedidos**: um pede, o outro faz, quem pediu confirma e os ossinhos caem. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, com o botão que resolve.
-- **Nosso**: humor do dia dos dois, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
+- **Nosso**: humor do dia dos dois, contado com um toque, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
 

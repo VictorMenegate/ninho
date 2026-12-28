@@ -34,7 +34,8 @@ enum class Humor(val id: String, val nome: String, @DrawableRes val figura: Int)
     }
 }
 
-data class HumorDoDia(val autor: String, val dia: LocalDate, val humor: Humor, val frase: String)
+/** A [frase] só vem de quem contou num app antigo: hoje quem quer dizer mais manda um recado. */
+data class HumorDoDia(val autor: String, val dia: LocalDate, val humor: Humor, val frase: String = "")
 
 /** O dia vira no fuso do casal, para os dois celulares concordarem. */
 fun hoje(s: Sessao.Juntos): LocalDate = LocalDate.now(ZoneId.of(s.fuso))
@@ -69,12 +70,13 @@ fun humores(s: Sessao.Juntos, dias: Long = 14): Flow<List<HumorDoDia>> =
         }.sortedByDescending { it.dia }
     }
 
-fun contarHumor(s: Sessao.Juntos, humor: Humor, frase: String) {
+fun contarHumor(s: Sessao.Juntos, humor: Humor) {
     val dia = hoje(s).toString()
     Nuvem.semEsperar(
         "contando humor",
         Nuvem.noCasal(s, "humores").document("${dia}_${s.uid}").set(
-            mapOf("autor" to s.uid, "dia" to dia, "humor" to humor.id, "frase" to frase.trim(), "em" to FieldValue.serverTimestamp()),
+            // As regras exigem a frase.
+            mapOf("autor" to s.uid, "dia" to dia, "humor" to humor.id, "frase" to "", "em" to FieldValue.serverTimestamp()),
         ),
     )
 }
