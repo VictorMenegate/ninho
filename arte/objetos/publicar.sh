@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# PNG de 640 vira o webp de 320 que o app usa.   publicar.sh <pasta dos png> [lado]
-# Os do jardim aparecem grandes e saem com lado 480.
+# PNG do render.py vira o webp que o app usa.   publicar.sh <pasta dos png>
 set -euo pipefail
 destino=$(git rev-parse --show-toplevel)/app/src/main/res/drawable-nodpi
-lado=${2:-320}
 for png in "$1"/*.png; do
+  nome=$(basename "$png" .png)
+  case $nome in
+    arvore | balde | bau | bau_aberto | buraco | casinha | moita) lado=480 ;; # Aparecem grandes no jogo.
+    *) lado=320 ;;
+  esac
   magick "$png" -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \
-    "$destino/obj_$(basename "$png" .png).webp"
+    "$destino/obj_$nome.webp"
 done
 # O cartão do esconde-esconde: a cara dele saindo de trás da moita.
 if [ -e "$1/moita.png" ]; then

@@ -1,6 +1,7 @@
 """Folha de contato de poses, para conferir as articulações: python3 folha.py saida.png."""
 import subprocess
 import sys
+import tempfile
 
 import deitado
 import frente
@@ -25,6 +26,8 @@ poses = [
     (deitado, {**olhos("fechado"), **FECHADA, "cabeca": {"y": 30, "graus": -4}}),
 ]
 if __name__ == "__main__":
-    for i, (m, p) in enumerate(poses):
-        png(m.desenho, p, f"/tmp/gd/p{i}.png", 520)
-    subprocess.run(["magick", "montage", *[f"/tmp/gd/p{i}.png" for i in range(len(poses))], "-tile", "4x", "-geometry", "+4+4", sys.argv[1]], check=True)
+    with tempfile.TemporaryDirectory() as pasta:
+        fotos = [f"{pasta}/p{i}.png" for i in range(len(poses))]
+        for (m, p), foto in zip(poses, fotos):
+            png(m.desenho, p, foto, 520)
+        subprocess.run(["magick", "montage", *fotos, "-tile", "4x", "-geometry", "+4+4", sys.argv[1]], check=True)
