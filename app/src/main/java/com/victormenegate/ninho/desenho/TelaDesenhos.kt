@@ -226,7 +226,11 @@ private fun Grande(
         ) {
             val quando = if (agora - d.em < DateUtils.MINUTE_IN_MILLIS) "agora"
             else DateUtils.getRelativeTimeSpanString(d.em, agora, DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
-            Foto(s, d, -1.5f, Modifier.weight(1f, fill = false), clara = true)
+            // Chegando pelo aviso, ele vem junto, sentado na borda da folha.
+            Box(Modifier.weight(1f, fill = false), Alignment.TopCenter) {
+                Foto(s, d, -1.5f, Modifier.padding(top = if (festa) 118.dp else 0.dp), clara = true)
+                if (festa) FilhoteAnimado(Animacao.FELIZ, Modifier.size(140.dp))
+            }
             Text(quando, color = Color.White, style = MaterialTheme.typography.titleMedium)
             when {
                 d.autor == s.outroUid ->
