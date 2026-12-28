@@ -203,7 +203,7 @@ fun FotoConteudo(
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Tecla(
                 { moldura = moldura.outra(); Sons.tocar(Som.TOQUE) },
-                Modifier.weight(1f).height(86.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
+                Modifier.weight(1f).height(92.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Spacer(
@@ -228,7 +228,7 @@ fun FotoConteudo(
                 Modifier.size(100.dp, 102.dp).semantics { contentDescription = "Tirar foto" },
                 forma = CircleShape, altura = 8.dp,
             ) { Image(pintura(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
-            BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(86.dp), figuraDp = 40.dp)
+            BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(92.dp), figuraDp = 40.dp)
         }
     }
 
@@ -430,13 +430,15 @@ private fun Pronta(foto: Bitmap, aoMandar: suspend (Bitmap) -> Unit, aoGuardar: 
         }
         tarefa.erro?.let { Text(it, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
         BotaoGordo("Compartilhar", { fazer(aoMandar) }, Modifier.fillMaxWidth(), Mel, R.drawable.obj_envelope, ligado = !tarefa.ocupada)
+        // Com a letra aumentada, dois botões lado a lado só têm lugar para a palavra.
+        val comFigura = LocalDensity.current.fontScale < 1.2f
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (aoGuardar != null) BotaoGordo(
                 if (guardada) "Guardada" else "Guardar",
                 { if (!guardada) fazer(aoGuardar) { guardada = true; Sons.tocar(Som.CERTO) } },
-                Modifier.weight(1f), if (guardada) Folha else Papel, if (guardada) null else R.drawable.obj_moldura,
+                Modifier.weight(1f), if (guardada) Folha else Papel, R.drawable.obj_moldura.takeIf { comFigura && !guardada },
             )
-            BotaoGordo("Outra", aoFechar, Modifier.weight(1f), Papel, R.drawable.obj_camera)
+            BotaoGordo("Outra", aoFechar, Modifier.weight(1f), Papel, R.drawable.obj_camera.takeIf { comFigura })
         }
     }
 }

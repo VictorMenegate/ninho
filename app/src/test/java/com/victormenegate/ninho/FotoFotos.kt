@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
@@ -144,6 +147,15 @@ class FotoFotos : Fotos() {
         abrir("foto-baixa") { Tela(ana, filhote.copy(cenario = "neve", vestindo = mapOf(Lugar.CABECA to "gorro", Lugar.PESCOCO to "cachecol"))) }
         tocar("Tirar foto")
         denovo("foto-baixa-pronta", 3_000)
+    }
+
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    @Test fun letraGrande() {
+        abrir("foto-letra-grande") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Tela(ana) }
+        }
+        tocar("Tirar foto")
+        denovo("foto-letra-grande-pronta", 3_000)
     }
 
     @Test fun legenda() = foto("foto-legenda") {
