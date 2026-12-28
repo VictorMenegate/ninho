@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
@@ -48,12 +47,15 @@ import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.BEIJO_LAMBE
+import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.HORA_DO_ESPIRRO
 import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
+import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.arte.lembrarMania
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.tela.pecas.Som
@@ -108,9 +110,12 @@ fun FilhoteVivo(
     var reacao by remember { mutableStateOf<Animacao?>(null) }
     var vez by remember { mutableIntStateOf(0) }
 
+    var beijando by remember { mutableStateOf(false) }
     LaunchedEffect(acariciando) {
-        if (acariciando) mimado = true
-        else if (mimado) {
+        if (acariciando) {
+            mimado = true
+            beijando = false
+        } else if (mimado) {
             // Um carinho rápido também merece ser visto.
             delay(800)
             mimado = false
@@ -154,6 +159,24 @@ fun FilhoteVivo(
             val y = -sobe.toPx() * LinearOutSlowInEasing.transform(t)
             desenharFigura(coracao, onde + Offset(x, y), tamanho.toPx() * (.55f + .45f * cresce), rumo.value * t, (1 - t) * 2.2f)
         }
+    }
+
+    // ---- beijo ----
+    LaunchedEffect(beijando) {
+        if (!beijando) return@LaunchedEffect
+        delay((BEIJO_LAMBE * 1_000).toLong())
+        tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+        Sons.tocar(Som.BOLHA, volume = .5f)
+        // Nasce na língua, grande, e sobe pelo lado: por cima do rosto taparia o olho dele.
+        soltas.soltar(1_500) { t ->
+            val abre = 1 - (1 - t * 5).coerceAtLeast(0f).let { it * it }
+            val vai = LinearOutSlowInEasing.transform(t)
+            val x = size.width * (BOCA.x + .12f + .2f * vai) + sin(t * 2 * PI.toFloat()) * 8.dp.toPx()
+            val y = size.height * (BOCA.y - .5f * vai * vai)
+            desenharFigura(coracao, Offset(x, y), 60.dp.toPx() * (.4f + .6f * abre + .16f * sin(abre * PI.toFloat())), 10 * sin(t * 9), (1 - t) * 3)
+        }
+        delay(((encenar(Animacao.BEIJO).segundos - BEIJO_LAMBE) * 1_000).toLong())
+        beijando = false
     }
 
     // ---- recado: pulinhos ----
@@ -214,7 +237,7 @@ fun FilhoteVivo(
 
     // ---- à toa ----
     val mania by lembrarMania(
-        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && !festejando && reacao == null,
+        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && !festejando && !beijando && reacao == null,
         aoChegar = Animacao.SAPATEAR.takeIf { it in manias }, atento = { olhar.dedo != null },
     )
     LaunchedEffect(mania) {
@@ -233,6 +256,7 @@ fun FilhoteVivo(
 
     val mostra = when {
         dormindo -> Animacao.DORMINDO
+        beijando -> Animacao.BEIJO
         mimado || ensinando -> Animacao.CARINHO
         festejando -> Animacao.DANCAR
         comRecado -> Animacao.PARADO
@@ -266,11 +290,13 @@ fun FilhoteVivo(
             val esta = REACOES[vez % REACOES.size]
             Sons.tocar(if (esta == Animacao.LATIR) Som.LATIDO else Som.AU, volume = .8f)
             reacao = esta
+            beijando = false
             vez++
         }
         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
     }
     val fezCarinho by rememberUpdatedState(aoFazerCarinho)
+    val podeBeijar by rememberUpdatedState(!dormindo && !comRecado && !ensinando)
     // Menor que o quadro, para as pontas vazias não roubarem o toque do que está em volta.
     Box(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth(LARGURA_DO_CORPO).fillMaxHeight(ALTURA_DO_CORPO)
@@ -288,6 +314,7 @@ fun FilhoteVivo(
                     var andou = 0f
                     var desdeOUltimo = 0f
                     var mimos = 0
+                    var ate = dedo.uptimeMillis
 
                     fun mimar() {
                         // De vez em quando ele responde, e nunca logo que a mão encosta.
@@ -308,6 +335,7 @@ fun FilhoteVivo(
                         val agora = evento.changes.firstOrNull { it.id == dedo.id } ?: break
                         val passou = (agora.position - onde).getDistance()
                         onde = agora.position
+                        ate = agora.uptimeMillis
                         andou += passou
                         desdeOUltimo += passou
                         if (!agora.pressed) {
@@ -325,6 +353,10 @@ fun FilhoteVivo(
                     if (acariciando) {
                         acariciando = false
                         fezCarinho()
+                        if (podeBeijar && mereceBeijo(ate - dedo.uptimeMillis, ultimoBeijo?.let { ate - it })) {
+                            ultimoBeijo = ate
+                            beijando = true
+                        }
                     }
                 }
             },
@@ -349,3 +381,16 @@ const val LICAO_MS = 3_400
 
 /** Um compasso inteiro da dança. */
 private const val FESTEJA_MS = 2_000L
+
+/** Carinho de menos que isto é um agrado; daqui em diante ele se derrete. */
+private const val CARINHO_COMPRIDO_MS = 2_500L
+
+/** Beijo toda hora deixa de ser surpresa. */
+private const val ENTRE_BEIJOS_MS = 90_000L
+
+/** Se depois de um carinho de [duracaoMs] ele lambe a tela. [desdeOUltimoMs] é nulo se ele ainda não beijou ninguém. */
+internal fun mereceBeijo(duracaoMs: Long, desdeOUltimoMs: Long?) =
+    duracaoMs >= CARINHO_COMPRIDO_MS && (desdeOUltimoMs == null || desdeOUltimoMs >= ENTRE_BEIJOS_MS)
+
+/** No relógio dos toques. Fica fora da tela, para sair da casa e voltar não render outro. */
+internal var ultimoBeijo: Long? = null

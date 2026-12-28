@@ -159,3 +159,37 @@ private fun Pose.piscarUmOlho(quanto: Float) {
     this["aberto_d"].alfa = 0f
     this["contente_d"].alfa = 1f
 }
+
+// ---- beijo ----
+
+private const val BEIJO = 2.2f
+
+/** Em que instante, em segundos, a língua toca a tela. */
+const val BEIJO_LAMBE = .62f
+private val beijoLingua = Trilha(.40f, 0f, .62f, 1.7f, .78f, 1.45f, .90f, .3f, 1.08f, 1.7f, 1.24f, 1.45f, 1.42f, 0f)
+private val beijoSobe = Trilha(.34f, 0f, .46f, 18f, .74f, -24f, .92f, 16f, 1.20f, -22f, 1.5f, 0f)
+
+/** Chega o rosto para perto, dá duas lambidas de baixo para cima e volta satisfeito. */
+internal val beijo = Encenacao(BEIJO, false, parada = BEIJO_LAMBE / BEIJO) { t ->
+    val s = t * BEIJO
+    val perto = janela(s, 0f, 2.0f, .42f)
+    with(this["tudo"]) {
+        sx = 1 + .07f * perto
+        sy = 1 + .07f * perto
+        y = 16 * perto
+    }
+    with(this["cabeca"]) {
+        sx *= 1 + .52f * perto
+        sy *= 1 + .52f * perto
+        y += 96 * perto + beijoSobe.em(s)
+        graus = 5 * janela(s, .34f, 1.5f, .14f)
+    }
+    this["rosto"].y = .35f * beijoSobe.em(s)
+    fecharBoca(janela(s, .30f, 1.6f, .12f))
+    lingua(beijoLingua.em(s))
+    this["lambida"].sx *= 1.18f
+    this["rabo"].graus = 24 * vaivem(s, 0f, BEIJO, 8, .3f)
+    orelhas(9 * perto)
+    pupilas(0f, 4 * janela(s, .05f, .5f, .15f))
+    olhos("contente", janela(s, .44f, 2.1f, .07f))
+}

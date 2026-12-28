@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
@@ -48,6 +50,8 @@ import com.victormenegate.ninho.filhote.brincar.foiVitoria
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.FilhoteVivo
 import com.victormenegate.ninho.filhote.casa.Festa
+import com.victormenegate.ninho.filhote.casa.mereceBeijo
+import com.victormenegate.ninho.filhote.casa.ultimoBeijo
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.loja.LojaConteudo
 import com.victormenegate.ninho.tela.pecas.Caixa
@@ -276,11 +280,47 @@ class FestejosTest : Fotos() {
         assertTrue(encenar(Animacao.DESFILAR).segundos <= 1.5f)
     }
 
+    @Test fun `beijo so depois de carinho comprido, e nao toda vez`() {
+        assertFalse(mereceBeijo(2_000, null))
+        assertTrue(mereceBeijo(3_000, null))
+        assertFalse(mereceBeijo(3_000, 60_000))
+        assertTrue(mereceBeijo(3_000, 120_000))
+    }
+
+    @Test fun `depois do carinho comprido ele lambe a tela, uma vez`() {
+        ultimoBeijo = null
+        var carinhos = 0
+        montar { FilhoteVivo(Animacao.PARADO, "dele", Modifier.size(300.dp)) { carinhos++ } }
+        val dele = tela.onNodeWithContentDescription("dele")
+        fun acariciar(ms: Long) {
+            dele.performTouchInput { down(center) }
+            repeat((ms / 50).toInt()) { i ->
+                dele.performTouchInput { moveBy(Offset(if (i / 5 % 2 == 0) 20f else -20f, 0f), 50) }
+                tela.mainClock.advanceTimeBy(50)
+            }
+            assertEquals(listOf(Animacao.CARINHO), fazendo())
+            dele.performTouchInput { up() }
+            tela.mainClock.advanceTimeBy(300)
+        }
+        acariciar(1_000)
+        assertEquals(listOf(Animacao.CARINHO), fazendo())
+        tela.mainClock.advanceTimeBy(1_000)
+        acariciar(3_000)
+        assertEquals(listOf(Animacao.BEIJO), fazendo())
+        tela.mainClock.advanceTimeBy(2_200)
+        assertEquals(listOf(Animacao.PARADO), fazendo())
+        acariciar(3_000)
+        assertEquals("cedo demais para outro", listOf(Animacao.CARINHO), fazendo())
+        assertEquals(3, carinhos)
+        ultimoBeijo = null
+    }
+
     private companion object {
         val FESTEJOS = listOf(
             Animacao.FESTA,
             Animacao.VITORIA,
             Animacao.DESFILAR,
+            Animacao.BEIJO,
         )
     }
 }

@@ -32,7 +32,7 @@ internal fun Pose.pupilas(x: Float, y: Float = 0f) {
 }
 
 /** A língua com a boca fechada: [quanto] positivo sobe até o nariz, negativo fica pendurada. */
-private fun Pose.lingua(quanto: Float, graus: Float = 0f) = with(this["lambida"]) {
+internal fun Pose.lingua(quanto: Float, graus: Float = 0f) = with(this["lambida"]) {
     alfa = if (abs(quanto) > .06f) 1f else 0f
     sy = quanto
     sx = .82f + .18f * abs(quanto)

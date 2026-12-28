@@ -41,7 +41,7 @@ enum class Animacao(val id: String) {
     FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
     CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
-    FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"),
+    FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"), BEIJO("beijo"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
