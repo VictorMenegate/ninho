@@ -199,11 +199,11 @@ internal fun CaboConteudo(
                 patio.soltas.nevar(peDele() + Offset(u * .16f, 0f), .8f)
             }
             when (cabo.momento) {
-                Momento.AVISANDO -> {
+                MomentoDoCabo.AVISANDO -> {
                     Sons.tocar(Som.ROSNADO)
                     tremor.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
-                Momento.DISTRAIDO -> Sons.tocar(Som.AU, volume = .6f)
+                MomentoDoCabo.DISTRAIDO -> Sons.tocar(Som.AU, volume = .6f)
                 else -> {}
             }
         }
@@ -236,7 +236,7 @@ internal fun CaboConteudo(
             }
             fun passou(s: Float) = antes.desdeOFim < s && cabo.desdeOFim >= s
             val noTrecho = cabo.tempo - cabo.trecho.de
-            if (cabo.momento == Momento.ESPIRRANDO && noTrecho >= ATCHIM_S && noTrecho - dt < ATCHIM_S) {
+            if (cabo.momento == MomentoDoCabo.ESPIRRANDO && noTrecho >= ATCHIM_S && noTrecho - dt < ATCHIM_S) {
                 Sons.tocar(Som.ESPIRRO)
                 tremor.performHapticFeedback(HapticFeedbackType.LongPress)
                 patio.soltas.nevar(bocaDele() + Offset(0f, u * .07f), 1.2f)
@@ -268,8 +268,8 @@ internal fun CaboConteudo(
             derivedStateOf {
                 when (cabo.vencedor) {
                     null -> when (cabo.momento) {
-                        Momento.DISTRAIDO -> Animacao.EM_PE
-                        Momento.ESPIRRANDO -> Animacao.ESPIRRAR
+                        MomentoDoCabo.DISTRAIDO -> Animacao.EM_PE
+                        MomentoDoCabo.ESPIRRANDO -> Animacao.ESPIRRAR
                         else -> Animacao.PUXAR
                     }
                     Vencedor.PESSOA -> when {
@@ -298,7 +298,7 @@ internal fun CaboConteudo(
             },
             filhote.vestindo,
             quantas,
-            olhar = { if (cabo.momento == Momento.DISTRAIDO) (passaro() - cabecaDele()).let { it / it.getDistance().coerceAtLeast(1f) * 1.4f } else Offset.Zero },
+            olhar = { if (cabo.momento == MomentoDoCabo.DISTRAIDO) (passaro() - cabecaDele()).let { it / it.getDistance().coerceAtLeast(1f) * 1.4f } else Offset.Zero },
             boca = boca,
         )
 
@@ -310,18 +310,18 @@ internal fun CaboConteudo(
                 val chao = tela.height * PE_Y
                 when (cabo.vencedor) {
                     null -> {
-                        val espirrou = cabo.momento == Momento.ESPIRRANDO && cabo.tempo - cabo.trecho.de > ATCHIM_S
+                        val espirrou = cabo.momento == MomentoDoCabo.ESPIRRANDO && cabo.tempo - cabo.trecho.de > ATCHIM_S
                         val k = if (espirrou) ((cabo.tempo - cabo.trecho.de - ATCHIM_S) / .22f).coerceAtMost(1f) else 0f
                         // No espirro ele a solta, e a ponta cai na neve.
                         val ponta = focinho + (Offset(focinho.x + u * .1f, chao - 8.dp.toPx()) - focinho) * k
                         // Mordida: a corda some dentro da boca, com nó e tudo.
                         if (!espirrou) drawCircle(DENTRO_DA_BOCA, 13.dp.toPx(), focinho)
                         val treme = if (cabo.rosnando) 4.dp.toPx() * sin(relogio * 80) else 0f
-                        val folga = if (cabo.momento == Momento.DISTRAIDO) 14.dp.toPx() else if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx()
+                        val folga = if (cabo.momento == MomentoDoCabo.DISTRAIDO) 14.dp.toPx() else if (cabo.comecou) 6.dp.toPx() else 22.dp.toPx()
                         corda(ponta, mao, folga * (1 - k) + treme, noDe = espirrou)
                         mao(mao, s)
                         when (cabo.momento) {
-                            Momento.AVISANDO, Momento.ROSNANDO -> {
+                            MomentoDoCabo.AVISANDO, MomentoDoCabo.ROSNANDO -> {
                                 // Enquanto o dedo segura, o anel enche. Cheio, quem cansou foi ele.
                                 val raio = 54.dp.toPx() + if (cabo.segurando) 0f else 5.dp.toPx() * abs(sin(relogio * 9))
                                 val cheio = if (cabo.rosnando) (cabo.firme / (cabo.trecho.ate - cabo.trecho.de)).coerceAtMost(1f) else 0f
@@ -329,16 +329,16 @@ internal fun CaboConteudo(
                                 drawCircle(if (cabo.segurando && cabo.escorregando == 0f) Color.White else Coral.face, raio, mao, style = Stroke(7.dp.toPx()))
                                 drawArc(Folha.face, -90f, 360 * cheio, false, mao - Offset(raio, raio), Size(raio * 2, raio * 2), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
                             }
-                            Momento.DISTRAIDO, Momento.ESPIRRANDO -> {
+                            MomentoDoCabo.DISTRAIDO, MomentoDoCabo.ESPIRRANDO -> {
                                 val texto = mao - Offset(dobro.size.width * .5f, 44.dp.toPx() + dobro.size.height * (1 + .12f * sin(relogio * 14)))
-                                if (cabo.momento == Momento.DISTRAIDO) {
+                                if (cabo.momento == MomentoDoCabo.DISTRAIDO) {
                                     drawText(dobro, tinta, texto, drawStyle = Stroke(7.dp.toPx(), join = StrokeJoin.Round))
                                     drawText(dobro, Mel.face, texto, drawStyle = Fill)
                                 }
                             }
                             else -> {}
                         }
-                        if (cabo.momento == Momento.DISTRAIDO) {
+                        if (cabo.momento == MomentoDoCabo.DISTRAIDO) {
                             val onde = passaro()
                             scale(1f, 1 + .1f * sin(relogio * 30), onde) { desenharFigura(passarinho, onde, u * .19f, 9 * sin(relogio * 6)) }
                         }
@@ -391,10 +391,10 @@ internal fun CaboConteudo(
                     Vencedor.ELE -> "Ele ganhou!"
                     null -> when (cabo.momento) {
                         null -> listOf("Puxe!", "Mais forte!", "Última!")[cabo.quedas.size]
-                        Momento.AVISANDO, Momento.ROSNANDO -> "Segure!"
-                        Momento.DISTRAIDO -> "Agora!"
-                        Momento.ESPIRRANDO -> if (cabo.tempo - cabo.trecho.de > ATCHIM_S) "Saúde!" else null
-                        Momento.PUXANDO -> null
+                        MomentoDoCabo.AVISANDO, MomentoDoCabo.ROSNANDO -> "Segure!"
+                        MomentoDoCabo.DISTRAIDO -> "Agora!"
+                        MomentoDoCabo.ESPIRRANDO -> if (cabo.tempo - cabo.trecho.de > ATCHIM_S) "Saúde!" else null
+                        MomentoDoCabo.PUXANDO -> null
                     }
                 }
             }
@@ -410,7 +410,7 @@ internal fun CaboConteudo(
         // ---- dedos: a tela inteira vale, e os dois polegares podem se revezar ----
         val aprendeu by rememberUpdatedState(aoAprender)
         fun puxar(quanto: Float): Boolean {
-            val puxa = cabo.vencedor == null && cabo.trecho.momento.let { it != Momento.AVISANDO && it != Momento.ROSNANDO }
+            val puxa = cabo.vencedor == null && cabo.trecho.momento.let { it != MomentoDoCabo.AVISANDO && it != MomentoDoCabo.ROSNANDO }
             val firme = cabo.escorregando == 0f
             cabo = cabo.puxar(quanto)
             if (firme && cabo.escorregando > 0) {

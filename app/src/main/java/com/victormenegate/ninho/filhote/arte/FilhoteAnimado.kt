@@ -162,7 +162,9 @@ fun FilhoteAnimado(
         naTela.molas.balancar(this)
     }
     fun acharBoca(corpo: Corpo) {
-        if (boca != null) boca.onde = naTela.bonecos[corpo.ordinal].ponto(vista(corpo), "rosto", NA_BOCA.x, NA_BOCA.y)
+        // De costas não há rosto: a boca fica do outro lado da cabeça.
+        val osso = if (corpo == Corpo.COSTAS) "cabeca" else "rosto"
+        if (boca != null) boca.onde = naTela.bonecos[corpo.ordinal].ponto(vista(corpo), osso, NA_BOCA.x, NA_BOCA.y)
     }
     var quadro by remember { mutableLongStateOf(0L) }
     fun balancar(agora: Long) {

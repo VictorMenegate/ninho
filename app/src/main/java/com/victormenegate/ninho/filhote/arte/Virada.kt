@@ -16,7 +16,10 @@ import kotlin.math.sqrt
  * embaixo dela.
  */
 
-/** Um corpo em repouso, nas medidas do desenho: onde a cabeça se prende e quanto está caída, o meio das patas da frente, em volta de onde ele estica, e o tamanho sem a cabeça. */
+/**
+ * Um corpo em repouso, nas medidas do desenho: onde a cabeça se prende e quanto está caída, o meio das patas da frente, em
+ * volta de onde ele estica, e o tamanho sem a cabeça. [escala] é a da cabeça; [encolhido], a do corpo em volta das patas.
+ */
 private class Porte(
     val cabecaX: Float,
     val cabecaY: Float,
@@ -26,10 +29,11 @@ private class Porte(
     val largura: Float,
     val altura: Float,
     val escala: Float = 1.07f,
+    val encolhido: Float = .86f,
 )
 
 private val FRENTE = Porte(359f, 345f, -14f, 367f, 331f, 372f, 400f)
-private val PERFIL = Porte(452f, 408f, -6f, 434f, 304f, 425f, 342f)
+private val PERFIL = Porte(499f, 374f, -6f, 455f, 304f, 494f, 398f, encolhido = 1f)
 private val DEITADO = Porte(380f, 568f, 0f, 390f, 350f, 474f, 223f)
 private val COSTAS = Porte(336f, 410f, 0f, 336f, 336f, 255f, 316f, .974f)
 private val VINDO = Porte(333f, 414f, -6f, 336f, 336f, 262f, 316f)
@@ -41,9 +45,6 @@ private fun porte(c: Corpo) = when (c) {
     Corpo.COSTAS -> COSTAS
     Corpo.VINDO -> VINDO
 }
-
-/** O corpo todo é desenhado a esta escala em volta das patas. */
-private const val ENCOLHIDO = .86f
 
 /** Altura do chão, nas medidas do desenho. */
 private const val PISO = 668f
@@ -89,7 +90,7 @@ internal fun Pose.virar(eu: Corpo, outro: Corpo, s: Float, ate: Float = VIRA_DEP
     val rumo = if (deita) 1f else sign(b.cabecaX - a.cabecaX) * if (s < 0) 1 else -1
     val pisa = (b.patas - a.patas) / 2 * q
     with(this["tudo"]) {
-        x += (pisa + (1 - sx) * (a.patas - a.eixo)) / ENCOLHIDO
+        x += (pisa + (1 - sx) * (a.patas - a.eixo)) / a.encolhido
         this.sx *= sx
         this.sy *= sy
     }
@@ -115,7 +116,7 @@ private const val PENDE = 5f
 
 /** O caminho da cabeça em volta do meio dele, quando ele gira de pé: de frente e de costas no meio, de lado a esta distância. */
 private const val MEIO_DA_VOLTA = 344f
-private const val RAIO_DA_VOLTA = 112f
+private const val RAIO_DA_VOLTA = 154f
 
 /**
  * Girando sem sair do lugar, virado [graus] para a direita. [falta] são os graus que passaram do quarto de volta em que
@@ -130,7 +131,7 @@ internal fun Pose.girar(eu: Corpo, graus: Float, falta: Float, espelhado: Boolea
     // Espelhado, ele gira em volta do mesmo ponto do chão.
     val foi = if (espelhado) 2 * (MEIO_DA_VOLTA - p.eixo) - 8 else 0f
     with(this["tudo"]) {
-        x += foi / ENCOLHIDO
+        x += foi / p.encolhido
         this.sx *= sx
     }
     val cabecaX = MEIO_DA_VOLTA + RAIO_DA_VOLTA * sin(r) + 14 * cos(r)

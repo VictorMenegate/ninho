@@ -12,7 +12,7 @@ import kotlin.random.Random
 
 enum class Vencedor { PESSOA, ELE }
 
-enum class Momento { PUXANDO, AVISANDO, ROSNANDO, DISTRAIDO, ESPIRRANDO }
+enum class MomentoDoCabo { PUXANDO, AVISANDO, ROSNANDO, DISTRAIDO, ESPIRRANDO }
 
 const val QUEDAS = 3
 /** O mais que uma queda dura, em segundos: aí vence quem estiver na frente. */
@@ -41,7 +41,7 @@ private const val FOLGA_DO_DEDO = .06f
 private const val AGUENTOU = .16f
 
 /** O que ele faz [de] um segundo [ate] outro da queda. */
-data class Trecho(val momento: Momento, val de: Float, val ate: Float, val numero: Int = 0)
+data class Trecho(val momento: MomentoDoCabo, val de: Float, val ate: Float, val numero: Int = 0)
 
 data class Queda(val vencedor: Vencedor, val pontos: Int)
 
@@ -52,7 +52,7 @@ data class Cabo(
     val quedas: List<Queda> = emptyList(),
     val posicao: Float = 0f,
     val tempo: Float = 0f,
-    val trecho: Trecho = Trecho(Momento.PUXANDO, 0f, 2.2f),
+    val trecho: Trecho = Trecho(MomentoDoCabo.PUXANDO, 0f, 2.2f),
     /** Puxão dado e ainda não sentido: a corda desliza em vez de saltar. */
     val reserva: Float = 0f,
     val comecou: Boolean = false,
@@ -66,8 +66,8 @@ data class Cabo(
     val desdeOFim: Float = 0f,
 ) {
     val qual: Int get() = quedas.size - if (vencedor != null) 1 else 0
-    val momento: Momento? get() = trecho.momento.takeIf { comecou && vencedor == null }
-    val rosnando: Boolean get() = momento == Momento.ROSNANDO
+    val momento: MomentoDoCabo? get() = trecho.momento.takeIf { comecou && vencedor == null }
+    val rosnando: Boolean get() = momento == MomentoDoCabo.ROSNANDO
     val pontos: Int get() = quedas.sumOf { it.pontos }
     fun vitorias(de: Vencedor): Int = quedas.count { it.vencedor == de }
 
@@ -80,15 +80,15 @@ data class Cabo(
         if (vencedor != null || quanto <= 0f) return this
         return when (trecho.momento) {
             // O aviso perdoa: quem estava no meio do puxão ainda dá tempo de parar.
-            Momento.AVISANDO -> this
-            Momento.ROSNANDO -> (andou + quanto).let { copy(andou = it, escorregando = if (it > FOLGA_DO_DEDO) ESCORREGA_S else escorregando) }
+            MomentoDoCabo.AVISANDO -> this
+            MomentoDoCabo.ROSNANDO -> (andou + quanto).let { copy(andou = it, escorregando = if (it > FOLGA_DO_DEDO) ESCORREGA_S else escorregando) }
             else -> copy(reserva = min(TETO * rende, reserva + quanto * RENDE * rende), comecou = true)
         }
     }
 
     internal val rende: Int get() = when (trecho.momento) {
-        Momento.DISTRAIDO -> 2
-        Momento.ESPIRRANDO -> 3
+        MomentoDoCabo.DISTRAIDO -> 2
+        MomentoDoCabo.ESPIRRANDO -> 3
         else -> 1
     }
 }
@@ -101,18 +101,18 @@ private fun Cabo.proximo(): Trecho {
     val sorte = acaso.nextFloat()
     val de = trecho.ate
     val n = trecho.numero
-    fun aviso() = Trecho(Momento.AVISANDO, de, de + AVISO_S[quedas.size], n + 1)
-    fun distracao() = Trecho(Momento.DISTRAIDO, de, de + 1.7f + .3f * sorte, n + 1)
+    fun aviso() = Trecho(MomentoDoCabo.AVISANDO, de, de + AVISO_S[quedas.size], n + 1)
+    fun distracao() = Trecho(MomentoDoCabo.DISTRAIDO, de, de + 1.7f + .3f * sorte, n + 1)
     return when (trecho.momento) {
-        Momento.AVISANDO -> Trecho(Momento.ROSNANDO, de, de + 1.2f + .6f * sorte, n)
-        Momento.PUXANDO -> when {
-            quedas.size == espirro(semente) && n == 1 -> Trecho(Momento.ESPIRRANDO, de, de + 2.2f, n + 1)
+        MomentoDoCabo.AVISANDO -> Trecho(MomentoDoCabo.ROSNANDO, de, de + 1.2f + .6f * sorte, n)
+        MomentoDoCabo.PUXANDO -> when {
+            quedas.size == espirro(semente) && n == 1 -> Trecho(MomentoDoCabo.ESPIRRANDO, de, de + 2.2f, n + 1)
             quedas.isEmpty() -> if (n % 2 == 0) aviso() else distracao()
             quedas.size == 1 -> if (n % 3 == 0) distracao() else aviso()
             // Na última é sorte, mas nunca três rosnados seguidos.
             else -> if (n % 3 == 2 || sorte < .2f) distracao() else aviso()
         }
-        else -> Trecho(Momento.PUXANDO, de, de + 1.1f + .8f * sorte, n)
+        else -> Trecho(MomentoDoCabo.PUXANDO, de, de + 1.1f + .8f * sorte, n)
     }
 }
 
@@ -128,8 +128,8 @@ fun avancar(c: Cabo, passo: Float): Cabo {
     if (!c.comecou) return c
     val tempo = c.tempo + dt
     val dele = when (c.trecho.momento) {
-        Momento.PUXANDO -> FORCA[c.quedas.size] * (1 + .7f * sin(tempo * 2.6f))
-        Momento.ROSNANDO -> if (c.escorregando > 0) ESCORREGA else if (c.segurando) 0f else SOLTO
+        MomentoDoCabo.PUXANDO -> FORCA[c.quedas.size] * (1 + .7f * sin(tempo * 2.6f))
+        MomentoDoCabo.ROSNANDO -> if (c.escorregando > 0) ESCORREGA else if (c.segurando) 0f else SOLTO
         else -> 0f
     } * dt
     val sentido = min(c.reserva, CORDA_ANDA * c.rende * dt)
@@ -151,12 +151,12 @@ fun avancar(c: Cabo, passo: Float): Cabo {
 
 /** Passa ao trecho seguinte. Quem aguentou firme ganha um tranco: foi ele quem cansou. */
 private fun Cabo.virar(): Cabo {
-    val bem = trecho.momento == Momento.ROSNANDO && firme > (trecho.ate - trecho.de) * .6f
+    val bem = trecho.momento == MomentoDoCabo.ROSNANDO && firme > (trecho.ate - trecho.de) * .6f
     val proximo = proximo()
     return copy(
         trecho = proximo, andou = 0f, firme = 0f, aguentou = aguentou + if (bem) 1 else 0,
         // O que sobrou de um puxão dado antes do aviso não vale contra ele rosnando.
-        reserva = if (bem) AGUENTOU else if (proximo.momento == Momento.AVISANDO) 0f else reserva,
+        reserva = if (bem) AGUENTOU else if (proximo.momento == MomentoDoCabo.AVISANDO) 0f else reserva,
     )
 }
 

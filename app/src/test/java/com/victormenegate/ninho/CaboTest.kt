@@ -4,7 +4,7 @@ import com.victormenegate.ninho.filhote.brincar.CABO_MAXIMO_S
 import com.victormenegate.ninho.filhote.brincar.Cabo
 import com.victormenegate.ninho.filhote.brincar.ENTRE_QUEDAS_S
 import com.victormenegate.ninho.filhote.brincar.METAS
-import com.victormenegate.ninho.filhote.brincar.Momento
+import com.victormenegate.ninho.filhote.brincar.MomentoDoCabo
 import com.victormenegate.ninho.filhote.brincar.QUEDAS
 import com.victormenegate.ninho.filhote.brincar.Trecho
 import com.victormenegate.ninho.filhote.brincar.Vencedor
@@ -19,7 +19,7 @@ import org.junit.Test
 class CaboTest {
     private val quadro = 1f / 60
 
-    private fun no(momento: Momento, dura: Float = 9f) = Cabo(comecou = true, trecho = Trecho(momento, 0f, dura))
+    private fun no(momento: MomentoDoCabo, dura: Float = 9f) = Cabo(comecou = true, trecho = Trecho(momento, 0f, dura))
     private fun Cabo.passar(s: Float, aCada: (Cabo) -> Cabo = { it }): Cabo {
         var c = this
         repeat((s * 60).toInt()) { c = avancar(aCada(c), quadro) }
@@ -29,37 +29,37 @@ class CaboTest {
     @Test fun `antes do primeiro puxao nada anda`() = assertEquals(Cabo(), avancar(Cabo(), quadro))
 
     @Test fun `com ele rosnando, segurar para a corda, soltar cede e puxar escorrega mais ainda`() {
-        val firme = no(Momento.ROSNANDO).copy(segurando = true).passar(1f)
-        val solto = no(Momento.ROSNANDO).passar(1f)
-        val puxando = no(Momento.ROSNANDO).copy(segurando = true).passar(1f) { it.puxar(.02f) }
+        val firme = no(MomentoDoCabo.ROSNANDO).copy(segurando = true).passar(1f)
+        val solto = no(MomentoDoCabo.ROSNANDO).passar(1f)
+        val puxando = no(MomentoDoCabo.ROSNANDO).copy(segurando = true).passar(1f) { it.puxar(.02f) }
         assertEquals(0f, firme.posicao, 0f)
         assertTrue("$solto", solto.posicao < -.2f)
         assertTrue("$puxando", puxando.posicao < solto.posicao)
     }
 
     @Test fun `dedo que treme parado nao e puxao`() =
-        assertEquals(0f, no(Momento.ROSNANDO).copy(segurando = true).passar(1.5f) { it.puxar(.0005f) }.posicao, 0f)
+        assertEquals(0f, no(MomentoDoCabo.ROSNANDO).copy(segurando = true).passar(1.5f) { it.puxar(.0005f) }.posicao, 0f)
 
     @Test fun `o aviso perdoa o puxao que ja vinha`() {
-        val c = no(Momento.AVISANDO).puxar(.4f)
+        val c = no(MomentoDoCabo.AVISANDO).puxar(.4f)
         assertEquals(0f, c.passar(.3f).posicao, 0f)
         // E o que sobrou de antes dele não entra no rosnado.
-        val antes = no(Momento.PUXANDO, .1f).puxar(.6f).passar(.2f)
-        assertEquals(Momento.AVISANDO, antes.momento)
+        val antes = no(MomentoDoCabo.PUXANDO, .1f).puxar(.6f).passar(.2f)
+        assertEquals(MomentoDoCabo.AVISANDO, antes.momento)
         assertEquals(0f, antes.reserva, 0f)
     }
 
     @Test fun `aguentar firme ate o fim da um tranco nele`() {
-        val c = no(Momento.ROSNANDO, 1f).copy(segurando = true).passar(1.8f)
+        val c = no(MomentoDoCabo.ROSNANDO, 1f).copy(segurando = true).passar(1.8f)
         assertEquals(1, c.aguentou)
         assertTrue("$c", c.posicao > .02f)
-        assertEquals(0, no(Momento.ROSNANDO, 1f).passar(1.8f).aguentou)
+        assertEquals(0, no(MomentoDoCabo.ROSNANDO, 1f).passar(1.8f).aguentou)
     }
 
     @Test fun `distraido vale o dobro, e espirrando mais ainda`() {
-        fun anda(m: Momento) = no(m).puxar(.3f).passar(.6f).posicao
-        assertTrue(anda(Momento.DISTRAIDO) > 2 * anda(Momento.PUXANDO))
-        assertTrue(anda(Momento.ESPIRRANDO) > anda(Momento.DISTRAIDO))
+        fun anda(m: MomentoDoCabo) = no(m).puxar(.3f).passar(.6f).posicao
+        assertTrue(anda(MomentoDoCabo.DISTRAIDO) > 2 * anda(MomentoDoCabo.PUXANDO))
+        assertTrue(anda(MomentoDoCabo.ESPIRRANDO) > anda(MomentoDoCabo.DISTRAIDO))
     }
 
     @Test fun `na primeira queda vem primeiro o rosnado e depois o passarinho`() {
@@ -70,7 +70,7 @@ class CaboTest {
                 c = avancar(c.copy(posicao = 0f), quadro)
                 if (c.trecho.momento != vistos.last()) vistos += c.trecho.momento
             }
-            assertEquals(listOf(Momento.PUXANDO, Momento.AVISANDO, Momento.ROSNANDO, Momento.PUXANDO, Momento.DISTRAIDO, Momento.PUXANDO), vistos)
+            assertEquals(listOf(MomentoDoCabo.PUXANDO, MomentoDoCabo.AVISANDO, MomentoDoCabo.ROSNANDO, MomentoDoCabo.PUXANDO, MomentoDoCabo.DISTRAIDO, MomentoDoCabo.PUXANDO), vistos)
         }
     }
 
@@ -81,7 +81,7 @@ class CaboTest {
 
     @Test fun `quem vence leva a barra ate a ponta, mesmo vencendo por pouco`() {
         for ((onde, ponta) in listOf(.1f to 1f, -.1f to -1f)) {
-            val c = Cabo(posicao = onde, tempo = CABO_MAXIMO_S, comecou = true, trecho = Trecho(Momento.PUXANDO, 0f, 99f)).passar(1f)
+            val c = Cabo(posicao = onde, tempo = CABO_MAXIMO_S, comecou = true, trecho = Trecho(MomentoDoCabo.PUXANDO, 0f, 99f)).passar(1f)
             assertEquals(ponta, c.posicao, .01f)
         }
     }
@@ -93,7 +93,7 @@ class CaboTest {
     }
 
     @Test fun `entre uma queda e outra a corda volta ao meio e espera o primeiro puxao`() {
-        val fim = Cabo(posicao = .999f, comecou = true, reserva = .2f, trecho = Trecho(Momento.PUXANDO, 0f, 99f)).passar(.5f)
+        val fim = Cabo(posicao = .999f, comecou = true, reserva = .2f, trecho = Trecho(MomentoDoCabo.PUXANDO, 0f, 99f)).passar(.5f)
         assertEquals(Vencedor.PESSOA, fim.vencedor)
         val proxima = fim.passar(ENTRE_QUEDAS_S)
         assertTrue(proxima.vencedor == null && !proxima.comecou && proxima.posicao == 0f)
@@ -113,12 +113,12 @@ class CaboTest {
         while (!c.acabou) {
             check(quadros++ < 60 * 90)
             if (c.trecho != trecho) {
-                if (c.trecho.momento == Momento.AVISANDO) segura = sorte.nextFloat() < cuida
-                if (c.trecho.momento != Momento.ROSNANDO) percebeu = 0f
+                if (c.trecho.momento == MomentoDoCabo.AVISANDO) segura = sorte.nextFloat() < cuida
+                if (c.trecho.momento != MomentoDoCabo.ROSNANDO) percebeu = 0f
                 trecho = c.trecho
             }
             percebeu += quadro
-            val parado = segura && (c.trecho.momento == Momento.AVISANDO || c.trecho.momento == Momento.ROSNANDO) && percebeu > reage
+            val parado = segura && (c.trecho.momento == MomentoDoCabo.AVISANDO || c.trecho.momento == MomentoDoCabo.ROSNANDO) && percebeu > reage
             // Quem puxa levanta o dedo entre um puxão e outro.
             c = c.copy(segurando = parado || desde < .5f / vezes)
             desde += quadro
