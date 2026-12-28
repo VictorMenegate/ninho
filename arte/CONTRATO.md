@@ -37,6 +37,11 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   encenação move a cabeça e o tronco; o atraso, o balanço que passa do ponto e o assentar saem da conta, então não
   desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
   peito e da cabeça não têm osso próprio e não balançam.
+- **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
+  patas da frente no mesmo ponto do chão, a cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
+  animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula.
+- **Olho que muda de desenho passa pela pálpebra**: use `olhos(qual, quanto)`, que fecha e abre. Pálpebra parada a meio
+  caminho deixa ele bravo; se for de sono, ela pende para fora.
 - `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
   caras de humor e o ícone. Os dois usam o ImageMagick.
 - Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`. As

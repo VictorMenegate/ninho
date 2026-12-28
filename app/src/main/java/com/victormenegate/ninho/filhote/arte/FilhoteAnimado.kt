@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,7 +45,35 @@ enum class Animacao(val id: String) {
 private const val PASSO_NS = 10_000_000L
 
 /** Em quantos segundos a pose antiga vira a nova quando a animação muda. Sem isso a cabeça pularia de lugar. */
-private const val PASSAGEM = .2f
+private const val PASSAGEM = .24f
+
+/** Do carinho ele volta devagar: a mão foi embora, mas ainda está bom. */
+private const val PASSAGEM_DO_CARINHO = .55f
+
+/** Os olhos mudam sempre depressa, senão a pálpebra fica a meio caminho e ele parece bravo. */
+private const val PISCADA = .16f
+
+/** O que fica de um quadro para o outro. Nasce uma vez só: a cada quadro nada é criado. */
+private class NaTela(contexto: Context) {
+    val bonecos = Array(Corpo.entries.size) { Boneco.de(contexto, Corpo.entries[it]) }
+
+    /** A pose que a encenação pede, e ela com o balanço das molas por cima, que é a que se vê. */
+    val puras = Array(bonecos.size) { bonecos[it].novaPose() }
+    val vistas = Array(bonecos.size) { bonecos[it].novaPose() }
+    val molas = Molas()
+
+    /** O corpo que está na tela e o que ele faz. */
+    var corpo: Corpo? = null
+    var fazendo: Animacao? = null
+
+    /** Em que ponto de parado ele estava. Entre uma coisa e outra ele retoma dali, em vez de repetir sempre o mesmo começo. */
+    var parado = 0f
+}
+
+/** Como ele estava quando a animação mudou: é daí que a nova sai. Se ela é de outro corpo, ele [vira]. */
+private class Saida(val corpo: Corpo, val pose: Pose, val vira: Boolean, fazia: Animacao?) {
+    val dura = if (vira) VIRA_ANTES + VIRA_DEPOIS else if (fazia == Animacao.CARINHO) PASSAGEM_DO_CARINHO else PASSAGEM
+}
 
 /** Onde ele pisa, em fração da altura do quadro, que é quadrado. */
 const val CHAO = .92f
@@ -65,10 +94,10 @@ class PontoDaBoca {
 /**
  * O golden, em qualquer tamanho, desenhado na hora. [aoAcabar] só vale para as animações que não se
  * repetem; mude [vez] para tocar a mesma de novo. [olhar] diz para onde ele olha, de -1 a 1 em cada
- * eixo, e [rabo] quantos graus somar ao rabo: os dois são lidos a cada quadro. [segurando] é o objeto que ele
- * carrega na boca ("bolinha", "corda"). Com [trecho] ele fica indo e vindo só naquele pedaço da animação, sem
- * acabar: é como segura uma pose. Com [tempo] quem diz o ponto da volta, de 0 a 1, é quem chama: é como dança no passo
- * de uma música.
+ * eixo, [rabo] quantos graus somar ao rabo e [atencao], de 0 a 1, o quanto ele percebeu alguém: os três são lidos a cada
+ * quadro. [segurando] é o objeto que ele carrega na boca ("bolinha", "corda"). Com [trecho] ele fica indo e vindo só
+ * naquele pedaço da animação, sem acabar: é como segura uma pose. Com [tempo] quem diz o ponto da volta, de 0 a 1, é quem
+ * chama: é como dança no passo de uma música.
  */
 @Composable
 fun FilhoteAnimado(
@@ -80,42 +109,72 @@ fun FilhoteAnimado(
     segurando: String? = null,
     boca: PontoDaBoca? = null,
     rabo: () -> Float = { 0f },
+    atencao: () -> Float = { 0f },
     trecho: ClosedFloatingPointRange<Float>? = null,
     tempo: (() -> Float)? = null,
     aoAcabar: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     val cena = encenar(animacao)
-    var t by remember(animacao, vez) { mutableFloatStateOf(trecho.em(0f)) }
+    val naTela = remember { NaTela(contexto) }
+    val comeca = remember(animacao, vez, trecho) { if (animacao == Animacao.PARADO) naTela.parado else trecho.em(0f) }
+    var t by remember(animacao, vez) { mutableFloatStateOf(comeca) }
     val acabou by rememberUpdatedState(aoAcabar)
     val compasso by rememberUpdatedState(tempo)
-    val poses = remember { Corpo.entries.associateWith { Boneco.de(contexto, it).novaPose() } }
-    // O corpo que está na tela, e como ele estava quando a animação mudou: é daí que a nova sai.
-    val naTela = remember { arrayOfNulls<Corpo>(1) }
     val saida = remember(animacao, vez) {
-        naTela[0]?.takeIf { ValueAnimator.areAnimatorsEnabled() }
-            ?.let { it to Boneco.de(contexto, it).novaPose().apply { copiar(poses.getValue(it)) } }
+        naTela.corpo?.takeIf { ValueAnimator.areAnimatorsEnabled() }?.let {
+            val como = naTela.bonecos[it.ordinal].novaPose().apply { copiar(naTela.puras[it.ordinal]) }
+            Saida(it, como, vira = it != cena.corpo(comeca), naTela.fazendo)
+        }.also { naTela.fazendo = animacao }
     }
-    var passou by remember(animacao, vez) { mutableFloatStateOf(if (saida == null) PASSAGEM else 0f) }
-    fun posar(corpo: Corpo) = poses.getValue(corpo).apply {
-        montar(cena, t, olhar())
-        this["rabo"].graus += rabo()
-        if (saida != null && passou < PASSAGEM) {
-            if (saida.first == corpo) vir(saida.second, passou / PASSAGEM)
-            // De um corpo para outro ele se encolhe e cresce de volta.
-            else if (corpo == Corpo.FRENTE || corpo == Corpo.DEITADO) esmagar(.16f * (1 - passou / PASSAGEM))
+    var passou by remember(animacao, vez) { mutableFloatStateOf(0f) }
+
+    /** Põe a pose de agora e diz de que corpo ela é. Quando a nova é de outro corpo, ainda é o antigo que começa a virar. */
+    fun posar(): Corpo {
+        val entra = cena.corpo(t)
+        val nova = naTela.puras[entra.ordinal]
+        nova.montar(cena, t, olhar())
+        nova["rabo"].graus += rabo()
+        nova.atentar(atencao())
+        naTela.corpo = entra
+        if (saida == null || passou >= saida.dura) return entra
+        if (!saida.vira && saida.corpo == entra) nova.vir(saida.pose, rampa(passou, 0f, saida.dura), rampa(passou, 0f, PISCADA))
+        // Quando a troca de corpo é da própria animação, é ela que vira.
+        if (!saida.vira || saida.corpo == entra) return entra
+        val s = passou - VIRA_ANTES
+        if (s >= 0) {
+            nova.encontrar(saida.pose, encontro(s))
+            nova.virar(entra, saida.corpo, s)
+            return entra
         }
-        naTela[0] = corpo
+        with(naTela.puras[saida.corpo.ordinal]) {
+            copiar(saida.pose)
+            encontrar(nova, encontro(s))
+            virar(saida.corpo, entra, s)
+        }
+        naTela.corpo = saida.corpo
+        return saida.corpo
     }
-    fun acharBoca() {
-        if (boca == null) return
-        val corpo = cena.corpo(t)
-        boca.onde = Boneco.de(contexto, corpo).ponto(posar(corpo), "rosto", NA_BOCA.x, NA_BOCA.y)
+
+    /** A pose de agora com o balanço das molas por cima. */
+    fun vista(corpo: Corpo) = naTela.vistas[corpo.ordinal].apply {
+        copiar(naTela.puras[corpo.ordinal])
+        naTela.molas.balancar(this)
+    }
+    fun acharBoca(corpo: Corpo) {
+        if (boca != null) boca.onde = naTela.bonecos[corpo.ordinal].ponto(vista(corpo), "rosto", NA_BOCA.x, NA_BOCA.y)
+    }
+    var quadro by remember { mutableLongStateOf(0L) }
+    fun balancar(agora: Long) {
+        val corpo = posar()
+        naTela.molas.seguir(naTela.bonecos[corpo.ordinal], naTela.puras[corpo.ordinal], corpo, agora)
+        acharBoca(corpo)
+        quadro = agora
     }
     LaunchedEffect(animacao, vez, boca, trecho) {
         if (!ValueAnimator.areAnimatorsEnabled()) {
             // Quem desligou as animações do celular vê a pose parada, mas a brincadeira segue no mesmo tempo.
-            acharBoca()
+            acharBoca(posar())
             if (cena.volta || trecho != null) return@LaunchedEffect
             delay((cena.segundos * 1000).toLong())
             acabou()
@@ -129,20 +188,24 @@ fun FilhoteAnimado(
             ultimo = agora
             val voltas = (agora - inicio) / 1e9f / cena.segundos
             if (trecho == null && !cena.volta && voltas >= 1f) break
-            t = compasso?.invoke()?.mod(1f) ?: if (trecho == null) voltas % 1f else trecho.em(voltas)
-            if (passou < PASSAGEM) passou = (agora - inicio) / 1e9f
-            acharBoca()
+            t = compasso?.invoke()?.mod(1f) ?: if (trecho == null) (comeca + voltas) % 1f else trecho.em(voltas)
+            if (animacao == Animacao.PARADO) naTela.parado = t
+            if (saida != null && passou < saida.dura) passou = (agora - inicio) / 1e9f
+            balancar(agora)
         }
         t = 0f
         acabou()
+        // Ninguém pediu outra: ele fica como está, mas a orelha ainda acaba de balançar.
+        do balancar(withFrameNanos { it }) while (!naTela.molas.quietas)
     }
     val roupas = remember(vestindo, segurando) { Corpo.entries.associateWith { roupasDe(contexto, it, vestindo, segurando) } }
 
     Spacer(
         modifier.aspectRatio(1f).drawBehind {
-            val corpo = cena.corpo(t)
-            val pose = posar(corpo)
-            drawIntoCanvas { Boneco.de(contexto, corpo).desenhar(it.nativeCanvas, size.width, pose, roupas.getValue(corpo)) }
+            // As molas não são estado do Compose: é o quadro que manda desenhar de novo.
+            quadro
+            val corpo = posar()
+            drawIntoCanvas { naTela.bonecos[corpo.ordinal].desenhar(it.nativeCanvas, size.width, vista(corpo), roupas.getValue(corpo)) }
         },
     )
 }

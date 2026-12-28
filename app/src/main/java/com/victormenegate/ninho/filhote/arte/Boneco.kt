@@ -13,7 +13,9 @@ import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.toColorInt
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,6 +23,15 @@ import org.json.JSONObject
 class Junta(var x: Float = 0f, var y: Float = 0f, var graus: Float = 0f, var sx: Float = 1f, var sy: Float = 1f, var alfa: Float = 1f) {
     fun copiar(o: Junta) {
         x = o.x; y = o.y; graus = o.graus; sx = o.sx; sy = o.sy; alfa = o.alfa
+    }
+
+    /** Anda [quanto] do caminho até [o]. O que aparece e o que some fica como está. */
+    internal fun ir(o: Junta, quanto: Float) {
+        x += (o.x - x) * quanto
+        y += (o.y - y) * quanto
+        graus += (o.graus - graus) * quanto
+        sx += (o.sx - sx) * quanto
+        sy += (o.sy - sy) * quanto
     }
 }
 
@@ -42,21 +53,50 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
         for ((nome, junta) in juntas) junta.copiar(outra.juntas.getValue(nome))
     }
 
-    /** Fica no caminho entre [saida] e esta: 0 é lá, 1 é aqui. O que aparece ou some troca de uma vez, no meio. */
-    fun vir(saida: Pose, quanto: Float) {
-        fun entre(a: Float, b: Float) = a + (b - a) * quanto
-        for ((nome, j) in juntas) with(saida.juntas.getValue(nome)) {
-            j.x = entre(x, j.x)
-            j.y = entre(y, j.y)
-            j.graus = entre(graus, j.graus)
-            j.sx = entre(sx, j.sx)
-            j.sy = entre(sy, j.sy)
-            if (quanto < .5f) j.alfa = alfa
+    /**
+     * Fica no caminho entre [saida] e esta: 0 é lá, 1 é aqui. O que aparece ou some troca de uma vez, no meio; o olho que
+     * muda de desenho fecha até lá e abre de novo. [olhos] é por onde vão os olhos, que não esperam o resto do corpo.
+     */
+    fun vir(saida: Pose, quanto: Float, olhos: Float = quanto) {
+        val outroE = olhoQueSeVe(OLHOS_E) != saida.olhoQueSeVe(OLHOS_E)
+        val outroD = olhoQueSeVe(OLHOS_D) != saida.olhoQueSeVe(OLHOS_D)
+        // Pego no meio de uma piscada, o mesmo olho só acaba de abrir.
+        val doOlho = if (outroE || outroD) olhos else min(1f, 3 * olhos)
+        for ((nome, j) in juntas) {
+            val la = saida.juntas.getValue(nome)
+            val k = if (nome in DOS_OLHOS) doOlho else quanto
+            j.ir(la, 1 - k)
+            if (k < .5f) j.alfa = la.alfa
         }
+        if (outroE) apertar(OLHOS_E, olhos)
+        if (outroD) apertar(OLHOS_D, olhos)
+    }
+
+    /**
+     * Vai ao encontro de [outra], que é de outro corpo: em .5 a cabeça e a boca das duas estão do mesmo jeito. O resto não
+     * tem par do lado de lá e, nesse ponto, está em repouso.
+     */
+    internal fun encontrar(outra: Pose, quanto: Float) {
+        for ((nome, j) in juntas) {
+            val la = if (nome in EM_TODO_CORPO) outra.juntas[nome] else null
+            if (la != null) j.ir(la, quanto) else j.ir(repouso.getValue(nome), 2 * quanto)
+        }
+    }
+
+    private fun olhoQueSeVe(olhos: Array<String>): Int {
+        for (i in olhos.indices) if (this[olhos[i]].alfa > .5f) return i
+        return -1
+    }
+
+    /** A pálpebra no meio da troca de um olho por outro: em 0 e em 1 não aparece, em .5 está quase fechada. */
+    internal fun apertar(olhos: Array<String>, quanto: Float) {
+        for (o in olhos) this[o].sy *= .16f + .84f * abs(2 * quanto - 1)
     }
 
     private companion object {
         val NEUTRA = Junta()
+        val DOS_OLHOS = setOf(*OLHOS_E, *OLHOS_D)
+        val EM_TODO_CORPO = setOf("tudo", "cabeca", "rosto", "queixo")
     }
 }
 

@@ -1,11 +1,8 @@
 package com.victormenegate.ninho.filhote.arte
 
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /*
  * As manias: o que ele faz quando ninguém mexe com ele. Todas saem da pose de parado e voltam a ela, sem parar de
@@ -189,7 +186,7 @@ private val esticaTras = Trilha(.10f, 0f, .36f, -17f, .58f, -16f, .70f, 34f, .82
 private val esticaCabeca = Trilha(.10f, 0f, .22f, 6f, .38f, -20f, .58f, -18f, .72f, -8f, .84f, -4f, .90f, 0f)
 
 /** Levanta, espicha a frente com o traseiro para cima e um bocejo, e depois estica uma perna de trás. */
-internal val espreguicar = Encenacao(3.8f, false, { t -> if (t in .1f..<.9f) Corpo.PERFIL else Corpo.FRENTE }) { t ->
+internal val espreguicar = Encenacao(3.8f, false, Corpos(Corpo.FRENTE, .1f to Corpo.PERFIL, .86f to Corpo.FRENTE)) { t ->
     esmagar(.14f * janela(t, 0f, .19f, .08f) + .14f * janela(t, .82f, 1f, .08f))
     if (t !in .1f..<.9f) {
         this["rabo"].graus = 9 * onda(t, 4)
@@ -238,33 +235,43 @@ internal val espirrar = Encenacao(2.5f, false) { t ->
     else piscarEm(t, .89f, .95f, dura = .02f)
 }
 
-/** Duas voltas atrás do rabo. Entre um corpo e outro ele afina, como quem gira de verdade. */
-internal val rodar = Encenacao(2.2f, false, { t -> CORPO_NA_VOLTA[quarto(t)] }) { t ->
+private fun voltaToda(t: Float) = 720 * rampa(t, .13f, .82f)
+
+/** De frente, à direita, de costas, à esquerda; na segunda vez de frente ele está de pé, no meio da corrida. */
+private val NA_VOLTA = arrayOf(
+    Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.VINDO, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.FRENTE,
+)
+
+private fun quarto(graus: Float) = (graus / 90).roundToInt()
+
+/** Troca de corpo no meio de cada quarto de volta. */
+private val corpoNaVolta = Corpos(
+    Corpo.FRENTE,
+    *Array(NA_VOLTA.size - 1) { i -> (0..2_000).first { quarto(voltaToda(it / 2_000f)) > i } / 2_000f to NA_VOLTA[i + 1] },
+    emenda = false,
+)
+
+/** Olha para trás, sai atrás do rabo por duas voltas e senta tonto. */
+internal val rodar = Encenacao(2.6f, false, corpoNaVolta) { t ->
     val graus = voltaToda(t)
-    val q = quarto(t)
-    val falta = (graus - (graus / 90).roundToInt() * 90) * PI.toFloat() / 180
-    val gira = janela(t, .08f, .92f, .1f)
-    with(this["tudo"]) {
-        sx = cos(falta) * if (q == 3) -1 else 1
-        y = -16 * abs(sin(graus * PI.toFloat() / 90)) * gira
-    }
-    esmagar(.12f * janela(t, 0f, .14f, .06f) + .1f * janela(t, .86f, 1f, .06f))
-    val corre = onda(t, 9)
-    this["frente"].graus = -8 - 26 * corre * gira
-    this["frente_longe"].graus = -8 + 26 * corre * gira
-    this["tras"].graus = 6 + 24 * corre * gira
-    this["tras_longe"].graus = 6 - 24 * corre * gira
-    this["rabo"].graus = 20 * onda(t, 9, .2f) * gira
-    orelhas(18 * gira)
-    if (gira > .5f) olhos("contente")
+    val corre = janela(t, .14f, .82f, .08f)
+    val prepara = janela(t, .01f, .19f, .08f)
+    val passada = onda(graus / 180)
+    esmagar(.07f * prepara + .09f * janela(t, .77f, .9f, .05f) - .03f * janela(t, .87f, .98f, .05f))
+    this["tudo"].y = -15 * abs(passada) * corre
+    for (perna in PERNAS) this[perna].graus = -4 + 30 * onda(graus / 180, 1, if (perna.startsWith("frente")) 0f else .5f) * corre
+    this["tronco"].graus = -3 * prepara + 4 * corre
+    this["rabo"].graus = 9 * onda(t, 3) * (1 - corre) + 24 * onda(graus / 120) * corre
+    girar(corpoNaVolta(t), graus, graus - quarto(graus) * 90, quarto(graus) % 4 == 3, corre)
+    // Primeiro olha o rabo; depois, tonto, a cabeça ainda dá a volta sozinha.
+    val tonto = (1 - rampa(t, .84f, .99f)) * rampa(t, .8f, .86f)
+    this["cabeca"].graus += -10 * prepara + 7 * onda((t - .8f) / .13f) * tonto
+    this["rosto"].x += -8 * prepara + 5 * onda((t - .8f) / .13f, 1, .25f) * tonto
+    if (t < .13f) for (l in LADOS) this[l.pupila].x = -5 * prepara
+    olhos("contente", janela(t, .13f, .97f, .04f))
 }
 
-private val CORPO_NA_VOLTA = arrayOf(Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL)
-
-private fun voltaToda(t: Float) = 720 * rampa(t, .06f, .94f)
-
-/** Para que lado ele está virado: 0 de frente, 1 para a direita, 2 de costas, 3 para a esquerda. */
-private fun quarto(t: Float) = (voltaToda(t) / 90).roundToInt() % 4
+private val PERNAS = arrayOf("frente", "frente_longe", "tras", "tras_longe")
 
 private val tremeOrelha = Trilha(.10f, 0f, .16f, 30f, .22f, 4f, .28f, 28f, .35f, 0f, .56f, 0f, .62f, 24f, .70f, 0f)
 
@@ -279,7 +286,7 @@ internal val orelha = Encenacao(2.4f, false) { t ->
 }
 
 /** Deita um pouco, cochila com um olho aberto e volta a sentar. */
-internal val descansar = Encenacao(8.5f, false, { t -> if (t in .045f..<.955f) Corpo.DEITADO else Corpo.FRENTE }) { t ->
+internal val descansar = Encenacao(8.5f, false, Corpos(Corpo.FRENTE, .045f to Corpo.DEITADO, .93f to Corpo.FRENTE)) { t ->
     esmagar(.22f * janela(t, .005f, .085f, .036f) + .18f * janela(t, .915f, .995f, .036f))
     val r = onda(t, 3)
     val baixa = janela(t, .14f, .86f, .08f)
