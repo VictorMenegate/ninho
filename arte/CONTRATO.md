@@ -33,6 +33,15 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 - As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
 - Animação que não se repete começa e termina na pose de `parado`; há teste para isso. Só
   `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
+- **O que é mole vai atrás** (`Molas.kt`): orelhas, rabo, focinho e língua são pesos presos por mola ao osso de cima. A
+  encenação move a cabeça e o tronco; o atraso, o balanço que passa do ponto e o assentar saem da conta, então não
+  desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
+  peito e da cabeça não têm osso próprio e não balançam.
+- **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
+  patas da frente no mesmo ponto do chão, a cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
+  animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula.
+- **Olho que muda de desenho passa pela pálpebra**: use `olhos(qual, quanto)`, que fecha e abre. Pálpebra parada a meio
+  caminho deixa ele bravo; se for de sono, ela pende para fora.
 - `python3 arte/filhote/folha.py <saida.png>` monta uma folha com as poses e `python3 arte/filhote/rostos.py` refaz as
   caras de humor e o ícone. Os dois usam o ImageMagick.
 - Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`. As
@@ -40,24 +49,24 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
 
 | Animação | Volta | O que acontece |
 | --- | --- | --- |
-| parado | sim | sentado de frente, respira, pisca, mexe o rabo |
-| feliz | sim | rabo rápido, língua de fora, corpo balança |
-| triste | sim | cabeça baixa, orelhas caídas, olha para cima |
-| dormindo | sim | deitado, respiração lenta |
-| comendo | sim | cabeça baixa mastigando, orelhas balançam |
-| carinho | sim | olhos fechados, cabeça empurra para cima, uma pata treme |
+| parado | sim | dez segundos: respira, passa o peso de um lado para o outro, o rabo varre e para, às vezes pisca duas vezes. Entre uma coisa e outra ele retoma de onde estava |
+| feliz | sim | dois pulinhos por volta, um para cada lado, a cabeça chega depois |
+| triste | sim | cabeça baixa; um suspiro levanta os ombros e o deixa mais murcho; pede com os olhos, o rabo tenta e desiste |
+| dormindo | sim | três fôlegos fundos por volta; uma vez a orelha espanta o nada, outra as patas correm no sonho |
+| comendo | sim | morde três vezes, mastiga de um lado e do outro, engole levantando a cabeça |
+| carinho | sim | empurra a cabeça na mão, escorrega para o outro lado e empurra de novo; a perna de trás treme sozinha |
 | correndo | sim | galope de perfil, virado para a direita |
-| pulo | não | agacha, pula de frente com as quatro patas, cai |
-| sacudir | não | sacode a água, orelhas voando |
-| sentar | não | levanta e senta de novo |
-| pata | não | oferece a pata da frente |
+| pulo | não | agacha e segura, estica, voa com as patas abertas, cai e afunda |
+| sacudir | não | finca as patas e se sacode do focinho à ponta do rabo |
+| sentar | não | levanta e senta: primeiro o traseiro, depois o resto, e abana esperando o elogio |
+| pata | não | passa o peso para o outro lado, ergue a pata e acena com o punho |
 | deitar | não | deita de barriga e volta |
 | rolar | não | rola no chão e volta |
-| latir | não | dois latidos, a cabeça vai junto |
-| puxar | sim | de perfil para a direita, corpo para trás, puxando com a boca |
-| em-pe | sim | de pé, esperando a ordem no treino |
+| latir | não | dois latidos: enche o peito, e a cabeça sobe e a boca abre no latido |
+| puxar | sim | de perfil para a direita, patas fincadas: puxa de uma vez, segura sacudindo a cabeça e cede devagar |
+| em-pe | sim | de pé, esperando a ordem no treino: abana, para, abana de novo |
 | sentar-de-pe | não | de pé, senta e fica sentado |
-| farejando | sim | de perfil para a direita, anda com o focinho no chão |
+| farejando | sim | de perfil para a direita, anda com o focinho no chão: três fungadas, uma pausa, mais três |
 | indo | sim | galope visto de trás: a sola aparece quando a perna deixa o chão |
 | vindo | sim | galope visto de frente |
 
@@ -69,15 +78,15 @@ poucos segundos, sem repetir as três últimas, e em casa a chance muda com o qu
 | espiar | ouve um barulho: fecha a boca, o rabo para, procura dos dois lados |
 | inclinar | cabeça caída para um lado e depois para o outro |
 | bocejar | boca toda aberta, treme no fim e mastiga o sono |
-| cocar | coça atrás da orelha com a pata |
+| cocar | coça embaixo da orelha com a pata, para um instante, coça de novo |
 | lamber | língua no focinho, de um lado ao outro |
 | linguinha | esquece a língua para fora |
 | fungar | focinho para o alto, seguindo um cheiro |
 | espreguicar | levanta, espicha a frente e depois uma perna de trás |
 | espirrar | ah, ah... e a cabeça desce de uma vez |
-| rodar | duas voltas atrás do rabo |
+| rodar | duas voltas atrás do rabo, e senta tonto |
 | orelha | a orelha espanta uma mosca |
-| descansar | deita, cochila com um olho aberto e volta a sentar |
+| descansar | deita, pesca duas vezes, cochila, confere com um olho e volta a sentar |
 | ofegar | língua para fora e fôlego curto |
 | sapatear | uma pata, a outra, uma pata, a outra |
 
@@ -92,8 +101,9 @@ As dos jogos, em `Danca.kt`:
 
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 
-Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), então ele pode ser
-interrompido em qualquer ponto.
+Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), ou vira de corpo, então ele
+pode ser interrompido em qualquer ponto. Depois do carinho a volta é mais lenta. Com `atencao`, de 0 a 1, ele percebe
+alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o dedo encosta.
 
 ## O resto
 
