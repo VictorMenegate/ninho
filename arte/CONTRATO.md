@@ -9,16 +9,32 @@ modelos 3D renderizados no Blender, sem janela. Os scripts de tudo ficam nesta p
 `python3 publicar.py` grava cada um em `app/src/main/assets/filhote/<corpo>.json`:
 
 - `ossos`: nome, eixo de giro e osso de cima. Girar o `tronco` leva junto `cabeca`, `orelha_e`, `rabo`…
+  A `base` é um deslocamento, giro e escala fixos: o corpo encolhe em volta das patas e a cabeça cresce
+  um pouco, porque filhote é cabeçudo.
 - `formas`: caminhos SVG na ordem de pintura, cada um preso a um osso, com cor, gradiente ou traço.
+
+O pelo segue três regras, todas em `cabeca.py`:
+
+1. **Um degradê só por corpo** (`pelagem`): caramelo no meio, creme nas pontas. Nenhuma parte tem tinta
+   própria, então perna, peito e tronco não emendam.
+2. **Luz e sombra são véus**: um degradê recortado na peça, nunca linhas umas sobre as outras.
+3. **Mecha só no contorno**, deitada para fora, do mesmo tamanho na tela em qualquer parte, com outra
+   quase branca atrás. Por dentro ele é liso, com poucos riscos no rumo do pelo.
 
 No app, `Boneco` pinta, `Pose` guarda giro, deslocamento, escala e transparência de cada osso e
 `Encenacao.kt` diz como a pose muda com o tempo. Não há quadro gravado: a mesma animação sai lisa em
 qualquer tamanho e taxa de atualização, e a roupa acompanha o osso em que está presa.
 
+Refazer traço, degradê e recorte a cada quadro pesa, então `Boneco.figurar` pinta cada peça (as formas
+seguidas do mesmo osso) uma vez, ao abrir o app, e a tela só gira as figuras. Widget, aviso e figurinha
+continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mesmo desenho.
+
 - As patas pisam a 92% da altura do quadro, que é quadrado (`CHAO`).
 - Animação que não se repete começa e termina na pose de `parado`; há teste para isso. Só
   `sentar-de-pe` foge à regra: começa de pé, para emendar em `em-pe`.
 - `python3 folha.py` monta uma folha com as poses e `python3 rostos.py` refaz as caras de humor e o ícone.
+- Mudou o formato dele? `BOCA`, `ALTO_DELE`, `CABECA_DELE` e `NO_PESCOCO` ficam em `FilhoteAnimado.kt`, e a
+  prévia do widget sai de `WidgetFotos`: `app/build/fotos/previa_filhote.png` vira `previa_filhote.webp`.
 
 | Animação | Volta | O que acontece |
 | --- | --- | --- |
