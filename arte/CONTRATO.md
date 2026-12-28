@@ -78,15 +78,15 @@ poucos segundos, sem repetir as três últimas, e em casa a chance muda com o qu
 | espiar | ouve um barulho: fecha a boca, o rabo para, procura dos dois lados |
 | inclinar | cabeça caída para um lado e depois para o outro |
 | bocejar | boca toda aberta, treme no fim e mastiga o sono |
-| cocar | coça atrás da orelha com a pata |
+| cocar | coça embaixo da orelha com a pata, para um instante, coça de novo |
 | lamber | língua no focinho, de um lado ao outro |
 | linguinha | esquece a língua para fora |
 | fungar | focinho para o alto, seguindo um cheiro |
 | espreguicar | levanta, espicha a frente e depois uma perna de trás |
 | espirrar | ah, ah... e a cabeça desce de uma vez |
-| rodar | duas voltas atrás do rabo |
+| rodar | duas voltas atrás do rabo, e senta tonto |
 | orelha | a orelha espanta uma mosca |
-| descansar | deita, cochila com um olho aberto e volta a sentar |
+| descansar | deita, pesca duas vezes, cochila, confere com um olho e volta a sentar |
 | ofegar | língua para fora e fôlego curto |
 | sapatear | uma pata, a outra, uma pata, a outra |
 
