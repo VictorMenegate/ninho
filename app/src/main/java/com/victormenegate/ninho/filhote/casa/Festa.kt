@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.filhote.casa
 
+import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -67,7 +68,12 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.BOCA
+import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.FESTA_CAI
+import com.victormenegate.ninho.filhote.arte.FESTA_SALTA
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Folha
@@ -80,6 +86,7 @@ import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.sombra
 import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.PI
 import kotlin.math.abs
@@ -105,6 +112,15 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
     internal val chegadas = AlvoDaFesta.entries.associateWith { mutableIntStateOf(0) }
     internal var camada = Offset.Zero
     internal var subiuPara by mutableStateOf<Int?>(null)
+
+    /** Quantas festas já fecharam: em casa ele ainda comemora um pouco depois de cada uma. */
+    var fechadas by mutableIntStateOf(0)
+        private set
+
+    internal fun fechar() {
+        subiuPara = null
+        fechadas++
+    }
 
     /** Enquanto uma partida corre o nível novo espera o fim dela: a festa por cima esconderia o jogo sem pará-lo. */
     internal var segura by mutableStateOf(false)
@@ -187,25 +203,38 @@ fun CamadaDaFesta(festa: Festa, modifier: Modifier = Modifier, vestindo: Map<Lug
     Box(modifier.fillMaxSize().onGloballyPositioned { festa.camada = it.positionInRoot() }) {
         CamadaDe(festa.particulas, Modifier.fillMaxSize())
         val nivelNovo = festa.subiuPara.takeIf { !festa.segura }
-        LaunchedEffect(nivelNovo) { if (nivelNovo != null) Sons.tocar(Som.NIVEL) }
+        LaunchedEffect(nivelNovo) {
+            if (nivelNovo == null) return@LaunchedEffect
+            delay(MUSICA_MS)
+            Sons.tocar(Som.NIVEL)
+        }
         AnimatedContent(
             nivelNovo,
+            // Sem ocupar a tela desde já, o cartão cresceria do canto enquanto aparece.
+            Modifier.fillMaxSize(),
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(160)) },
             label = "festa",
-        ) { nivel -> if (nivel != null) SubiuDeNivel(nivel, vestindo) { festa.subiuPara = null } }
+        ) { nivel -> if (nivel != null) SubiuDeNivel(nivel, vestindo, festa::fechar) }
     }
+
+/** O acorde forte da música vem [ACORDE] segundos depois das três notas que o anunciam: é nele que ele salta. */
+private const val ACORDE = .32f
+private const val MUSICA_MS = ((FESTA_SALTA - ACORDE) * 1_000).toLong()
 
 @Composable
 fun SubiuDeNivel(nivel: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) {
     val contexto = LocalContext.current
     val truque = remember(nivel) { Contrato.de(contexto).truques.firstOrNull { it.nivel == nivel } }
-    CenaDeFesta(Animacao.PULO, vestindo, aoFechar) {
+    CenaDeFesta(Animacao.FESTA, vestindo, aoFechar, estouroMs = (FESTA_CAI * 1_000).toLong()) {
         Text("Nível $nivel!", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
         if (truque != null) Etiqueta("Novo truque: ${truque.nome}", cor = Color.White, corDoTexto = paleta.tinta, icone = R.drawable.obj_estrela)
     }
 }
 
-/** A tela inteira na cor da pessoa, com ele grande sobre raios repetindo [animacao], o que se festeja e a saída. */
+/**
+ * A tela inteira na cor da pessoa, com ele grande sobre raios repetindo [animacao], o que se festeja e a saída. Com
+ * [estouroMs] o confete espera até lá, e estoura dos pés dele junto com estrelas: é a hora em que ele cai no chão.
+ */
 @Composable
 internal fun CenaDeFesta(
     animacao: Animacao,
@@ -213,6 +242,7 @@ internal fun CenaDeFesta(
     aoFechar: () -> Unit,
     /** Respiro entre uma vez e outra da animação. */
     pausaMs: Long = 0,
+    estouroMs: Long = 0,
     dizendo: @Composable ColumnScope.() -> Unit,
 ) {
     RelogioClaro()
@@ -221,6 +251,20 @@ internal fun CenaDeFesta(
     val entrada = remember { Animatable(.9f) }
     LaunchedEffect(Unit) { entrada.animateTo(1f, spring(dampingRatio = .45f, stiffness = 320f)) }
     BackHandler(onBack = aoFechar)
+    val soltas = remember { Particulas() }
+    val estrela = pintura(R.drawable.obj_estrela)
+    val boca = remember { PontoDaBoca() }
+    var caiu by remember { mutableStateOf(estouroMs == 0L) }
+    val baque = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (caiu) return@LaunchedEffect
+        delay(estouroMs)
+        caiu = true
+        if (!ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
+        soltas.estouro(estrela)
+        baque.snapTo(1f)
+        baque.animateTo(0f, spring(dampingRatio = .35f, stiffness = 380f))
+    }
 
     Box(
         Modifier.fillMaxSize()
@@ -229,7 +273,7 @@ internal fun CenaDeFesta(
             .pointerInput(Unit) { detectTapGestures {} },
         contentAlignment = Alignment.Center,
     ) {
-        Confete(Modifier.fillMaxSize())
+        if (caiu) Confete(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxWidth().systemBarsPadding().padding(24.dp).graphicsLayer { scaleX = entrada.value; scaleY = entrada.value },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -241,18 +285,51 @@ internal fun CenaDeFesta(
                 delay(pausaMs)
                 vez = acabou
             }
-            FilhoteAnimado(
-                animacao,
+            Box(
                 // Quem encolhe em tela baixa é ele: o botão precisa caber inteiro.
                 Modifier.weight(1f, fill = false).widthIn(max = 320.dp).aspectRatio(1f).drawWithCache {
                     // Passa das bordas da tela: os raios saem dele, não do quadro dele.
                     val raios = raios(size.center, size.maxDimension * 4)
-                    onDrawBehind { rotate(giro) { drawPath(raios, Color.White, alpha = .13f) } }
+                    onDrawBehind {
+                        rotate(giro) { drawPath(raios, Color.White, alpha = (.13f + .16f * baque.value).coerceIn(0f, 1f)) }
+                        // Quanto mais alto ele vai, menor a sombra que fica.
+                        val alto = ((BOCA.y - boca.onde.y) / .3f).coerceIn(0f, 1f)
+                        sombra(Offset(size.width / 2, size.height * (CHAO - .008f)), size.width * .62f * (1 - .6f * alto), 1 - .5f * alto)
+                    }
                 },
-                vestindo, vez,
-            ) { acabou++ }
-            dizendo()
+            ) {
+                CamadaDe(soltas, Modifier.matchParentSize())
+                FilhoteAnimado(animacao, Modifier.matchParentSize(), vestindo, vez, boca = boca) { acabou++ }
+            }
+            Column(
+                // O que se festeja leva o baque da queda dele.
+                Modifier.graphicsLayer { scaleX = 1 + .16f * baque.value; scaleY = scaleX },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                content = dizendo,
+            )
             BotaoGordo("Oba!", aoFechar, Modifier.padding(top = 22.dp).widthIn(min = 200.dp), Mel)
+        }
+    }
+}
+
+/** Estrelas e papel picado que espirram dos pés dele, em leque, sobem e caem. */
+private fun Particulas.estouro(estrela: Painter) = repeat(34) { i ->
+    val rumo = ((i + Random.nextFloat()) / 34 - .5f) * 2.7f
+    val forca = 520 + Random.nextInt(360)
+    val lado = 13 + Random.nextInt(9)
+    val giro = Random.nextInt(-360, 360).toFloat()
+    val cor = CORES_DO_CONFETE[i % CORES_DO_CONFETE.size]
+    val vida = 1_100L + Random.nextInt(500)
+    soltar(vida) { t ->
+        val s = t * vida / 1_000
+        val pes = Offset(size.width / 2, size.height * (CHAO - .04f))
+        val p = pes + Offset(sin(rumo) * forca * s * (1 - .3f * t), -cos(rumo) * forca * s + 640 * s * s) * density
+        val alfa = ((1 - t) * 3).coerceAtMost(1f)
+        if (i % 3 == 0) desenharFigura(estrela, p, lado * 2.2f * density * (.5f + 4 * t).coerceAtMost(1f), giro * t, alfa)
+        else rotate(giro * t, p) {
+            val alto = lado * density * (.3f + .7f * abs(cos(t * 9 + i)))
+            drawRect(cor, Offset(p.x - lado * density / 2, p.y - alto / 2), Size(lado * density, alto), alfa)
         }
     }
 }

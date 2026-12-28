@@ -41,8 +41,15 @@ class Encenacao(
     val segundos: Float,
     val volta: Boolean,
     val corpo: Corpos = Corpos(Corpo.FRENTE),
+    /** De onde a que se repete recomeça: antes daqui é a entrada, que passa uma vez só. */
+    private val refrao: Float = 0f,
+    /** O ponto que a resume, para quem desligou as animações do celular. */
+    val parada: Float = 0f,
     private val encena: Pose.(t: Float) -> Unit,
 ) {
+    /** O ponto da volta depois de tantas [voltas]. */
+    fun ponto(voltas: Float) = if (voltas < 1) voltas else refrao + (voltas - refrao).mod(1 - refrao)
+
     /** Leva [pose], que está em repouso, ao ponto [t] da volta. Só depende de [t]: é também o retrato do widget e do álbum. */
     fun posar(pose: Pose, t: Float) {
         pose.encena(t)
@@ -839,4 +846,5 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.PASSO_E -> passoE
     Animacao.PASSO_D -> passoD
     Animacao.PASSO_ALTO -> passoAlto
+    Animacao.FESTA -> festa
 }

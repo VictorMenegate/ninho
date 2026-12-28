@@ -99,6 +99,12 @@ As dos jogos, em `Danca.kt`:
 | passo-alto | não | pula com as duas |
 | careta | não | azedo: olhos apertados, língua para fora, cabeça sacudindo |
 
+As comemorações, em `Festejos.kt`. Desligadas as animações do celular, cada uma mostra o ponto que a resume (`parada`):
+
+| Animação | Volta? | O que acontece |
+| --- | --- | --- |
+| festa | sim | nível novo: agacha tremendo, salta dando uma volta inteira, cai amassado, sapateia, joga uma pata para cada lado e senta de peito estufado. Só o final se repete (`refrao`) |
+
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 
 Quando a animação muda, a pose antiga vira a nova em dois décimos de segundo (`Pose.vir`), ou vira de corpo, então ele

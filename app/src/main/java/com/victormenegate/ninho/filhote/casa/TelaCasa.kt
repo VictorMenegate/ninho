@@ -320,6 +320,7 @@ fun CasaConteudo(
         ensinando = ensinando,
         noite = { noite },
         olhar = olhar,
+        festejos = festa.fechadas,
         aoTocar = recado?.let { { lendo = it; aoLerRecado(it) } },
         aoFazerCarinho = ::carinho,
     )

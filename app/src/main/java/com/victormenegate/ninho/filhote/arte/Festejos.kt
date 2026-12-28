@@ -1,0 +1,98 @@
+package com.victormenegate.ninho.filhote.arte
+
+import kotlin.math.abs
+import kotlin.math.max
+
+/*
+ * As comemorações. Cada ato tem hora certa, então aqui o ponto da volta vira segundos (`s`) logo na entrada.
+ */
+
+/** Uma volta inteira no lugar, para a direita dele. */
+private val NUMA_VOLTA = arrayOf(Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.FRENTE)
+
+/** O corpo certo para ele virado [graus]; [empe] vai de 0, sentado, a 1. */
+private fun Pose.darAVolta(corpo: Corpo, graus: Float, empe: Float) =
+    girar(corpo, graus, graus - quarto(graus) * 90, quarto(graus) % 4 == 3, empe)
+
+/** Uma pata para o alto, a da direita do desenho. A da esquerda é [abanarPata]. */
+private fun Pose.abanarADireita(f: Float) = with(this["braco_d"]) {
+    graus = -64 * f
+    y = -32 * f
+}
+
+// ---- nível novo ----
+
+/** Quando ele sai do chão e quando cai, em segundos: a música do nível é acertada pelo salto, e o confete, pela queda. */
+const val FESTA_SALTA = .64f
+const val FESTA_CAI = 1.4f
+
+/** Daqui em diante ele já se sentou, e é só este pedaço que se repete. */
+private const val FESTA_SENTOU = 3.5f
+private const val FESTA = 5.9f
+
+private fun voltaDaFesta(t: Float) = 360 * rampa(t * FESTA, FESTA_SALTA - .04f, FESTA_CAI - .08f)
+private val corpoNaFesta = girando(NUMA_VOLTA, ::voltaDaFesta)
+
+/** Agacha e segura, estica, voa, cai e ainda afunda; no fim, senta. */
+private val festaEsmaga = Trilha(
+    0f, 0f, .20f, .15f, .54f, .21f, .70f, -.16f, .90f, -.04f, 1.26f, -.07f, 1.40f, -.01f, 1.49f, .22f, 1.64f, -.07f, 1.76f, .02f, 1.84f, 0f,
+    2.98f, 0f, 3.09f, .11f, 3.24f, -.035f, 3.40f, 0f,
+)
+private val festaCabeca = Trilha(
+    0f, 0f, .20f, 17f, .54f, 22f, .70f, -12f, .90f, -5f, 1.26f, -9f, 1.40f, 0f, 1.53f, 24f, 1.68f, -6f, 1.82f, 0f,
+    2.98f, 0f, 3.12f, 12f, 3.32f, -17f, 3.5f, -14f,
+)
+
+/**
+ * A festa do nível novo, em atos: agacha tremendo de alegria, salta dando uma volta inteira, cai amassado, sapateia, joga
+ * uma pata para cada lado e senta de peito estufado, que é como ele fica.
+ */
+internal val festa = Encenacao(FESTA, true, corpoNaFesta, refrao = FESTA_SENTOU / FESTA, parada = FESTA_SENTOU / FESTA) { t ->
+    val s = t * FESTA
+    val virado = voltaDaFesta(t)
+    val corpo = corpoNaFesta(t)
+    val voa = janela(s, FESTA_SALTA - .02f, FESTA_CAI + .02f, .12f)
+    // Não cabe em si: o tremor cresce até ele soltar.
+    val treme = janela(s, .06f, FESTA_SALTA, .14f) * (.5f + .8f * s)
+    val sapateia = janela(s, 1.74f, 2.36f, .08f)
+    val passo = onda((s - 1.74f) / .62f, 3)
+    val esquerda = janela(s, 2.30f, 2.68f, .12f)
+    val direita = janela(s, 2.62f, 3.02f, .12f)
+    val orgulho = rampa(s, 3.0f, 3.36f)
+    val fim = (s - FESTA_SENTOU) / (FESTA - FESTA_SENTOU)
+
+    with(this["tudo"]) {
+        x = 3 * onda(s, 14) * treme + 11 * passo * sapateia - 44 * esquerda + 44 * direita
+        y = -subida(corpo, 190 * arco(s, FESTA_SALTA, FESTA_CAI)) - 12 * abs(passo) * sapateia - 46 * arco(s, 2.30f, 2.60f) - 46 * arco(s, 2.64f, 2.94f)
+    }
+    // Sentado, ele cresce: o peito enche, o corpo estica e o queixo sobe.
+    esmagar(festaEsmaga.em(s) - .035f * orgulho)
+    this["tronco"].graus = 1.3f * onda(s, 14, .1f) * treme + 4 * passo * sapateia - 11 * esquerda + 11 * direita
+    this["cabeca"].y = festaCabeca.em(s) - 7 * sapateia - 10 * (esquerda + direita)
+    this["cabeca"].graus = 2f * onda(s, 14, .3f) * treme - 5 * passo * sapateia + 13 * esquerda - 13 * direita +
+        orgulho * (-3 + 6 * embalo(fim))
+    for (l in LADOS) with(this[l.braco]) {
+        val esta = max(0f, -l.s * passo) * sapateia
+        graus = -26f * l.s * voa - 4f * l.s * esta
+        y = -18 * voa - 44 * esta
+    }
+    if (esquerda > 0) abanarPata(esquerda)
+    if (direita > 0) abanarADireita(direita)
+    this["coxa"].y = -10 * voa
+    this["frente"].graus = -44 * voa
+    this["frente_longe"].graus = -30 * voa
+    this["tras"].graus = 38 * voa
+    this["tras_longe"].graus = 24 * voa
+    // O rabo a mil, em cada ato no passo dele; sentado, bate oito vezes por volta.
+    this["rabo"].graus = 24 * onda(s, 7) * janela(s, 0f, FESTA_SALTA + .1f, .12f) + 26 * voa +
+        30 * onda((s - 1.74f) / .62f, 3, .1f) * sapateia + 28 * onda(s, 3) * janela(s, 2.3f, 3.1f, .1f) + 27 * onda(fim, 8) * orgulho
+    this["queixo"].sy = 1 + .12f * (voa + treme * .5f)
+    encher((3.4f + 1.5f * folego(fim * 2)) * orgulho)
+    this["rosto"].y = -8 * orgulho
+    orelhas(9 * treme + 8 * voa + 14 * (esquerda + direita) + 5 * orgulho)
+    for (l in LADOS) this[l.testa].y = -6 * treme
+    pupilas(0f, -5 * treme)
+    olhos("contente", rampa(s, FESTA_SALTA - .14f, FESTA_SALTA - .02f))
+    // Só no ar ele gira: de pé, e de novo sentado antes de tocar o chão.
+    if (virado > 0 && virado < 360) darAVolta(corpo, virado, janela(s, FESTA_SALTA, FESTA_CAI - .06f, .14f))
+}

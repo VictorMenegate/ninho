@@ -90,6 +90,8 @@ fun FilhoteVivo(
     /** De 0 a 1, o quanto a noite caiu. Lida só no desenho. */
     noite: () -> Float = { 0f },
     olhar: Olhar = lembrarOlhar(),
+    /** Cada vez que sobe, ele comemora mais um pouco: é o que sobra da festa do nível depois que ela fecha. */
+    festejos: Int = 0,
     /** No lugar da reação dele ao toque curto. */
     aoTocar: (() -> Unit)? = null,
     aoFazerCarinho: () -> Unit = {},
@@ -113,6 +115,13 @@ fun FilhoteVivo(
             delay(800)
             mimado = false
         }
+    }
+    var festejando by remember { mutableStateOf(false) }
+    LaunchedEffect(festejos) {
+        if (festejos == 0) return@LaunchedEffect
+        festejando = true
+        delay(FESTEJA_MS)
+        festejando = false
     }
     // Percebe o dedo antes de saber se é toque ou carinho, se entrega ao carinho e, quando a mão vai embora, ainda a procura.
     val atencao = remember { Animatable(0f) }
@@ -205,7 +214,7 @@ fun FilhoteVivo(
 
     // ---- à toa ----
     val mania by lembrarMania(
-        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && reacao == null,
+        manias, livre = !dormindo && !comRecado && !ensinando && !mimado && !festejando && reacao == null,
         aoChegar = Animacao.SAPATEAR.takeIf { it in manias }, atento = { olhar.dedo != null },
     )
     LaunchedEffect(mania) {
@@ -225,6 +234,7 @@ fun FilhoteVivo(
     val mostra = when {
         dormindo -> Animacao.DORMINDO
         mimado || ensinando -> Animacao.CARINHO
+        festejando -> Animacao.DANCAR
         comRecado -> Animacao.PARADO
         else -> reacao ?: mania ?: animacao
     }
@@ -336,3 +346,6 @@ private val BARULHOS = mapOf(
 private const val LARGURA_DO_CORPO = .72f
 private const val ALTURA_DO_CORPO = .86f
 const val LICAO_MS = 3_400
+
+/** Um compasso inteiro da dança. */
+private const val FESTEJA_MS = 2_000L
