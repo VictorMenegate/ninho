@@ -27,13 +27,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.ajustes.TelaAjustes
 import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
+import com.victormenegate.ninho.aviso.agendarChamado
 import com.victormenegate.ninho.aviso.buscarDeHoraEmHora
+import com.victormenegate.ninho.aviso.recolherAvisos
 import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.desenho.TelaDesenhar
 import com.victormenegate.ninho.desenho.TelaDesenhos
@@ -99,7 +102,12 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     val pendentes by aoVivo(s, "pendentes", 0) { quantosEsperam(s) }
     val novidade by Novidades.agora.collectAsStateWithLifecycle()
     // Quem já está na tela vê a novidade acontecer ali mesmo.
-    LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { it.rota == nav.atual }?.let(Novidades::vista) }
+    LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
+    val contexto = LocalContext.current
+    LifecycleResumeEffect(nav.atual) {
+        recolherAvisos(contexto, nav.atual)
+        onPauseOrDispose {}
+    }
     // Quem volta acha a tela como deixou: a rolagem, a aba. Fora da pilha, ou aberta por um aviso, ela começa do zero.
     val guardado = rememberSaveableStateHolder()
     LaunchedEffect(nav.pilha) { (Rota.entries - nav.pilha.toSet() + Rota.DESENHO).forEach { guardado.removeState(it.id) } }
@@ -123,7 +131,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         exit = slideOutVertically(tween(120)) { it },
     ) { BarraDeBaixo(nav.atual, nav::abrir, pendentes = pendentes) }
     FaixaDeNovidade(
-        novidade?.takeIf { it.rota != nav.atual }, s.corDoOutro.forte,
+        novidade?.takeIf { !nav.atual.mostra(it.rota) }, s.corDoOutro.forte,
         abrir = { nav.abrir(it.rota); Novidades.vista(it) },
         sumiu = Novidades::vista,
         Modifier.align(Alignment.TopCenter),
@@ -160,6 +168,7 @@ private fun PrepararAvisos(s: Sessao.Juntos) {
     LaunchedEffect(s.uid) {
         buscarDeHoraEmHora(contexto)
         agendarLembretes(contexto)
+        agendarChamado(contexto)
         runCatching { Nuvem.pedirRegistro() }.onFailure { Log.w("App", "registrando aparelho", it) }
     }
 }

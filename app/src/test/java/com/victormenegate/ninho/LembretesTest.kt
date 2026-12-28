@@ -7,12 +7,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.victormenegate.ninho.aviso.criarCanais
+import com.victormenegate.ninho.aviso.proximaVez
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.LEMBRETES_DE_HOJE
 import com.victormenegate.ninho.datas.agendarLembretes
 import com.victormenegate.ninho.datas.lembrar
 import com.victormenegate.ninho.datas.lembretesDeHoje
-import com.victormenegate.ninho.datas.proximasNove
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -43,7 +43,7 @@ class LembretesTest {
     }
 
     @Test fun `as nove de hoje ou de amanha`() {
-        fun nove(agora: String) = proximasNove(ZonedDateTime.parse(agora)).toString()
+        fun nove(agora: String) = proximaVez(9, ZonedDateTime.parse(agora)).toString()
         assertEquals("2026-12-23T09:00-03:00", nove("2026-12-23T07:00:00-03:00"))
         assertEquals("2026-12-24T09:00-03:00", nove("2026-12-23T09:00:00-03:00"))
     }

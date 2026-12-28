@@ -3,6 +3,7 @@ package com.victormenegate.ninho.aviso
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import com.victormenegate.ninho.desenho.paraBitmap
@@ -76,8 +77,9 @@ object Recebido {
         return true
     }
 
-    /** Chamado ao sair da conta: limpa o que todos os widgets guardam. */
+    /** Chamado ao sair da conta: limpa os avisos na gaveta e o que os widgets guardam. */
     suspend fun esquecer(c: Context) {
+        NotificationManagerCompat.from(c).cancelAll()
         trava.withLock {
             arquivo(c).delete()
             notas(c).edit(commit = true) { clear().putLong("em", System.currentTimeMillis()) }

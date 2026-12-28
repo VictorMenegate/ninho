@@ -36,6 +36,9 @@ import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.widget.Retrato
 import com.victormenegate.ninho.widget.atualizarRetrato
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -59,11 +62,9 @@ class Mensageiro : FirebaseMessagingService() {
         if (dados["para"] != Nuvem.uid) return
         val tipo = dados["tipo"].orEmpty()
         if (tipo != "desenho") {
-            fun atualizar() {
-                runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } }
-            }
+            fun atualizar() = runBlocking { withTimeoutOrNull(8_000) { atualizarRetrato(this@Mensageiro) } } == true
             // A figura do aviso de humor é o próprio humor, que só chega ao aparelho na releitura.
-            if (tipo == "humor") atualizar()
+            if (tipo == "humor" && !aindaTemHumor(this, releu = atualizar())) return
             dados["titulo"]?.let { notificar(this, CASAL, it, dados["texto"], Rota.de(dados["tela"]) ?: Rota.CASA, tipo = tipo) }
             if (tipo != "humor") atualizar()
             return
@@ -78,6 +79,10 @@ class Mensageiro : FirebaseMessagingService() {
         if (ok != true) buscarAssimQueDer(this)
     }
 }
+
+/** O push pode dormir com o celular e chegar no dia seguinte. Sem ter conseguido reler, na dúvida avisa. */
+internal fun aindaTemHumor(c: Context, releu: Boolean, agora: Long = System.currentTimeMillis()): Boolean =
+    !releu || Retrato.ler(c)?.humorDeHoje(agora) != null
 
 /** Devolve false quando não deu para falar com o servidor. */
 suspend fun receber(c: Context): Boolean = try {
@@ -97,7 +102,7 @@ class Buscador(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     }
 }
 
-private val comRede = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+internal val comRede = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 fun buscarAssimQueDer(c: Context) {
     WorkManager.getInstance(c).enqueueUniqueWork(
@@ -121,10 +126,29 @@ fun criarCanais(c: Context) = c.getSystemService(NotificationManager::class.java
         NotificationChannel(DESENHOS, "Desenhos", NotificationManager.IMPORTANCE_HIGH),
         NotificationChannel(CASAL, "Recados e pedidos", NotificationManager.IMPORTANCE_HIGH),
         NotificationChannel(LEMBRETES, "Datas especiais", NotificationManager.IMPORTANCE_DEFAULT),
+        // À parte, para quem quiser desligar só este nos ajustes do celular.
+        NotificationChannel(CHAMADO, "Filhote chamando", NotificationManager.IMPORTANCE_DEFAULT),
     ),
 )
 
 const val LEMBRETES = "lembretes"
+internal const val CHAMADO = "chamado"
+
+/** O que o outro fez fala na cor dele e, com o app aberto, vira [Novidade]. O resto é o celular lembrando quem lê. */
+private val DO_OUTRO = setOf(DESENHOS, CASAL)
+
+/** Quem abriu a tela já está vendo: o aviso que levava até ela sai da gaveta. */
+fun recolherAvisos(c: Context, rota: Rota) {
+    val tipos = when (rota) {
+        Rota.CASA -> listOf("recado", "filhote", "humor")
+        Rota.PEDIDOS -> listOf("pedido", "vale")
+        Rota.HUMOR -> listOf("humor")
+        Rota.NOSSO -> listOf("humor", LEMBRETES)
+        Rota.DESENHOS, Rota.DESENHO -> listOf(DESENHOS)
+        else -> return
+    }
+    for (tipo in tipos) NotificationManagerCompat.from(c).cancel(tipo, 0)
+}
 
 /**
  * Um aviso por [tipo]: o novo troca o antigo em vez de empilhar. Devolve se apareceu no sistema: sem
@@ -135,15 +159,14 @@ fun notificar(
 ): Boolean {
     if (MainActivity.naFrente) {
         val retrato = Retrato.ler(c)
-        if (canal != LEMBRETES) Novidades.chegou(Novidade(titulo, texto, rota, imagem ?: selo(c, tipo, retrato, retrato?.corDoOutro ?: Paleta.AZUL)))
+        if (canal in DO_OUTRO) Novidades.chegou(Novidade(titulo, texto, rota, imagem ?: selo(c, tipo, retrato, retrato?.corDoOutro ?: Paleta.AZUL)))
         return false
     }
     val pode = ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS)
     if (Build.VERSION.SDK_INT >= 33 && pode != PackageManager.PERMISSION_GRANTED) return false
 
     val retrato = Retrato.ler(c)
-    // Lembrete é de quem lê; todo o resto foi a outra pessoa que mandou.
-    val cor = (if (canal == LEMBRETES) retrato?.minhaCor else retrato?.corDoOutro) ?: Paleta.AZUL
+    val cor = (if (canal in DO_OUTRO) retrato?.corDoOutro else retrato?.minhaCor) ?: Paleta.AZUL
     val abrir = PendingIntent.getActivity(c, 0, MainActivity.abrir(c, rota), PendingIntent.FLAG_IMMUTABLE)
     val aviso = NotificationCompat.Builder(c, canal)
         .setSmallIcon(R.drawable.ic_aviso)
@@ -155,6 +178,11 @@ fun notificar(
         .setLargeIcon(imagem ?: selo(c, tipo, retrato, cor))
     if (imagem != null) {
         aviso.setStyle(NotificationCompat.BigPictureStyle().bigPicture(imagem).bigLargeIcon(null as Bitmap?))
+    }
+    // Humor, data e chamado são de hoje: à meia-noite deixam de ser verdade.
+    if (tipo == "humor" || canal !in DO_OUTRO) {
+        val agora = ZonedDateTime.now(ZoneId.of(retrato?.fuso ?: "America/Sao_Paulo"))
+        aviso.setTimeoutAfter(Duration.between(agora, agora.toLocalDate().plusDays(1).atStartOfDay(agora.zone)).toMillis())
     }
     NotificationManagerCompat.from(c).notify(tipo, 0, aviso.build())
     return true

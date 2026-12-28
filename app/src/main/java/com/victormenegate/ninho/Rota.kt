@@ -30,6 +30,9 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     FOTO("foto"),
     ;
 
+    /** Se o que leva a [outra] já aparece nesta tela. */
+    fun mostra(outra: Rota): Boolean = this == outra || (this == DESENHOS && outra == DESENHO)
+
     companion object {
         fun de(id: String?): Rota? = entries.firstOrNull { it.id == id }
     }
