@@ -117,7 +117,7 @@ class RecadoTest : Fotos() {
         assertEquals(emptyList<String>(), marcados)
 
         // Com a lista rolada, responder ainda tem que achar o papel lá em cima.
-        tela.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        tela.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
         esperar()
         tela.onNodeWithText("Recado novo").performClick()
         denovo("recado-aberto", 900)

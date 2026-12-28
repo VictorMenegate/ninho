@@ -43,7 +43,7 @@ import com.victormenegate.ninho.tela.paleta
 
 private val ABAS = listOf(
     Triple(Rota.CASA, "Casa", R.drawable.obj_pata),
-    Triple(Rota.DESENHAR, "Desenhar", R.drawable.obj_lapis),
+    Triple(Rota.DESENHAR, "Mandar", R.drawable.obj_aviao),
     Triple(Rota.PEDIDOS, "Pedidos", R.drawable.obj_lista),
     Triple(Rota.NOSSO, "Nosso", R.drawable.obj_calendario),
 )
@@ -53,7 +53,7 @@ val ALTURA_DA_BARRA = 84.dp
 
 val Rota.temBarra: Boolean get() = aba && this != Rota.DESENHAR
 
-/** As quatro portas do app. Desenhar abre em tela cheia, então a barra some nela. [pendentes] conta os pedidos à espera. */
+/** As quatro portas do app. Mandar abre em tela cheia, então a barra some nela. [pendentes] conta os pedidos à espera. */
 @Composable
 fun BarraDeBaixo(atual: Rota, abrir: (Rota) -> Unit, modifier: Modifier = Modifier, pendentes: Int = 0) = Row(
     modifier.fillMaxWidth()

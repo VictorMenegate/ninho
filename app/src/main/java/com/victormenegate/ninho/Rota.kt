@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 /** O [id] viaja nos avisos do servidor, nos widgets e nos atalhos. */
 enum class Rota(val id: String, val aba: Boolean = false) {
     CASA("casa", aba = true),
+    /** A aba Mandar, que também leva a [RECADO] e a [FOTO]. */
     DESENHAR("desenhar", aba = true),
     PEDIDOS("pedidos", aba = true),
     NOSSO("nosso", aba = true),
@@ -67,6 +68,11 @@ class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
             rota.aba -> listOf(Rota.CASA, rota)
             else -> pilha - rota + rota
         }
+    }
+
+    /** Outra tela no lugar desta: voltar sai das duas. */
+    fun trocar(rota: Rota) {
+        pilha = pilha.dropLast(1) - rota + rota
     }
 
     fun voltar() {

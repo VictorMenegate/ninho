@@ -12,9 +12,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 - **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, chuva de petiscos, copinhos, bolhas de sabão, dança no ritmo da música e truques ensinados por gestos.
 - **Tesouro do dia**: ele fareja, você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
 - **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
-- **Foto**: escolha a pose, a moldura e a legenda. Ele leva a polaroide na boca até a outra pessoa, e dá para guardar na galeria ou mandar por outro app.
-- **Desenhar**: o desenho vai para o widget do outro na hora, com aviso.
-- **Recado**: um bilhete que o filhote entrega na boca.
+- **Mandar**: desenho, recado ou foto, numa aba só, e trocar de um para outro não perde o que estava no meio. O desenho vai para o widget do outro na hora. O recado, o filhote entrega na boca. A foto é uma polaroide dele, com pose, moldura e legenda, que também dá para guardar na galeria ou mandar por outro app.
 - **Pedidos**: um pede, o outro faz e os ossinhos caem: no pequeno, na hora; nos maiores, quando quem pediu confirma. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, que abre a lista.
 - **Nosso**: humor do dia dos dois, contado com um toque, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
@@ -77,9 +75,10 @@ app/                     o app, um pacote por assunto
   filhote/arte           boneco, poses e encenações
   filhote/casa           a tela principal
   filhote/brincar        cuidados e brincadeiras; a física e os gestos são funções puras
-  album, foto            as figurinhas do casal e a polaroide do filhote
-  desenho, widget, aviso do dedo no papel até a tela inicial do outro
-  pedidos, nosso, humor, datas, afazeres, recados, loja
+  album                  as figurinhas do casal
+  mandar                 a aba que junta os pacotes desenho, recados e foto
+  widget, aviso          o que chega na tela inicial e na gaveta do outro
+  pedidos, nosso, humor, datas, afazeres, loja
   tela                   tema, entrada, navegação e as peças que todas as telas usam
   ajustes                nome, cores, widgets, avisos e sons
   nuvem                  a conversa com o Firebase: sessão, leituras e chamadas

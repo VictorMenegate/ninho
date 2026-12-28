@@ -185,7 +185,17 @@ def album():
     return capa + folhas + lombada + mover(figurinha, giro=(0, 8, 0))
 
 
+def aviao():
+    """De papel, subindo: é a aba de mandar."""
+    def folha(a, b, cor, fundo):
+        # O bico é fino: a quina grossa das outras chapas se cruzaria nele.
+        return mover(placa(arredondar([(1.15, 1.05), a, b], .34), .26, .05, cor), (0, fundo, 0))
+
+    asas = folha((-1.35, .5), (-.5, -.3), CEU, .2) + folha((-.18, -.36), (.42, -1.3), CEU, -.2)
+    return asas + folha((-.5, -.12), (-.36, -1.02), AZUL, 0) + mover(coracao((0, 0, 0), .32, CORAL), (-.34, .02, .33), (0, -14, 0))
+
+
 OBJETOS = dict(pata=pata, lapis=lapis, ossinho=ossinho, calendario=calendario, coracao=coracao_grande, estrela=estrela, sacola=sacola,
                envelope=envelope, presente=presente, engrenagem=engrenagem, lista=lista, mala=mala, alianca=alianca,
                lua=lua, sol=sol, balao=balao, borboleta=borboleta, moldura=moldura,
-               camera=camera, album=album)
+               camera=camera, album=album, aviao=aviao)

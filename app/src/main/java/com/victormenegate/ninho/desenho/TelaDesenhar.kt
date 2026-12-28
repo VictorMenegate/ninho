@@ -80,6 +80,7 @@ import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.filhote.filhoteAoVivo
+import com.victormenegate.ninho.mandar.TopoDeMandar
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
@@ -133,6 +134,7 @@ fun TelaDesenhar(s: Sessao.Juntos, nav: Navegador) {
         ultimo = ultimo.firstOrNull(),
         vestindo = filhote?.vestindo.orEmpty(),
         chegou = chegou,
+        trocar = nav::trocar,
         aoVoltar = nav::voltar,
         aoVerDesenhos = { nav.abrir(Rota.DESENHOS) },
         aoMandar = {
@@ -155,11 +157,12 @@ fun DesenharConteudo(
     aoVoltar: () -> Unit,
     aoVerDesenhos: () -> Unit,
     aoMandar: (Desenho) -> Unit,
+    trocar: (Rota) -> Unit = {},
 ) {
     var indo by remember { mutableStateOf<Desenho?>(null) }
     AnimatedContent(indo, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) }, label = "mandar") { desenho ->
         if (desenho == null) {
-            Prancheta(r, s, ultimo, vestindo, aoVoltar, aoVerDesenhos) {
+            Prancheta(r, s, ultimo, vestindo, trocar, aoVoltar, aoVerDesenhos) {
                 val pronto = Desenho(r.papel, r.tracos.toList())
                 if (pronto.tracos.paraTexto().length > MAX_TEXTO) {
                     r.erro = "Grande demais. Desfaça um pouco."
@@ -182,6 +185,7 @@ private fun Prancheta(
     s: Sessao.Juntos,
     ultimo: DesenhoGuardado?,
     vestindo: Map<Lugar, String>,
+    trocar: (Rota) -> Unit,
     aoVoltar: () -> Unit,
     aoVerDesenhos: () -> Unit,
     aoMandar: () -> Unit,
@@ -195,59 +199,61 @@ private fun Prancheta(
     var dedoNaFolha by remember { mutableStateOf(false) }
     BackHandler(dedoNaFolha) { dedoNaFolha = false }
 
-    BoxWithConstraints(Modifier.fillMaxSize().chamarOlhar(olhar).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        // Cabeçalho, botão e vãos somam 172. O que a folha quadrada não usa engorda os botões, até sobrar para ele.
-        val sobra = maxHeight - maxWidth - 172.dp
-        val folgada = sobra >= 200.dp
-        val linha = if (folgada) (sobra / 4).coerceIn(58.dp, 70.dp) else 58.dp
-        val dele = 82.dp + (sobra - linha * if (folgada) 4 else 2).coerceIn(0.dp, 60.dp)
+    Column(Modifier.fillMaxSize().chamarOlhar(olhar).safeDrawingPadding()) {
+        TopoDeMandar(Rota.DESENHAR, trocar, aoVoltar)
+        BoxWithConstraints(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
+            // A linha dele, o botão e os vãos somam 158. O que a folha quadrada não usa engorda os botões, até sobrar para ele.
+            val sobra = maxHeight - maxWidth - 158.dp
+            val folgada = sobra >= 160.dp
+            val linha = if (folgada) (sobra / 4).coerceIn(48.dp, 70.dp) else 58.dp
+            val dele = 82.dp + (sobra - linha * if (folgada) 4 else 2).coerceIn(0.dp, 60.dp)
 
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().height(60.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BotaoRedondo(R.drawable.ic_voltar, "Voltar", aoVoltar)
-                if (ultimo == null) BotaoRedondo(R.drawable.obj_moldura, "Nossos desenhos", aoVerDesenhos)
-                else Miniatura(ultimo.desenho, s.corDe(ultimo.autor), aoVerDesenhos)
-                Box(Modifier.weight(1f))
-                BotaoRedondo(R.drawable.ic_desfazer, "Desfazer", r::desfazer, ligado = r.podeDesfazer)
-                BotaoRedondo(R.drawable.ic_lixo, "Limpar", r::limpar, ligado = r.tracos.isNotEmpty())
-            }
-
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                Box(Modifier.size(min(maxWidth, maxHeight)), Alignment.Center) {
-                    FolhaViva(
-                        r,
-                        Modifier.shadow(6.dp, MaterialTheme.shapes.large).clip(MaterialTheme.shapes.large)
-                            .semantics { contentDescription = "Folha de desenho" }
-                            .systemGestureExclusion()
-                            .pointerInput(minha) { riscar(r, minha) { dedoNaFolha = it } },
-                    )
-                    if (r.tracos.isEmpty() && r.naMao.isEmpty()) Text(
-                        "Desenhe aqui",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = (if (Color(r.papel).luminance() > .5f) Tinta else Color.White).copy(alpha = .3f),
-                    )
-                    // Ele assiste sentado na beirada da folha. A camada própria poupa a folha de ser repintada com ele.
-                    FilhoteAToa(
-                        Modifier.align(Alignment.TopCenter).offset(y = 5.dp - dele * CHAO).requiredSize(dele).donoDoOlhar(olhar).graphicsLayer {},
-                        vestindo,
-                        atento = { dedoNaFolha },
-                        olhar = { olhar.onde },
-                    )
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (ultimo == null) BotaoRedondo(R.drawable.obj_moldura, "Nossos desenhos", aoVerDesenhos)
+                    else Miniatura(ultimo.desenho, s.corDe(ultimo.autor), aoVerDesenhos)
+                    Box(Modifier.weight(1f))
+                    BotaoRedondo(R.drawable.ic_desfazer, "Desfazer", r::desfazer, ligado = r.podeDesfazer)
+                    BotaoRedondo(R.drawable.ic_lixo, "Limpar", r::limpar, ligado = r.tracos.isNotEmpty())
                 }
+
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.size(min(maxWidth, maxHeight)), Alignment.Center) {
+                        FolhaViva(
+                            r,
+                            Modifier.shadow(6.dp, MaterialTheme.shapes.large).clip(MaterialTheme.shapes.large)
+                                .semantics { contentDescription = "Folha de desenho" }
+                                .systemGestureExclusion()
+                                .pointerInput(minha) { riscar(r, minha) { dedoNaFolha = it } },
+                        )
+                        if (r.tracos.isEmpty() && r.naMao.isEmpty()) Text(
+                            "Desenhe aqui",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = (if (Color(r.papel).luminance() > .5f) Tinta else Color.White).copy(alpha = .3f),
+                        )
+                        // Ele assiste sentado na beirada da folha. A camada própria poupa a folha de ser repintada com ele.
+                        FilhoteAToa(
+                            Modifier.align(Alignment.TopCenter).offset(y = 5.dp - dele * CHAO).requiredSize(dele).donoDoOlhar(olhar).graphicsLayer {},
+                            vestindo,
+                            atento = { dedoNaFolha },
+                            olhar = { olhar.onde },
+                        )
+                    }
+                }
+
+                Cores(r, s, minha, escolhendoPapel, folgada, linha) { escolhendoPapel = false }
+                Ferramentas(r, Color(r.cor ?: minha), escolhendoPapel, folgada, linha) { escolhendoPapel = !escolhendoPapel }
+
+                r.erro?.let { Text(it, Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.error) }
+                BotaoGordo(
+                    "Mandar pra ${s.outroNome}", aoMandar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar,
+                    ligado = r.tracos.isNotEmpty(),
+                )
             }
-
-            Cores(r, s, minha, escolhendoPapel, folgada, linha) { escolhendoPapel = false }
-            Ferramentas(r, Color(r.cor ?: minha), escolhendoPapel, folgada, linha) { escolhendoPapel = !escolhendoPapel }
-
-            r.erro?.let { Text(it, Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.error) }
-            BotaoGordo(
-                "Mandar pra ${s.outroNome}", aoMandar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar,
-                ligado = r.tracos.isNotEmpty(),
-            )
         }
     }
 }

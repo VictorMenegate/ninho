@@ -61,19 +61,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.filhote.casa.CartaoDoRecado
 import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.foto.Polaroide
+import com.victormenegate.ninho.mandar.TopoDeMandar
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
-import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Cartao
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
@@ -104,7 +105,7 @@ fun TelaRecado(s: Sessao.Juntos, nav: Navegador) {
     val abertos = lembrarAbertos(s, bilhetes)
     RecadoConteudo(
         s, bilhetes, filhote?.vestindo.orEmpty(), ::mandarRecado, nav::voltar,
-        rascunho = lembrarRascunho(s), fechados = bilhetes.fechados(s, abertos.ids), aoAbrir = abertos::abrir,
+        rascunho = lembrarRascunho(s), fechados = bilhetes.fechados(s, abertos.ids), aoAbrir = abertos::abrir, trocar = nav::trocar,
     )
 }
 
@@ -123,6 +124,7 @@ fun RecadoConteudo(
     rascunho: Rascunho = remember { Rascunho() },
     fechados: List<Recado> = emptyList(),
     aoAbrir: (Recado) -> Unit = {},
+    trocar: (Rota) -> Unit = {},
 ) = Box(modifier.fillMaxSize()) {
     val texto = rascunho.texto
     var lendo by remember { mutableStateOf<Recado?>(null) }
@@ -159,55 +161,57 @@ fun RecadoConteudo(
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().coberto(lendo != null || levando != null).statusBarsPadding().navigationBarsPadding().imePadding(), lista,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { Cabecalho("Recado", aoVoltar = aoSair) }
-        item {
-            Box {
-                Papelzinho(s, texto, { rascunho.escrever(it.copy(it.text.caber(MAXIMO))) }, papel, Modifier.padding(top = 96.dp))
-                // Ele espera sentado na beirada do papel.
-                FilhoteAToa(
-                    Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = 104.dp - 128.dp * CHAO).size(128.dp),
-                    vestindo,
-                )
-                if (naoLeu) Etiqueta(
-                    "Ainda não leu",
-                    Modifier.padding(top = 50.dp), cor = Color.White, icone = R.drawable.obj_envelope,
-                )
+    Column(Modifier.fillMaxSize().coberto(lendo != null || levando != null).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        TopoDeMandar(Rota.RECADO, trocar, aoSair)
+        LazyColumn(
+            Modifier.weight(1f), lista,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Box {
+                    Papelzinho(s, texto, { rascunho.escrever(it.copy(it.text.caber(MAXIMO))) }, papel, Modifier.padding(top = 96.dp))
+                    // Ele espera sentado na beirada do papel.
+                    FilhoteAToa(
+                        Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = 104.dp - 128.dp * CHAO).size(128.dp),
+                        vestindo,
+                    )
+                    if (naoLeu) Etiqueta(
+                        "Ainda não leu",
+                        Modifier.padding(top = 50.dp), cor = Color.White, icone = R.drawable.obj_envelope,
+                    )
+                }
             }
-        }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SUGESTOES.forEach { sugestao ->
-                    val junto = comSugestao(texto.text, sugestao)
-                    Tecla(
-                        { junto?.let { rascunho.escrever(TextFieldValue(it, TextRange(it.length))) } },
-                        Modifier.weight(if (sugestao.length > 8) 1.4f else 1f),
-                        Papel.copy(texto = paleta.tinta), RoundedCornerShape(18.dp), altura = 4.dp, ligado = junto != null,
-                    ) {
-                        Box(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
-                            Text(sugestao, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SUGESTOES.forEach { sugestao ->
+                        val junto = comSugestao(texto.text, sugestao)
+                        Tecla(
+                            { junto?.let { rascunho.escrever(TextFieldValue(it, TextRange(it.length))) } },
+                            Modifier.weight(if (sugestao.length > 8) 1.4f else 1f),
+                            Papel.copy(texto = paleta.tinta), RoundedCornerShape(18.dp), altura = 4.dp, ligado = junto != null,
+                        ) {
+                            Box(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 4.dp), Alignment.Center) {
+                                Text(sugestao, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BotaoGordo(
-                    "Mandar", ::enviar, Modifier.fillMaxWidth(),
-                    icone = R.drawable.obj_envelope, ligado = texto.text.isNotBlank() && levando == null,
-                )
-                tarefa.erro?.let {
-                    Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BotaoGordo(
+                        "Mandar", ::enviar, Modifier.fillMaxWidth(),
+                        icone = R.drawable.obj_envelope, ligado = texto.text.isNotBlank() && levando == null,
+                    )
+                    tarefa.erro?.let {
+                        Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    }
                 }
             }
+            items(fechados, key = { it.id }) { Envelope(s, it) { aoAbrir(it); lendo = it } }
+            items((bilhetes - fechados.toSet()).take(12), key = { it.id }) { Bilhete(s, it) { lendo = it } }
         }
-        items(fechados, key = { it.id }) { Envelope(s, it) { aoAbrir(it); lendo = it } }
-        items((bilhetes - fechados.toSet()).take(12), key = { it.id }) { Bilhete(s, it) { lendo = it } }
     }
 
     AnimatedContent(

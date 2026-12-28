@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -59,6 +60,7 @@ import com.victormenegate.ninho.filhote.casa.TelaCasa
 import com.victormenegate.ninho.foto.TelaFoto
 import com.victormenegate.ninho.humor.TelaHumor
 import com.victormenegate.ninho.loja.TelaLoja
+import com.victormenegate.ninho.mandar.MANDAR
 import com.victormenegate.ninho.nosso.TelaNosso
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
@@ -119,23 +121,7 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
     LaunchedEffect(novidade, nav.atual) { novidade?.takeIf { nav.atual.mostra(it.rota) }?.let(Novidades::vista) }
     RecolherAoVer(nav.atual)
     MusicaDaqui(musicaDe(nav.atual))
-    // Quem volta acha a tela como deixou: a rolagem, a aba. Fora da pilha, ou aberta por um aviso, ela começa do zero.
-    val guardado = rememberSaveableStateHolder()
-    LaunchedEffect(nav.pilha) { (Rota.entries - nav.pilha.toSet() + Rota.DESENHO).forEach { guardado.removeState(it.id) } }
-    AnimatedContent(
-        nav.atual,
-        Modifier.fillMaxSize(),
-        transitionSpec = {
-            (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .8f, stiffness = 700f), .97f)) togetherWith fadeOut(tween(90))
-        },
-        label = "telas",
-    ) { rota ->
-        // O lugar da barra vai com a tela, não com o destino: senão a que sai muda de tamanho no caminho.
-        val embaixo = if (rota.temBarra) Modifier.navigationBarsPadding().padding(bottom = ALTURA_DA_BARRA) else Modifier
-        guardado.SaveableStateProvider(rota.id) {
-            Box(Modifier.fillMaxSize().then(embaixo)) { Tela(rota, s, nav) }
-        }
-    }
+    Trocas(nav) { Tela(it, s, nav) }
     AnimatedVisibility(
         nav.atual.temBarra, Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(spring(dampingRatio = .8f, stiffness = 500f)) { it },
@@ -147,6 +133,33 @@ private fun Telas(s: Sessao.Juntos, nav: Navegador) = Box(Modifier.fillMaxSize()
         sumiu = Novidades::vista,
         Modifier.align(Alignment.TopCenter),
     )
+}
+
+/** A tela de agora. Quem volta a acha como deixou: a rolagem, a opção. Fora da pilha, ou aberta por um aviso, começa do zero. */
+@Composable
+internal fun Trocas(nav: Navegador, tela: @Composable (Rota) -> Unit) {
+    val guardado = rememberSaveableStateHolder()
+    LaunchedEffect(nav.pilha) {
+        // Quem troca o desenho pela foto acha o desenho na volta, e o contrário.
+        val guardadas = nav.pilha.toSet() + if (nav.pilha.any { it in MANDAR }) MANDAR else emptySet()
+        (Rota.entries - guardadas + Rota.DESENHO).forEach { guardado.removeState(it.id) }
+    }
+    AnimatedContent(
+        nav.atual,
+        Modifier.fillMaxSize(),
+        transitionSpec = {
+            // Entre as de mandar, a nova aparece por cima da outra: assim o alto, que é o mesmo, não pisca.
+            if (initialState in MANDAR && targetState in MANDAR) fadeIn(tween(160)) togetherWith fadeOut(tween(1, 160))
+            else (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .8f, stiffness = 700f), .97f)) togetherWith fadeOut(tween(90))
+        },
+        label = "telas",
+    ) { rota ->
+        // O lugar da barra vai com a tela, não com o destino: senão a que sai muda de tamanho no caminho.
+        val embaixo = if (rota.temBarra) Modifier.navigationBarsPadding().padding(bottom = ALTURA_DA_BARRA) else Modifier
+        guardado.SaveableStateProvider(rota.id) {
+            Box(Modifier.fillMaxSize().then(if (rota in MANDAR) Modifier.background(paleta.fundo) else embaixo)) { tela(rota) }
+        }
+    }
 }
 
 @Composable
