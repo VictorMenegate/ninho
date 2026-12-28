@@ -252,8 +252,9 @@ internal fun CopinhosConteudo(
             if (voando) return onde(j.surpresa, j.tempo - SURPRESA_S, chaoDo(j.onde(j.escolhido ?: 0).lugar), copo, tela).first
             return chaoDo(j.palpite)
         }
+        val noFim = comemorando("copinhos", fim, bateu)
         FilhoteAnimado(
-            animacao,
+            if (fim != null) noFim else animacao,
             Modifier.pisando(with(densidade) { cao.toDp() }, ::pe) {
                 scaleX = 1 - (1 - menor) * saem
                 scaleY = scaleX

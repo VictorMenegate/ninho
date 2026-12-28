@@ -59,6 +59,9 @@ private fun porte(c: Corpo) = when (c) {
     Corpo.BARRIGA -> BARRIGA
 }
 
+/** Quanto pedir à junta "tudo" de [corpo] para ele subir [quanto] na tela: cada corpo é desenhado num tamanho. */
+internal fun subida(corpo: Corpo, quanto: Float) = quanto / porte(corpo).encolhido
+
 /** Altura do chão, nas medidas do desenho. */
 private const val PISO = 668f
 

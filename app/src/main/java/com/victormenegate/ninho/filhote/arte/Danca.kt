@@ -31,7 +31,7 @@ internal val dancar = Encenacao(2f, true) { t ->
 }
 
 /** A pata da esquerda, no alto e para fora, à altura em que a outra fica quando gira. */
-private fun Pose.abanarPata(f: Float) {
+internal fun Pose.abanarPata(f: Float) {
     erguerPata(f, -30 * f)
     with(this["patinha"]) {
         x = -30 * f

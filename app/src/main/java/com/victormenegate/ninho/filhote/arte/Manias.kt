@@ -24,7 +24,7 @@ private fun Pose.palpebras(quanto: Float) {
     this["palpebra_d"].graus = 15f
 }
 
-private fun Pose.pupilas(x: Float, y: Float = 0f) {
+internal fun Pose.pupilas(x: Float, y: Float = 0f) {
     for (p in PUPILAS) {
         this[p].x += x
         this[p].y += y
@@ -32,7 +32,7 @@ private fun Pose.pupilas(x: Float, y: Float = 0f) {
 }
 
 /** A língua com a boca fechada: [quanto] positivo sobe até o nariz, negativo fica pendurada. */
-private fun Pose.lingua(quanto: Float, graus: Float = 0f) = with(this["lambida"]) {
+internal fun Pose.lingua(quanto: Float, graus: Float = 0f) = with(this["lambida"]) {
     alfa = if (abs(quanto) > .06f) 1f else 0f
     sy = quanto
     sx = .82f + .18f * abs(quanto)
@@ -274,14 +274,27 @@ private val NA_VOLTA = arrayOf(
     Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.VINDO, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.FRENTE,
 )
 
-private fun quarto(graus: Float) = (graus / 90).roundToInt()
+internal fun quarto(graus: Float) = (graus / 90).roundToInt()
 
-/** Troca de corpo no meio de cada quarto de volta. */
-private val corpoNaVolta = Corpos(
-    Corpo.FRENTE,
-    *Array(NA_VOLTA.size - 1) { i -> (0..2_000).first { quarto(voltaToda(it / 2_000f)) > i } / 2_000f to NA_VOLTA[i + 1] },
+/** Os corpos de quem gira [volta] graus no lugar, um para cada quarto de volta: um dá lugar ao outro no meio dele. */
+internal fun girando(quais: Array<Corpo>, volta: (Float) -> Float) = Corpos(
+    quais[0],
+    *Array(quais.size - 1) { i -> quando(90f * i + 45, volta) to quais[i + 1] },
     emenda = false,
 )
+
+/** O ponto em que [volta], que só cresce, chega a tantos [graus]. Exato: adiantado, ele viraria espelhado por um quadro. */
+private fun quando(graus: Float, volta: (Float) -> Float): Float {
+    var antes = 0f
+    var depois = 1f
+    repeat(24) {
+        val meio = (antes + depois) / 2
+        if (volta(meio) < graus) antes = meio else depois = meio
+    }
+    return depois
+}
+
+private val corpoNaVolta = girando(NA_VOLTA, ::voltaToda)
 
 /** Olha para trás, sai atrás do rabo por duas voltas e senta tonto. */
 internal val rodar = Encenacao(2.6f, false, corpoNaVolta) { t ->

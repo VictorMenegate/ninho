@@ -90,7 +90,9 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.CuidadorDaNuvem
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.encenar
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.Cenario
@@ -542,6 +544,22 @@ internal fun Resultado(jogo: String, pontos: Int, bateu: Boolean, recorde: Int, 
     Pilula { Estrelas(acesas, 3, 36.dp) }
     Letreiro(if (bateu) "Recorde! $pontos" else pontosPor(pontos))
     if (!bateu) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_estrela)
+}
+
+/** Três estrelas ou recorde: antes de ficar só contente, ele pula com as patas para o alto. */
+internal fun foiVitoria(jogo: String, pontos: Int, bateu: Boolean) = bateu || METAS.getValue(jogo).estrelas(pontos) == 3
+
+/** O que ele faz com a partida terminada. [pontos] é nulo até ele estar livre para comemorar. */
+@Composable
+internal fun comemorando(jogo: String, pontos: Int?, bateu: Boolean): Animacao {
+    val vitoria = pontos != null && foiVitoria(jogo, pontos, bateu)
+    var pulou by remember(vitoria) { mutableStateOf(false) }
+    LaunchedEffect(vitoria) {
+        if (!vitoria) return@LaunchedEffect
+        delay((encenar(Animacao.VITORIA).segundos * 1_000).toLong())
+        pulou = true
+    }
+    return if (vitoria && !pulou) Animacao.VITORIA else Animacao.FELIZ
 }
 
 /** Diz se a partida está correndo, para a festa de nível não abrir por cima dela. */

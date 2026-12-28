@@ -43,8 +43,8 @@ class ViradaTest {
                 val depois = (i / 4_000f).coerceAtMost(.9999f)
                 if (cena.corpo(antes) == cena.corpo(depois)) return@mapNotNull null
                 val d = pulo(cena.corpo(antes) to pose(a, antes), cena.corpo(depois) to pose(a, depois))
-                // Atrás do rabo ele gira tão depressa que a cabeça anda isso entre dois quadros.
-                "$a em $depois: $d".takeIf { d > if (a == Animacao.RODAR) .04f else .03f }
+                // Girando no lugar ele vai tão depressa que a cabeça anda isso entre dois quadros.
+                "$a em $depois: $d".takeIf { d > if (a in GIRANDO) .04f else .03f }
             }
         }
         assertEquals(emptyList<String>(), fora)
@@ -72,5 +72,12 @@ class ViradaTest {
         assertTrue(em(.49f)["aberto_d"].sy < .25f)
         assertTrue(em(.51f)["contente_d"].sy < .25f)
         assertEquals(1f, em(0f)["aberto_d"].sy, .001f)
+    }
+
+    private companion object {
+        val GIRANDO = setOf(
+            Animacao.RODAR, Animacao.FESTA,
+            Animacao.DESFILAR,
+        )
     }
 }

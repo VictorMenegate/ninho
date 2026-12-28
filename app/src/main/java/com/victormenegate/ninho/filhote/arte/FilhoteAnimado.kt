@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlin.math.PI
@@ -39,6 +41,7 @@ enum class Animacao(val id: String) {
     FUNGAR("fungar"), ESPREGUICAR("espreguicar"), ESPIRRAR("espirrar"), RODAR("rodar"), ORELHA("orelha"),
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
     CHAMAR("chamar"), CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
+    FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"), BEIJO("beijo"), CHEGADA("chegada"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -88,6 +91,9 @@ val BOCA = Offset(.521f, .505f)
 const val ALTO_DELE = .222f
 const val CABECA_DELE = .406f
 
+/** O que ele está fazendo, para os testes saberem o que a tela mostra. */
+val Fazendo = SemanticsPropertyKey<Animacao>("Fazendo")
+
 /** Acompanha a boca enquanto ele se mexe: passe um destes ao [FilhoteAnimado] e leia [onde] ao desenhar. */
 class PontoDaBoca {
     var onde by mutableStateOf(BOCA)
@@ -122,12 +128,16 @@ fun FilhoteAnimado(
     val contexto = LocalContext.current
     val cena = encenar(animacao)
     val naTela = remember { NaTela(contexto) }
-    val comeca = remember(animacao, vez, trecho) { if (animacao == Animacao.PARADO) naTela.parado else trecho.em(0f) }
+    val comeca = remember(animacao, vez, trecho) {
+        if (animacao == Animacao.PARADO) naTela.parado
+        else if (trecho == null && !ValueAnimator.areAnimatorsEnabled()) cena.parada
+        else trecho.em(0f)
+    }
     var t by remember(animacao, vez) { mutableFloatStateOf(comeca) }
     val acabou by rememberUpdatedState(aoAcabar)
     val compasso by rememberUpdatedState(tempo)
     val saida = remember(animacao, vez) {
-        naTela.corpo?.takeIf { ValueAnimator.areAnimatorsEnabled() }?.let {
+        naTela.corpo?.takeIf { ValueAnimator.areAnimatorsEnabled() && !cena.deFora }?.let {
             val como = naTela.bonecos[it.ordinal].novaPose().apply { copiar(naTela.puras[it.ordinal]) }
             Saida(it, como, vira = it != cena.corpo(comeca), naTela.fazendo)
         }.also { naTela.fazendo = animacao }
@@ -195,12 +205,12 @@ fun FilhoteAnimado(
             ultimo = agora
             val voltas = (agora - inicio) / 1e9f / cena.segundos
             if (trecho == null && !cena.volta && voltas >= 1f) break
-            t = compasso?.invoke()?.mod(1f) ?: if (trecho == null) (comeca + voltas) % 1f else trecho.em(voltas)
+            t = compasso?.invoke()?.mod(1f) ?: if (trecho == null) cena.ponto(comeca + voltas) else trecho.em(voltas)
             if (animacao == Animacao.PARADO) naTela.parado = t
             if (saida != null && passou < saida.dura) passou = (agora - inicio) / 1e9f
             balancar(agora)
         }
-        t = 0f
+        t = 1f
         acabou()
         // Ninguém pediu outra: ele fica como está, mas a orelha ainda acaba de balançar.
         do balancar(withFrameNanos { it }) while (!naTela.molas.quietas)
@@ -208,7 +218,7 @@ fun FilhoteAnimado(
     val roupas = remember(vestindo, segurando) { Corpo.entries.associateWith { roupasDe(contexto, it, vestindo, segurando) } }
 
     Spacer(
-        modifier.aspectRatio(1f).drawBehind {
+        modifier.semantics { this[Fazendo] = animacao }.aspectRatio(1f).drawBehind {
             // As molas não são estado do Compose: é o quadro que manda desenhar de novo.
             quadro
             val corpo = posar()

@@ -93,6 +93,11 @@ class Pose internal constructor(private val repouso: Map<String, Junta>) {
         }
     }
 
+    /** Volta parte do caminho ao repouso: em 1 não sobra nada do que a encenação pediu. */
+    internal fun acalmar(quanto: Float) {
+        for ((nome, j) in juntas) j.ir(repouso.getValue(nome), quanto)
+    }
+
     private fun olhoQueSeVe(olhos: Array<String>): Int {
         for (i in olhos.indices) if (this[olhos[i]].alfa > .5f) return i
         return -1

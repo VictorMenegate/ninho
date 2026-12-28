@@ -253,8 +253,9 @@ internal fun PetiscosConteudo(
                 }
             }
         }
+        val noFim = comemorando("petiscos", fim.takeIf { rolou }, bateu)
         FilhoteAnimado(
-            animacao,
+            if (animacao == Animacao.FELIZ && acabou) noFim else animacao,
             Modifier.pisando(with(densidade) { (campo * CAO).toDp() }, ::peDele) {
                 val espelho = if (animacao == Animacao.CORRENDO && !jogo.paraDireita) -1 else 1
                 scaleX = espelho * (1 + .09f * nhac.value)
