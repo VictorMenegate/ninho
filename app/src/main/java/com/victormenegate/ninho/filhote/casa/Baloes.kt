@@ -130,9 +130,9 @@ fun Modifier.saindoDe(ponta: Offset): Modifier = layout { medivel, limites ->
     }
 }
 
-/** O humor de hoje do outro. Se eu ainda não contei o meu, o mesmo balão convida. */
+/** O humor de hoje do outro. Se eu ainda não contei o meu, o mesmo balão convida. [curto] fica sem as palavras. */
 @Composable
-fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier) {
+fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: () -> Unit, modifier: Modifier = Modifier, curto: Boolean = false) {
     val convite = doOutro == null && !conteiMeu
     val conta = when {
         doOutro != null -> "${s.outroNome}, ${doOutro.nome}" + if (conteiMeu) "" else ". E você?"
@@ -152,9 +152,9 @@ fun HumorDeHoje(s: Sessao.Juntos, doOutro: Humor?, conteiMeu: Boolean, aoTocar: 
             ) {
                 if (doOutro != null) Image(pintura(doOutro.figura), null, Modifier.size(46.dp))
                 if (convite) Image(pintura(R.drawable.ic_mais), null, Modifier.padding(vertical = 9.dp).size(22.dp))
-                if (convite) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
-                else if (doOutro == null) Reticencias(s.corDoOutro)
-                else if (!conteiMeu) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)
+                if (!convite && doOutro == null) Reticencias(s.corDoOutro)
+                if (convite && !curto) Text("Meu humor", style = MaterialTheme.typography.labelMedium, color = paleta.tinta)
+                if (doOutro != null && !conteiMeu && !curto) Text("E você?", style = MaterialTheme.typography.labelMedium, color = paleta.forte.quina)
             }
         }
         Rosto(

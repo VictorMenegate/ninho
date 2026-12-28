@@ -197,7 +197,8 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
             else Modifier.graphicsLayer { rotationZ = balanco() }
             val desenho = if (b.acao == Acao.TESOURO && !temTesouro) R.drawable.obj_bau_aberto else b.figura
             Image(pintura(desenho), null, Modifier.size(figura).then(ajuste))
-            Text(b.nome, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            val letra = MaterialTheme.typography.labelMedium
+            Text(b.nome, style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize), maxLines = 1, softWrap = false)
             val falta = filhote.esperaMs(b.acao, contrato, agora)
             val premio = contrato.acoes.getValue(b.acao).ossinhos
             when {

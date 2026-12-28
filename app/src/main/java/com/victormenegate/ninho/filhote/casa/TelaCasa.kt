@@ -282,6 +282,8 @@ fun CasaConteudo(
     val cabeEtiqueta = vao >= 380.dp
     val barbante = alturaDoTopo + if (cabeEtiqueta) 38.dp else 10.dp
     val apertado = vao < 440.dp || maxWidth < 380.dp
+    // Em tela estreita com a letra aumentada, as palavras dos balões cobririam o rosto dele e o calendário.
+    val soFigura = maxWidth < 380.dp && densidade.fontScale > 1.15f
     val peca = if (apertado) 84.dp else 110.dp
     val pertoDaCabeca = maxHeight - alto - lado * if (baixa) .36f else if (apertado) .21f else .17f
 
@@ -324,6 +326,7 @@ fun CasaConteudo(
     HumorDeHoje(
         s, humorDoOutro, conteiMeuHumor, { abrir(Rota.HUMOR) },
         Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = pertoDaCabeca).then(deDia),
+        curto = soFigura,
     )
     Lembrancas(
         figurinhaNova, abrir,
@@ -353,8 +356,7 @@ fun CasaConteudo(
     ) { f ->
         if (f != null) Pensamento(
             f,
-            // Estreita e com a letra aumentada, a frase subiria por cima do calendário.
-            curto = baixa || maxWidth < 380.dp && densidade.fontScale > 1.15f,
+            curto = baixa || soFigura,
             largura = 104.dp,
             aoTocar = when {
                 f.figura == null -> null

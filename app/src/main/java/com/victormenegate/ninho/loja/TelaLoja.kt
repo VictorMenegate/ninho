@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -395,8 +394,8 @@ private fun Peca(item: Item, filhote: Filhote, escolhida: Boolean, miniatura: Im
                 val letra = MaterialTheme.typography.labelMedium
                 Text(
                     item.nome,
-                    style = if (item.nome.length > 13) letra.copy(fontSize = 12.sp) else letra,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize),
+                    maxLines = 1, softWrap = false,
                 )
                 // Na peça escolhida o fundo já é a cor suave: a etiqueta vira branca para não sumir.
                 val chapa = if (escolhida) Color.White else paleta.macio
