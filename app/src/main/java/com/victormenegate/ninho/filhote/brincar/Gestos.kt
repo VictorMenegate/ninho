@@ -66,9 +66,6 @@ private fun rodou(pontos: List<Ponto>): Boolean {
     return abs(soma) > 1.6 * PI
 }
 
-/** Quanto dura uma volta da mão que ensina. */
-const val LICAO_DO_GESTO_MS = 2_200L
-
 /** O gesto feito certo, ponto a ponto: é o caminho que a mão mostra. */
 fun demonstracao(truque: String): List<Ponto> {
     fun linha(x: Float, de: Float, ate: Float, desde: Long, dura: Long) =

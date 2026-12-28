@@ -120,6 +120,7 @@ fun TelaLoja(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato -
         abrir = { if (nav.pilha.getOrNull(nav.pilha.size - 2) == it) nav.voltar() else nav.abrir(it) },
         aoVoltar = nav::voltar,
         pedido = paraVoce(s.uid, pedidos.orEmpty(), emptyList()).fazer.maxByOrNull { it.ossinhos },
+        inicio = Prova(item = nav.item),
     )
 }
 
@@ -139,8 +140,9 @@ fun LojaConteudo(
     modifier: Modifier = Modifier,
     /** O que o outro pediu e ainda não foi feito. */
     pedido: Pedido? = null,
+    inicio: Prova = Prova(),
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
-    var prova by rememberSaveable { mutableStateOf(Prova()) }
+    var prova by rememberSaveable { mutableStateOf(inicio) }
     var ganhando by rememberSaveable { mutableStateOf(false) }
     val tarefa = lembrarTarefa()
     var compras by remember { mutableIntStateOf(0) }

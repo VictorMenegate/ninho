@@ -26,6 +26,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.loja.GanharMais
 import com.victormenegate.ninho.loja.LojaConteudo
+import com.victormenegate.ninho.loja.Prova
 import com.victormenegate.ninho.loja.lerMiniaturas
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.pedidos.Pedido
@@ -52,7 +53,7 @@ class LojaFotos : Fotos() {
     )
 
     @Composable
-    private fun Loja(s: Sessao.Juntos) =
+    private fun Loja(s: Sessao.Juntos, inicio: Prova = Prova()) =
         LojaConteudo(
             s, filhote, Contrato.de(LocalContext.current), agora, hoje,
             comprar = { feitos += "comprar $it" },
@@ -64,10 +65,15 @@ class LojaFotos : Fotos() {
                 feitos += "morar $it"
                 filhote = filhote.copy(tem = filhote.tem + it, cenario = it)
             },
-            abrir = { abertas += it }, aoVoltar = {},
+            abrir = { abertas += it }, aoVoltar = {}, inicio = inicio,
         )
 
     private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
+
+    @Test fun abertaNaComidaQueFaltou() {
+        foto("loja-faltou") { Loja(ana, Prova(item = "cenoura")) }
+        tela.onNodeWithText("Comprar").assertExists()
+    }
 
     @Test fun comidas() {
         foto("loja-comidas") { Loja(ana) }

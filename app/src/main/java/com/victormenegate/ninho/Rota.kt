@@ -40,10 +40,15 @@ class Navegador(inicio: List<Rota> = listOf(Rota.CASA)) {
     var pilha by mutableStateOf(inicio)
         private set
 
+    /** O que a tela já abre escolhido: a comida que faltou, na loja. */
+    var item: String? = null
+        private set
+
     val atual: Rota get() = pilha.last()
     val podeVoltar: Boolean get() = pilha.size > 1
 
-    fun abrir(rota: Rota) {
+    fun abrir(rota: Rota, item: String? = null) {
+        this.item = item
         pilha = when {
             rota == Rota.CASA -> listOf(Rota.CASA)
             rota.aba -> listOf(Rota.CASA, rota)

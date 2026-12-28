@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.tela.Coral
@@ -83,7 +85,10 @@ fun BarraDeBaixo(atual: Rota, abrir: (Rota) -> Unit, modifier: Modifier = Modifi
                 Image(pintura(figura), null, Modifier.size(34.dp).scale(escala))
                 if (esperam > 0) Bolinha(esperam, Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp))
             }
-            Text(nome, style = MaterialTheme.typography.labelMedium, color = if (aqui) paleta.tinta else paleta.tintaFraca, maxLines = 1)
+            Text(
+                nome, style = MaterialTheme.typography.labelMedium, color = if (aqui) paleta.tinta else paleta.tintaFraca,
+                autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize), maxLines = 1, softWrap = false,
+            )
         }
     }
 }

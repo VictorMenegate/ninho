@@ -65,6 +65,14 @@ class LojaTest {
         assertNull(roupas.tocar("coroa").abrir(TipoDeItem.COMIDA).item)
     }
 
+    @Test fun lojaAbreNaComidaQueFaltou() {
+        val nav = Navegador().apply { abrir(Rota.COMER); abrir(Rota.LOJA, "bolo") }
+        assertEquals("bolo", nav.item)
+        nav.voltar()
+        nav.abrir(Rota.LOJA)
+        assertNull(nav.item)
+    }
+
     @Test fun casaOlhadaSoValeNaAbaDasCasas() {
         val casas = Prova(TipoDeItem.CENARIO)
         assertEquals("sala", cenarioNoPalco(casas, filhote))
