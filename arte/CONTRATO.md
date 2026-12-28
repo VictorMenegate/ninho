@@ -48,7 +48,9 @@ continuam saindo dos traços. `BonecoTest` confere que os dois jeitos dão o mes
   desenhe à mão o eco de uma orelha. As molas só existem na tela: widget, aviso e foto são a pose pura. Os tufos do
   peito e da cabeça não têm osso próprio e não balançam.
 - **Pata erguida é outro desenho** (`patinha_e` e `patinha_d`, iguais), de sola para cá: girada, a perna sumiria atrás da coxa.
-  `erguerPata` e `abanarPata` trocam o `braco` por ela com a pata ainda embaixo, onde os dois se parecem.
+  `erguerPata` e `abanarPata` trocam o `braco` por ela com a pata ainda embaixo, onde os dois se parecem. A de trás com que ele
+  se coça (`perna_erguida` e `pe_erguido`) toma o lugar da `coxa_d` do mesmo jeito, com `erguerPerna`; o pé passa por cima da orelha.
+  Perna nova assim entra em `ERGUIDAS`, para não sumir no ar quando outra animação o interrompe.
 - **Trocar de corpo é virar** (`Virada.kt`): o que sai se estreita e abaixa, o que entra se abre do mesmo tamanho, com as
   patas da frente no mesmo ponto do chão, o meio da cabeça no mesmo lugar e uma piscada na hora da troca. Vale entre duas
   animações e dentro de uma: basta declarar as trocas em `Corpos`. `ViradaTest` mede quanto a cabeça pula. Para o de
@@ -92,7 +94,7 @@ poucos segundos, sem repetir as três últimas, e em casa a chance muda com o qu
 | espiar | ouve um barulho: fecha a boca, o rabo para, procura dos dois lados |
 | inclinar | cabeça caída para um lado e depois para o outro |
 | bocejar | boca toda aberta, treme no fim e mastiga o sono |
-| cocar | coça embaixo da orelha com a pata, para um instante, coça de novo |
+| cocar | a orelha treme, o peso cai para um lado e a perna de trás sobe até a orelha: seis patadas, para de pé no ar para sentir, coça de novo e sacode a cabeça |
 | lamber | língua no focinho, de um lado ao outro |
 | linguinha | esquece a língua para fora |
 | fungar | focinho para o alto, seguindo um cheiro |

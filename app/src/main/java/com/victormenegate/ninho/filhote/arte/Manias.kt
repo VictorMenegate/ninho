@@ -2,7 +2,6 @@ package com.victormenegate.ninho.filhote.arte
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
@@ -119,40 +118,50 @@ internal val bocejar = Encenacao(3.4f, false) { t ->
     palpebras(max(rampa(t, .06f, .21f) * (1 - rampa(t, .57f, .67f)), .4f * janela(t, .56f, .97f, .06f)))
 }
 
-private val cocaCabeca = Trilha(.02f, 0f, .07f, 3f, .19f, -15f, .50f, -13f, .56f, -19f, .62f, -15f, .82f, -13f, .97f, 0f)
+private const val COCAR = 3.4f
+private val cocaPerna = Trilha(.26f, 0f, .56f, 1.06f, .64f, 1f, 1.62f, 1f, 1.74f, .9f, 1.88f, .92f, 1.98f, 1.02f, 2.64f, 1f, 2.90f, 0f)
+private val cocaCabeca = Trilha(.06f, 0f, .16f, 6f, .30f, 5f, .60f, 21f, 1.10f, 25f, 1.60f, 21f, 1.78f, 12f, 1.90f, 13f, 2.10f, 26f, 2.62f, 23f, 2.92f, 0f)
+private val cocaPeso = Trilha(.12f, 0f, .46f, 1f, 2.66f, 1f, 2.96f, -.12f, 3.16f, 0f)
 
-/** Coça embaixo da orelha com gosto: a cabeça se oferece, e a cada patada a orelha pula. No meio ele para, de olho virado. */
-internal val cocar = Encenacao(3f, false) { t ->
-    val vai = janela(t, .05f, .95f, .13f)
-    val coca = janela(t, .18f, .51f, .05f) + janela(t, .59f, .83f, .05f)
-    aToa(t, 1, 5, 9 + 6 * coca)
-    val braco = min(vai, .3f)
-    this["braco_e"].y = -40 * braco
-    this["braco_e"].sy = 1 - .8f * braco
-    this["braco_e"].graus = 40 * braco
-    if (vai > .3f) {
-        this["braco_e"].alfa = 0f
-        this["patinha_e"].alfa = 1f
-        this["sombra_da_pata_e"].alfa = 0f
+/** Quantas patadas ele já deu: seis e meia por segundo, e na segunda vez mais depressa. */
+private fun patadas(s: Float) = 6.5f * (s - .60f).coerceIn(0f, 1.06f) + 7.4f * (s - 1.94f).coerceIn(0f, .72f)
+
+/**
+ * Coça embaixo da orelha com a perna de trás. A orelha avisa, o peso cai no quadril do outro lado, a perna sobe e a cabeça
+ * vai ao encontro dela. No meio ele para de pé no ar, para sentir se passou, e recomeça; no fim, sacode a cabeça.
+ */
+internal val cocar = Encenacao(COCAR, false) { t ->
+    val s = t * COCAR
+    val ergue = cocaPerna.em(s)
+    val coca = janela(s, .56f, 1.66f, .1f) + janela(s, 1.92f, 2.66f, .08f)
+    val patada = onda(patadas(s)) * coca
+    val peso = cocaPeso.em(s)
+    respirar(t, 1)
+    // A pata raspa para fora e volta: quem bate é o jarrete, e a coxa só acompanha.
+    erguerPerna(ergue)
+    this["perna_erguida"].graus += 4 * patada
+    this["perna_erguida"].y += 5 * patada
+    this["pe_erguido"].graus += 13 * patada
+    // Sentado de lado no próprio peso, com as patas da frente fincadas.
+    this["tronco"].graus = -6 * peso + .7f * patada
+    this["coxa_e"].x = -5 * peso
+    this["coxa_e"].sx = 1 + .05f * peso
+    for (l in LADOS) this[l.braco].y += 9.5f * l.s * peso
+    val sacode = onda((s - 2.90f) / .42f, 3) * janela(s, 2.88f, 3.36f, .1f)
+    with(this["cabeca"]) {
+        graus = cocaCabeca.em(s) + 1.8f * onda(patadas(s) - .2f) * coca + 9 * sacode
+        x = .75f * cocaCabeca.em(s)
+        y += .8f * cocaCabeca.em(s) + 2 * patada
     }
-    // Vai depressa e volta depressa, sempre encostando: 19 patadas em 3 segundos.
-    val patada = onda(t, 19)
-    with(this["patinha_e"]) {
-        x = -64 * vai + 5 * onda(t, 19, .25f) * coca
-        y = -84 * vai + 13 * patada * coca
-        graus = -20 + 42 * vai + 9 * patada * coca
-        ir(ESQUERDA.pataNoChao, 1 - rampa(vai, .2f, .95f))
-    }
-    this["tronco"].graus = 3f * vai + .5f * patada * coca
-    this["cabeca"].graus = cocaCabeca.em(t) + 1.6f * onda(t, 19, .3f) * coca
-    this["cabeca"].x = 10 * vai
-    this["cabeca"].y += 6 * vai + 1.5f * patada * coca
-    this["rosto"].x = -4 * vai
-    this["orelha_e"].graus = 10 * vai + 15 * max(0f, onda(t, 19, .32f)) * coca
-    this["orelha_d"].graus = -5 * vai
-    // A perna de trás bate junto, à toa.
-    this["coxa_e"].y = -4 * max(0f, onda(t, 19, .5f)) * coca
-    olhos("contente", janela(t, .16f, .96f, .05f))
+    this["rosto"].x = .22f * cocaCabeca.em(s) + 4 * sacode
+    // A orelha treme de coceira antes de tudo, e depois pula a cada patada.
+    this["orelha_d"].graus = -20 * vaivem(s, .02f, .26f, 2, .06f) - 13 * max(0f, patada)
+    this["orelha_e"].graus = 6 * janela(s, .4f, 2.8f, .2f)
+    this["rabo"].graus = 4 * patada + 14 * vaivem(s, 2.9f, COCAR, 2, .12f)
+    val gosto = janela(s, .56f, 2.86f, .14f)
+    fecharBoca(.34f * gosto + .3f * janela(s, 1.68f, 1.94f, .08f))
+    pupilas(6 * (janela(s, .10f, .52f, .1f) + janela(s, 1.66f, 1.96f, .06f)), 3 * janela(s, .10f, .52f, .1f))
+    olhos("contente", janela(s, .52f, 1.74f, .1f) + janela(s, 1.88f, 3.2f, .1f))
 }
 
 private val lambeSobe = Trilha(.10f, 0f, .22f, 1f, .44f, .96f, .50f, .1f, .56f, .1f, .64f, .92f, .74f, .9f, .82f, 0f)

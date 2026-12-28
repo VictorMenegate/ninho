@@ -662,6 +662,37 @@ internal fun Pose.erguerPata(l: Lado, quanto: Float, graus: Float) {
     }
 }
 
+/** Com a perna de trás erguida até aqui, a coxa dá lugar a ela. */
+private const val VIRA_PERNA = .3f
+
+/** A perna de trás dobrada debaixo dele, com o pé onde está o da coxa: é dali que ela sobe, e é ali que ela some. */
+private val PERNA_DOBRADA = Junta(x = -16f, y = -14f, graus = 24f, sx = .84f, sy = .84f, alfa = 0f)
+private val PE_DOBRADO = Junta(graus = -30f, sy = -.72f)
+
+/** A perna de trás da direita sobe por fora do corpo: em 0 o pé está no chão, em 1 na orelha. */
+internal fun Pose.erguerPerna(quanto: Float) {
+    this["coxa_d"].y -= 90 * quanto.coerceIn(0f, .6f)
+    if (quanto > VIRA_PERNA) {
+        this["coxa_d"].alfa = 0f
+        this["perna_erguida"].alfa = 1f
+    }
+    val dobra = 1 - rampa(quanto, VIRA_PERNA, 1f)
+    this["perna_erguida"].ir(PERNA_DOBRADA, dobra)
+    this["pe_erguido"].ir(PE_DOBRADO, dobra)
+}
+
+/**
+ * Uma perna que, no ar, é outro desenho: os [ossos] dele, do de cima para o de baixo, e como estão quando ele se parece com
+ * a do chão, que é onde um dá lugar ao outro.
+ */
+internal class Erguida(val noChao: String, val ossos: Array<String>, val dobrada: Array<Junta>)
+
+internal val ERGUIDAS = arrayOf(
+    Erguida(ESQUERDA.braco, arrayOf(ESQUERDA.patinha), arrayOf(ESQUERDA.pataNoChao)),
+    Erguida(DIREITA.braco, arrayOf(DIREITA.patinha), arrayOf(DIREITA.pataNoChao)),
+    Erguida("coxa_d", arrayOf("perna_erguida", "pe_erguido"), arrayOf(PERNA_DOBRADA, PE_DOBRADO)),
+)
+
 private val pataErgue = Trilha(.06f, 0f, .12f, -.03f, .24f, 1.1f, .32f, .97f, .40f, 1f, .80f, 1f, .84f, 1.05f, .96f, 0f)
 
 /** Passa o peso para o outro lado, ergue a pata e acena com o punho, que vai atrás do braço. */
