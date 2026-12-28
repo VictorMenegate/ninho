@@ -255,7 +255,7 @@ fun TruquesConteudo(
         when {
             treinando -> if (id == escolhido) fazer(id!!, palco) else recusar("Quase!")
             feito == null -> recusar("Tente outro")
-            !liberado(feito) -> recusar("No nível ${feito.nivel}")
+            !liberado(feito) -> recusar("${feito.nome} no nível ${feito.nivel}")
             !filhote.sabe(feito.id, contrato) -> recusar("Treine ${feito.nome}")
             else -> fazer(feito.id, palco)
         }
@@ -276,7 +276,7 @@ fun TruquesConteudo(
                     Box(Modifier.weight(1f)) { Etiqueta("Truques", cor = Color.White) }
                     Etiqueta(
                         "Nível $nivel", Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL),
-                        cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.obj_estrela,
+                        cor = Color.White, icone = R.drawable.obj_estrela,
                     )
                 }
                 Placa(filhote, contrato, truque, treinando, dita, descanso = esperaEm(agora)) { entendeu(escolhido, palco) }
@@ -396,7 +396,7 @@ private fun Fichas(
             }
             Ficha(t?.nome ?: "Show", t?.let(poses::getValue), escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f).fillMaxHeight(), rodape = { apagada ->
                 if (t != null) Estrelas(filhote.estrelas(t, contrato), contrato.vezesParaAprender, 15.dp, apagada)
-            }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "No nível ${t.nivel}" else "Aprenda um truque") }
+            }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "${t.nome} no nível ${t.nivel}" else "Aprenda um truque") }
         }
     }
 }

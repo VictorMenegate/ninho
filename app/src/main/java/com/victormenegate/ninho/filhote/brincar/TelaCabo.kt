@@ -113,10 +113,8 @@ fun CaboConteudo(
             BarraDeForca(
                 s, { cabo.posicao },
                 Modifier.weight(1f).alvoDaFesta(it.festa, AlvoDaFesta.NIVEL).graphicsLayer {
-                    // Nos últimos segundos ela pulsa: vai acabar.
-                    val pulso = if (cabo.acabando) .06f * abs(sin(cabo.tempo * 9f)) else 0f
-                    scaleX = 1 + pulso
-                    scaleY = 1 + pulso * 2
+                    // Nos últimos segundos ela pulsa: vai acabar. Só para cima e para baixo, que dos lados há botão.
+                    if (cabo.acabando) scaleY = 1 + .12f * abs(sin(cabo.tempo * 9f))
                 },
             )
         },

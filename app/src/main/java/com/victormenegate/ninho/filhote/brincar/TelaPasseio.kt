@@ -391,7 +391,7 @@ private fun BoxScope.Chegada(
 
     AnimatedVisibility(
         fim != null,
-        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (baixa) 62.dp else 76.dp, start = 18.dp, end = 18.dp),
+        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (baixa) 68.dp else 76.dp, start = 18.dp, end = 18.dp),
         enter = fadeIn(tween(200)) + scaleIn(spring(dampingRatio = .55f, stiffness = 400f), .97f),
     ) {
         if (fim != null) Cartao(
@@ -427,7 +427,7 @@ private fun BoxScope.Chegada(
                         tarefa.erro != null -> BotaoTexto("Pegar prêmio", ::receber)
                         else -> CircularProgressIndicator(Modifier.size(24.dp))
                     }
-                    if (!bateu && recorde > 0) Etiqueta("Recorde: $recorde", cor = Color.White)
+                    if (!bateu && recorde > 0) Etiqueta("Recorde: $recorde", cor = Color.White, icone = R.drawable.obj_bolinha)
                 }
                 if (baixa) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     BotaoTexto("Outra vez", outraVez)

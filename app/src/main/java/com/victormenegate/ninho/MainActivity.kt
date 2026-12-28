@@ -2,8 +2,10 @@ package com.victormenegate.ninho
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -24,7 +26,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // O app é sempre claro: o automático poria hora e bateria brancas no papel com o celular no modo escuro.
+        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         Sons.preparar(this)
         Musica.preparar(this)
         lifecycleScope.launch(Dispatchers.Default) { aquecer(applicationContext) }

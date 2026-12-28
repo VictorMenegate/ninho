@@ -41,6 +41,7 @@ import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.pintura
 
 /** O bilhete aberto, na cor de quem mandou. [coberto] é o quanto do fundo fica atrás de outra coisa, embaixo. */
@@ -52,6 +53,7 @@ fun CartaoDoRecado(s: Sessao.Juntos, recado: Recado, aoResponder: () -> Unit, ao
     val abre = remember { Animatable(0f) }
     LaunchedEffect(Unit) { abre.animateTo(1f, spring(dampingRatio = .55f, stiffness = 380f)) }
     BackHandler(onBack = aoFechar)
+    RelogioClaro()
     BoxWithConstraints(
         Modifier.fillMaxSize().semantics { paneTitle = "Recado" }.background(Noite.copy(alpha = .62f)).pointerInput(aoFechar) { detectTapGestures { aoFechar() } }
             .systemBarsPadding().padding(bottom = coberto),
