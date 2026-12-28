@@ -2,6 +2,7 @@ package com.victormenegate.ninho.nuvem
 
 import android.app.Activity
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -212,12 +213,14 @@ object Nuvem {
 
     // ---- convite ----
 
-    data class Convite(val codigo: String, val expiraEm: Long)
-
-    suspend fun criarConvite(): Convite {
-        val r = chamar("criarConvite")
-        return Convite(r["codigo"] as String, (r["expiraEm"] as Number).toLong())
+    /** [venceEm] é no relógio que conta desde que o celular ligou: a hora do sistema pode estar errada. */
+    data class Convite(val codigo: String, val venceEm: Long) {
+        companion object {
+            fun de(r: Map<String, Any?>) = Convite(r["codigo"] as String, SystemClock.elapsedRealtime() + (r["valeMs"] as Number).toLong())
+        }
     }
+
+    suspend fun criarConvite(): Convite = Convite.de(chamar("criarConvite"))
 
     suspend fun aceitarConvite(codigo: String) {
         chamar("aceitarConvite", mapOf("codigo" to codigo, "fuso" to TimeZone.getDefault().id))

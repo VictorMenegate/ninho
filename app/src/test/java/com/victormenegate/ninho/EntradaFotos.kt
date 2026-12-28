@@ -54,8 +54,9 @@ class EntradaFotos : Fotos() {
 
     @Test fun entrar() = foto("entrar") { EntrarConteudo(false, null, false, {}, {}) }
 
-    private fun conectar(nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null) =
-        foto(nome) { ConectarConteudo(caminho, codigo, 562, digitado, false, erro, {}, {}, {}, {}, {}, {}) }
+    private fun conectar(
+        nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null, ocupado: Boolean = false,
+    ) = foto(nome) { ConectarConteudo(caminho, codigo, 86_000_000, digitado, ocupado, erro, {}, {}, {}, {}, {}, {}) }
 
     @Config(qualifiers = BAIXA)
     @Test fun entrarBaixa() = foto("entrar-baixa") { EntrarConteudo(false, "Não deu para entrar. Veja a internet.", false, {}, {}) }
@@ -65,6 +66,10 @@ class EntradaFotos : Fotos() {
     @Test fun conectarBaixa() = conectar("conectar-baixa", Caminho.ESCOLHER)
     @Test fun conectarDigitar() = conectar("conectar-digitar", Caminho.DIGITAR, digitado = "4821", erro = "Código errado ou vencido.")
     @Test fun conectarMandar() = conectar("conectar-mandar", Caminho.MANDAR, codigo = "482913")
+    @Config(qualifiers = BAIXA)
+    @Test fun conectarMandarBaixa() = conectar("conectar-mandar-baixa", Caminho.MANDAR, codigo = "700086")
+    @Test fun conectarMandarIndo() = conectar("conectar-mandar-indo", Caminho.MANDAR, ocupado = true)
+    @Test fun conectarMandarSemRede() = conectar("conectar-mandar-sem-rede", Caminho.MANDAR, erro = "Sem internet. Tente de novo.")
     @Test fun encontro() = foto("encontro", depoisMs = 2500) { EncontroConteudo(ana) {} }
 
     private fun batizado(nome: String, dele: String?, quem: String?, escrito: String = "", cor: Paleta = Paleta.AZUL) =

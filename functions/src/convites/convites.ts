@@ -1,11 +1,11 @@
 import { randomInt } from 'node:crypto';
-import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
 import { meuCasal, type Pessoa } from '../comum/chamada.js';
 import { fusoValido } from '../comum/dias.js';
 import { ErroDeRegra } from '../comum/erros.js';
 import { novoFilhote } from '../filhote/contrato.js';
 
-export const VALIDADE_MS = 10 * 60_000;
+export const VALIDADE_MS = 24 * 60 * 60_000;
 export const MAX_ERROS = 8;
 export const JANELA_ERROS_MS = 60 * 60_000;
 
@@ -15,24 +15,31 @@ export type Cor = 'azul' | 'roxo';
 
 const sortear = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
+/** Quem já tem um código valendo recebe o mesmo, com o prazo renovado: o que o par tem na mão continua servindo. */
 export async function criarConvite(db: Firestore, eu: Pessoa, agora = Date.now(), gerar = sortear) {
   const usuario = db.doc(`usuarios/${eu.uid}`);
+  const convite = (codigo: string) => db.doc(`convites/${codigo}`);
 
   for (let i = 0; i < 10; i++) {
-    const codigo = gerar();
-    const convite = db.doc(`convites/${codigo}`);
     const criado = await db.runTransaction(async (tx) => {
-      const [u, c] = await tx.getAll(usuario, convite);
-      if (u!.get('casalId')) throw new ErroDeRegra<Motivo>('ja-tem-casal');
-      if (c!.exists && c!.get('expira').toMillis() > agora) return false;
+      const u = await tx.get(usuario);
+      if (u.get('casalId')) throw new ErroDeRegra<Motivo>('ja-tem-casal');
+      const vale = (c: DocumentSnapshot) => c.exists && c.get('expira').toMillis() > agora;
 
-      const anterior = u!.get('convite') as string | undefined;
-      if (anterior && anterior !== codigo) tx.delete(db.doc(`convites/${anterior}`));
-      tx.set(convite, { dono: eu.uid, nome: eu.nome, expira: Timestamp.fromMillis(agora + VALIDADE_MS) });
+      const ultimo = u.get('convite') as string | undefined;
+      const anterior = ultimo ? await tx.get(convite(ultimo)) : undefined;
+      // Vencido, o código pode já ser de outra pessoa.
+      const meu = anterior?.get('dono') === eu.uid ? anterior : undefined;
+      const codigo = meu && vale(meu) ? meu.id : gerar();
+      if (codigo !== meu?.id) {
+        if (vale(await tx.get(convite(codigo)))) return null;
+        if (meu) tx.delete(meu.ref);
+      }
+      tx.set(convite(codigo), { dono: eu.uid, nome: eu.nome, expira: Timestamp.fromMillis(agora + VALIDADE_MS) });
       tx.set(usuario, { nome: eu.nome, convite: codigo }, { merge: true });
-      return true;
+      return codigo;
     });
-    if (criado) return { codigo, expiraEm: agora + VALIDADE_MS };
+    if (criado) return { codigo: criado, valeMs: VALIDADE_MS };
   }
   throw new Error('nenhum código livre');
 }
