@@ -279,6 +279,10 @@ private fun Palco(
     )
     val comida = prova.item?.let(contrato::item)?.takeIf { it.tipo == TipoDeItem.COMIDA }
 
+    // Atrás dele, para o papel picado não tapar a roupa nova.
+    AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
+        Confete(Modifier.fillMaxSize(), 30)
+    }
     var pulando by remember { mutableStateOf(false) }
     LaunchedEffect(compras) { if (compras > 0) pulando = true }
     FilhoteAnimado(
@@ -299,7 +303,6 @@ private fun Palco(
 
     AnimatedVisibility(festejando != null, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize()) {
-            Confete(Modifier.fillMaxSize(), 30)
             val entra = remember { Animatable(.9f) }
             LaunchedEffect(Unit) { entra.animateTo(1f, spring(dampingRatio = .4f, stiffness = 400f)) }
             var ultima by remember { mutableStateOf("") }
@@ -441,6 +444,7 @@ private fun Botao(botao: BotaoDaLoja, ligado: Boolean, modifier: Modifier, aoToc
         ligado = ligado && botao != BotaoDaLoja.Morando,
     ) {
         Row(
+            Modifier.padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -450,8 +454,9 @@ private fun Botao(botao: BotaoDaLoja, ligado: Boolean, modifier: Modifier, aoToc
                     Image(pintura(R.drawable.obj_ossinho), null, Modifier.size(30.dp))
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(texto, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
+                val letra = MaterialTheme.typography.titleMedium
+                Text(texto, style = letra, autoSize = TextAutoSize.StepBased(10.sp, letra.fontSize), maxLines = 1, softWrap = false)
                 if (botao is BotaoDaLoja.Faltam) {
                     Text(
                         if (botao.quanto == 1) "falta 1" else "faltam ${botao.quanto}",
