@@ -93,15 +93,6 @@ def lista():
     return prancheta + papel + clipe + visto + linhas + coracao((-.36, -.27, -.44), .36, CORAL)
 
 
-def fogo():
-    fora = curva([(.12, 1.25), (.3, .75), (.52, .5), (.68, .62), (.9, .1), (.78, -.55), (.35, -.92), (-.35, -.92), (-.78, -.55),
-                  (-.86, 0), (-.62, .5), (-.18, .85)], fechado=True)
-    dentro = curva([(.08, .32), (.3, .02), (.5, -.3), (.4, -.68), (0, -.82), (-.4, -.68), (-.52, -.3), (-.28, .02)], fechado=True)
-    chama = inflar(fora, .42, "FF6B35", borda=.35)
-    miolo = mover(inflar(dentro, .16, "FFD04F", borda=.35), (0, -.36, 0))
-    return chama + miolo + carinha((0, -.52, -.42), .62)
-
-
 def mala():
     corpo = caixa((0, 0, 0), (2.05, .8, 1.4), .26, AZUL)
     cintas = caixa((-.55, 0, 0), (.24, .86, 1.45), .1, MEL) + caixa((.55, 0, 0), (.24, .86, 1.45), .1, MEL)
@@ -195,6 +186,6 @@ def album():
 
 
 OBJETOS = dict(pata=pata, lapis=lapis, ossinho=ossinho, calendario=calendario, coracao=coracao_grande, estrela=estrela, sacola=sacola,
-               envelope=envelope, presente=presente, engrenagem=engrenagem, lista=lista, fogo=fogo, mala=mala, alianca=alianca,
+               envelope=envelope, presente=presente, engrenagem=engrenagem, lista=lista, mala=mala, alianca=alianca,
                lua=lua, sol=sol, balao=balao, borboleta=borboleta, moldura=moldura,
                camera=camera, album=album)

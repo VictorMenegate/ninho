@@ -1,3 +1,4 @@
+import { FieldValue } from 'firebase-admin/firestore';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Aviso } from '../src/comum/avisos.js';
@@ -151,25 +152,47 @@ describe('cuidar', () => {
     expect((await ler()).xp).toBe(81);
   });
 
-  it('conta dias seguidos no fuso do casal', async () => {
-    await preparar();
-    const em = async (quando: string) => {
-      await cuidar(db, ana, carinho, avisar, Date.parse(quando));
-      return (await oCasal()).sequencia;
+  describe('dias cuidados', () => {
+    const cuidarEm = async (quando: string, quem = ana) => {
+      await cuidar(db, quem, carinho, avisar, Date.parse(quando));
+      return (await oCasal()).cuidados;
     };
-    expect(await em('2026-03-10T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 1 });
-    // 02h UTC do dia 11 ainda é dia 10 em São Paulo.
-    expect(await em('2026-03-11T02:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 1 });
-    expect(await em('2026-03-11T04:00:00Z')).toEqual({ dias: 2, ultimoDia: '2026-03-11', recorde: 2 });
-    expect(await em('2026-03-12T23:00:00Z')).toEqual({ dias: 3, ultimoDia: '2026-03-12', recorde: 3 });
-    // Falhar um dia recomeça a conta, mas o casal não perde o que já conseguiu.
-    expect(await em('2026-03-14T15:00:00Z')).toEqual({ dias: 1, ultimoDia: '2026-03-14', recorde: 3 });
-  });
 
-  it('casal de antes do recorde existir não perde os dias que tinha', async () => {
-    await preparar({}, { sequencia: { dias: 7, ultimoDia: '2026-03-01' } });
-    await cuidar(db, ana, carinho, avisar, T0);
-    expect((await oCasal()).sequencia).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 7 });
+    it('um por dia do casal, seja quem for, e dia pulado não zera', async () => {
+      await preparar();
+      expect(await cuidarEm('2026-03-10T15:00:00Z')).toEqual({ total: 1, ultimoDia: '2026-03-10' });
+      expect(await cuidarEm('2026-03-10T18:00:00Z', beto)).toEqual({ total: 1, ultimoDia: '2026-03-10' });
+      // 02h UTC do dia 11 ainda é dia 10 em São Paulo.
+      expect(await cuidarEm('2026-03-11T02:00:00Z')).toEqual({ total: 1, ultimoDia: '2026-03-10' });
+      expect(await cuidarEm('2026-03-11T04:00:00Z')).toEqual({ total: 2, ultimoDia: '2026-03-11' });
+      expect(await cuidarEm('2026-03-20T15:00:00Z')).toEqual({ total: 3, ultimoDia: '2026-03-20' });
+    });
+
+    it('os dois cuidando juntos contam um dia só', async () => {
+      await preparar();
+      await Promise.all([ana, beto].map((p) => cuidar(db, p, { acao: p === ana ? 'carinho' : 'banho' }, avisar, T0)));
+      expect((await oCasal()).cuidados).toEqual({ total: 1, ultimoDia: '2026-03-10' });
+    });
+
+    it('quem já usava começa com o recorde, ou com os dias que tinha', async () => {
+      for (const [sequencia, total] of [
+        [{ dias: 2, ultimoDia: '2026-03-09', recorde: 9 }, 10],
+        [{ dias: 7, ultimoDia: '2026-03-01' }, 8],
+      ] as const) {
+        await preparar();
+        // `cuidados` não existe no casal de antes.
+        await db.doc('casais/c').update({ cuidados: FieldValue.delete(), sequencia });
+        expect(await cuidarEm('2026-03-10T15:00:00Z')).toEqual({ total, ultimoDia: '2026-03-10' });
+      }
+    });
+
+    it('o app de antes continua lendo a sequência', async () => {
+      await preparar({}, { sequencia: { dias: 2, ultimoDia: '2026-03-09', recorde: 5 } });
+      await cuidarEm('2026-03-10T15:00:00Z');
+      expect((await oCasal()).sequencia).toEqual({ dias: 3, ultimoDia: '2026-03-10', recorde: 5 });
+      await cuidarEm('2026-03-14T15:00:00Z');
+      expect((await oCasal()).sequencia).toEqual({ dias: 1, ultimoDia: '2026-03-14', recorde: 5 });
+    });
   });
 
   it('só quem tem casal cuida', async () => {

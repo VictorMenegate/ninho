@@ -1,4 +1,4 @@
-import type { Firestore, Transaction } from 'firebase-admin/firestore';
+import type { DocumentSnapshot, Firestore, Transaction } from 'firebase-admin/firestore';
 import type { Aviso } from '../comum/avisos.js';
 import { meuCasal, type Pessoa } from '../comum/chamada.js';
 import { diaAnterior, diaEm, fusoValido } from '../comum/dias.js';
@@ -73,7 +73,7 @@ export function comFilhote<T>(
   });
 }
 
-/** O que todo cuidado faz: o tempo que passou, o efeito, a experiência, quem foi e o dia da sequência. */
+/** O que todo cuidado faz: o tempo que passou, o efeito, a experiência, quem foi e o dia cuidado. */
 export function registrar(f: Filhote, { ref, doc }: Casal, tx: Transaction, uid: string, acao: Acao, efeito: Item['efeito'], agora: number) {
   for (const n of Object.keys(HORAS_ATE_ZERO) as Necessidade[]) {
     const valor = caiuAte(n, f.necessidades[n], agora) + (efeito?.[n] ?? 0);
@@ -85,15 +85,23 @@ export function registrar(f: Filhote, { ref, doc }: Casal, tx: Transaction, uid:
   f.ultimas[acao] = agora;
   f.ultimo = { uid, acao, em: agora };
 
-  const hoje = diaEm(fusoValido(doc.get('fuso')), agora);
-  const seguidos = doc.get('sequencia') as { dias: number; ultimoDia: string | null; recorde?: number };
-  if (seguidos.ultimoDia !== hoje) {
-    const dias = seguidos.ultimoDia === diaAnterior(hoje) ? seguidos.dias + 1 : 1;
-    // Casal de antes do recorde existir começa com os dias que já tinha.
-    const recorde = Math.max(seguidos.recorde ?? seguidos.dias, dias);
-    tx.update(ref, { sequencia: { dias, ultimoDia: hoje, recorde } });
-  }
+  contarDia(tx, doc, diaEm(fusoValido(doc.get('fuso')), agora));
   return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes };
+}
+
+/** Um dia cuidado a mais, no máximo um por dia do casal. O total só sobe. */
+function contarDia(tx: Transaction, casal: DocumentSnapshot, hoje: string) {
+  const seguidos = casal.get('sequencia') as { dias: number; ultimoDia: string | null; recorde?: number };
+  if (seguidos.ultimoDia === hoje) return;
+  // Casal de antes desta conta começa com a maior sequência que já fez.
+  const recorde = seguidos.recorde ?? seguidos.dias;
+  const total = ((casal.get('cuidados.total') as number | undefined) ?? recorde) + 1;
+  // O app de antes ainda lê a sequência: parada, ele chamaria à noite quem já cuidou.
+  const dias = seguidos.ultimoDia === diaAnterior(hoje) ? seguidos.dias + 1 : 1;
+  tx.update(casal.ref, {
+    cuidados: { total, ultimoDia: hoje },
+    sequencia: { dias, ultimoDia: hoje, recorde: Math.max(recorde, dias) },
+  });
 }
 
 type Feito = ReturnType<typeof registrar> & { aprendeu?: Truque | null };

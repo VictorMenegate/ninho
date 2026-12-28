@@ -187,8 +187,6 @@ fun CasaConteudo(
     val pior = filhote.maisPrecisa(contrato, agora).takeIf { it.second < POUCO }?.first
     // Antes do primeiro cuidado ele não precisa de nada, mas é por aqui que se começa.
     val chama = pior ?: Necessidade.BARRIGA.takeIf { filhote.xp == 0 }
-    val acesa = diasAtras(s.sequencia.ultimoDia, hoje) == 0L
-    val dias = if (diasAtras(s.sequencia.ultimoDia, hoje) in 0..1) s.sequencia.dias else 0
 
     val festa = lembrarFesta()
     val sono = lembrarTarefa()
@@ -210,11 +208,11 @@ fun CasaConteudo(
         }
     }
     // O primeiro cuidado do dia quase sempre é em outra tela: na volta ele conta.
-    var diaVisto by rememberSaveable { mutableStateOf(s.sequencia.ultimoDia) }
-    LaunchedEffect(s.sequencia.ultimoDia) {
-        if (s.sequencia.ultimoDia == diaVisto) return@LaunchedEffect
-        diaVisto = s.sequencia.ultimoDia
-        if (acesa) contando = Legenda(contaDosDias(dias, true), R.drawable.obj_fogo)
+    var diaVisto by rememberSaveable { mutableStateOf(s.cuidados.ultimoDia) }
+    LaunchedEffect(s.cuidados.ultimoDia) {
+        if (s.cuidados.ultimoDia == diaVisto) return@LaunchedEffect
+        diaVisto = s.cuidados.ultimoDia
+        if (diaVisto == hoje.toString()) contando = Legenda(contar(s.cuidados.total, "dia cuidado!", "dias cuidados!"), R.drawable.obj_pata)
     }
     LaunchedEffect(ensinando) {
         if (ensinando) {
@@ -382,8 +380,7 @@ fun CasaConteudo(
 
     Topo(
         filhote.nome, nivel, filhote.progresso(contrato), s.ossinhos,
-        dias, acesa, festa, abrir,
-        aoTocarNoFogo = { contando = Legenda(contaDosDias(dias, acesa), R.drawable.obj_fogo) },
+        festa, abrir,
         Modifier.align(Alignment.TopCenter).onSizeChanged { medidaDoTopo = with(densidade) { it.height.toDp().value } }
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).then(deDia),
     )
@@ -429,6 +426,3 @@ private fun animacaoDo(jeito: Jeito) = when (jeito) {
     Jeito.FELIZ, Jeito.BEM -> Animacao.PARADO
     Jeito.FAMINTO, Jeito.SUJO, Jeito.CARENTE, Jeito.COM_SONO -> Animacao.TRISTE
 }
-
-private fun diasAtras(dia: String?, hoje: LocalDate): Long =
-    if (dia == null) Long.MAX_VALUE else hoje.toEpochDay() - LocalDate.parse(dia).toEpochDay()

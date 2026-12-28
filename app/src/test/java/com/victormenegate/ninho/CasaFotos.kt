@@ -45,7 +45,7 @@ import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.Moldura
 import com.victormenegate.ninho.foto.PoseDaFoto
 import com.victormenegate.ninho.humor.Humor
-import com.victormenegate.ninho.nuvem.Sequencia
+import com.victormenegate.ninho.nuvem.DiasCuidados
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.tela.Paleta
@@ -205,7 +205,7 @@ class CasaFotos : Fotos() {
     @Test fun `na primeira vez ele diz por onde comecar`() {
         var ele by mutableStateOf(filhote(barriga = 60, carinho = 55, banho = 80).copy(xp = 0, ultimo = null))
         foto("casa-comeco") {
-            Casa(ana.copy(ossinhos = 0, sequencia = Sequencia()), ele, desenho = null, data = null, humor = null, contei = false)
+            Casa(ana.copy(ossinhos = 0, cuidados = DiasCuidados()), ele, desenho = null, data = null, humor = null, contei = false)
         }
         tela.onNodeWithContentDescription("Com fome").performTouchInput { click() }
         assertEquals(listOf(Rota.COMER), abertas)
@@ -231,22 +231,17 @@ class CasaFotos : Fotos() {
         }
     }
 
-    @Test fun `o fogo diz o que e, e conta sozinho o primeiro cuidado do dia`() {
-        var s by mutableStateOf(ana.copy(sequencia = Sequencia(12, "2026-12-22")))
+    /** Nada cobra antes: sem cuidado hoje a casa fica quieta. */
+    @Test fun `o primeiro cuidado do dia conta quantos dias ja sao`() {
+        var s by mutableStateOf(ana.copy(cuidados = DiasCuidados(12, "2026-12-20")))
         montar { Casa(s, filhote()) }
         tela.mainClock.advanceTimeBy(400)
-        tela.onNodeWithContentDescription("12 dias seguidos, falta hoje").performTouchInput { click() }
-        denovo("casa-fogo-apagado", 400)
-        tela.onNodeWithText("Falta cuidar hoje").assertExists()
+        tela.onNodeWithText("dias cuidados", substring = true).assertDoesNotExist()
+        s = s.copy(cuidados = DiasCuidados(13, "2026-12-23"))
+        denovo("casa-dias-cuidados", 400)
+        tela.onNodeWithText("13 dias cuidados!").assertExists()
         tela.mainClock.advanceTimeBy(3_000)
-        tela.onNodeWithText("Falta cuidar hoje").assertDoesNotExist()
-        s = s.copy(sequencia = Sequencia(13, "2026-12-23"))
-        denovo("casa-fogo", 400)
-        tela.onNodeWithText("13 dias seguidos!").assertExists()
-        tela.mainClock.advanceTimeBy(3_000)
-        tela.onNodeWithContentDescription("13 dias seguidos").performTouchInput { click() }
-        tela.mainClock.advanceTimeBy(400)
-        tela.onNodeWithText("13 dias seguidos!").assertExists()
+        tela.onNodeWithText("13 dias cuidados!").assertDoesNotExist()
     }
 
     /** Com a letra do Android em 130% as quatro palavras ainda cabem. */
@@ -288,7 +283,7 @@ class CasaFotos : Fotos() {
     @Config(qualifiers = "w360dp-h760dp-xhdpi")
     @Test fun estreitaComLetraGrande() = foto("casa-estreita-letra-grande") {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
-            Casa(ana.copy(ossinhos = 120, sequencia = Sequencia(100, "2026-12-23")), filhote(energia = 12))
+            Casa(ana.copy(ossinhos = 120), filhote(energia = 12))
         }
     }
 }

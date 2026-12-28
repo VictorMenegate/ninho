@@ -29,10 +29,8 @@ enum class Marco { DESENHO, RECADO, PEDIDO, VALE, DATA, HUMORES }
 /** Tudo de onde as figurinhas saem. Nada disto é gravado por causa delas. */
 data class Fatos(
     val filhote: Filhote,
-    /** Os dias seguidos de agora: 0 se já se quebrou. */
-    val sequencia: Int,
-    /** A maior sequência que já fizeram: a que se quebrou ainda vale para ganhar. */
-    val recorde: Int,
+    /** Em quantos dias já cuidaram dele. */
+    val dias: Int,
     val agora: Long,
     /** Quantos de cada marco; o que ainda não chegou do banco não está aqui. */
     val marcos: Map<Marco, Int> = emptyMap(),
@@ -96,9 +94,8 @@ fun figurinhas(contrato: Contrato): List<Figurinha> = buildList {
     idade("um-ano", "1 ano", "Um ano com vocês", 365, Arte.Pose(Animacao.FELIZ, vestindo = mapOf(Lugar.CABECA to "festa")))
 
     for (n in listOf(3, 7, 30)) {
-        add(Figurinha("sequencia-$n", Grupo.TODO_DIA, "$n dias", "Seguidos, sem faltar", "$n dias seguidos", Arte.Objeto("obj_fogo", n, selo = true), Rota.CASA, n) {
-            if (recorde >= n) n else sequencia
-        })
+        // O id é do tempo em que só valiam dias seguidos: mudá-lo descolaria as já ganhas.
+        add(Figurinha("sequencia-$n", Grupo.TODO_DIA, "$n dias", "$n dias cuidando dele", "Cuide $n dias", Arte.Objeto("obj_pata", n, selo = true), Rota.CASA, n) { dias })
     }
 
     val roupas = contrato.itens.filter { it.tipo == TipoDeItem.ROUPA }.map { it.id }.toSet()
@@ -135,7 +132,7 @@ private fun poseDo(truque: Truque) = when (truque.id) {
 
 /**
  * Quais estão coladas: as que os [fatos] provam e as que este aparelho já viu ganhar. Sem a memória, a
- * sequência que se quebra ou a data apagada descolaria a figurinha da parede.
+ * data apagada descolaria a figurinha da parede.
  */
 fun coladas(todas: List<Figurinha>, fatos: Fatos, jaGanhas: Set<String>): Set<String> =
     todas.filter { it.id in jaGanhas || it.ganhou(fatos) }.map { it.id }.toSet()

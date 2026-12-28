@@ -26,12 +26,12 @@ private val CONVITES = listOf(
     Triple("quer brincar", "A bolinha já está aqui", Rota.CASA),
 )
 
-/** Se ninguém cuidou dele hoje, ele chama perto das 19h. O tesouro do dia e os dias seguidos ainda dão tempo. */
+/** Se ninguém cuidou dele hoje, ele chama perto das 19h: o tesouro do dia ainda dá tempo. */
 class Chamador(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result = try {
         val agora = ZonedDateTime.now()
         val s = Nuvem.sessaoAgora()
-        if (s != null && !MainActivity.naFrente && podeChamar(applicationContext, s.sequencia.ultimoDia, hoje(s), agora.hour)) {
+        if (s != null && !MainActivity.naFrente && podeChamar(applicationContext, s.cuidados.ultimoDia, hoje(s), agora.hour)) {
             val ele = Filhote.de(Nuvem.noCasal(s, "filhote").document("atual").get().await().data.orEmpty())
             chamar(applicationContext, ele.nome, hoje(s))
         }

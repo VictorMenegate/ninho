@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.victormenegate.ninho.nuvem.Sequencia
+import com.victormenegate.ninho.nuvem.DiasCuidados
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.TemaNinho
@@ -60,7 +60,7 @@ abstract class Fotos {
         /** O casal das fotos: Ana é azul, Beto é roxo. */
         val ana = Sessao.Juntos(
             uid = "ana", casalId = "c", meuNome = "Ana", outroUid = "beto", outroNome = "Beto",
-            ossinhos = 42, ossinhosDoOutro = 17, sequencia = Sequencia(12, "2026-12-23"),
+            ossinhos = 42, ossinhosDoOutro = 17, cuidados = DiasCuidados(12, "2026-12-23"),
         )
         val beto = ana.copy(
             uid = "beto", meuNome = "Beto", outroUid = "ana", outroNome = "Ana",

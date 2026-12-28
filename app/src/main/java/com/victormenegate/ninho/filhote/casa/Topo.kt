@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -58,12 +57,8 @@ fun Topo(
     nivel: Int,
     progresso: Float,
     ossinhos: Int,
-    sequencia: Int,
-    /** Alguém já cuidou dele hoje. */
-    acesa: Boolean,
     festa: Festa,
     abrir: (Rota) -> Unit,
-    aoTocarNoFogo: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Row(
     modifier.fillMaxWidth(),
@@ -89,10 +84,6 @@ fun Topo(
             Progresso(progresso, Modifier.fillMaxWidth().padding(bottom = 3.dp).height(8.dp))
         }
     }
-    if (sequencia > 0) Contador(
-        R.drawable.obj_fogo, sequencia, contar(sequencia, "dia seguido", "dias seguidos") + if (acesa) "" else ", falta hoje",
-        aoTocarNoFogo, forca = if (acesa) 1f else .4f,
-    )
     val contados by animateIntAsState(ossinhos, spring(stiffness = 120f), label = "ossinhos")
     Contador(
         R.drawable.obj_ossinho, contados, contar(ossinhos, "ossinho", "ossinhos") + ", abrir a loja",
@@ -108,14 +99,13 @@ private fun Contador(
     descricao: String,
     aoTocar: () -> Unit,
     modifier: Modifier = Modifier,
-    forca: Float = 1f,
 ) = Tecla(aoTocar, modifier.height(52.dp).semantics { contentDescription = descricao }, Papel, CircleShape, altura = 4.dp) {
     Row(
         Modifier.fillMaxHeight().padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(pintura(figura), null, Modifier.size(26.dp).alpha(forca))
+        Image(pintura(figura), null, Modifier.size(26.dp))
         Text("$quanto", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
     }
 }

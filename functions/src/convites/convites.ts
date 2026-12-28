@@ -80,6 +80,7 @@ export async function aceitarConvite(db: Firestore, eu: Pessoa, codigo: string, 
       // Quem convida começa azul; os dois trocam nos ajustes.
       cores: { [dono]: 'azul', [eu.uid]: 'roxo' },
       ossinhos: { [dono]: 0, [eu.uid]: 0 },
+      cuidados: { total: 0, ultimoDia: null },
       sequencia: { dias: 0, ultimoDia: null },
       fuso: fusoValido(fuso),
       criadoEm: FieldValue.serverTimestamp(),

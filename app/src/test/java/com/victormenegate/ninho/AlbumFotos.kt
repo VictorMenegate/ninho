@@ -40,7 +40,7 @@ class AlbumFotos : Fotos() {
         ultimas = listOf("comer", "banho", "bolinha", "cabo", "passeio").associateWith { 1L },
         tem = setOf("sala", "flor", "gravata", "praia"), truques = mapOf("sentar" to 5, "pata" to 6, "latir" to 2),
     )
-    private val fatos = Fatos(filhote, 7, 7, agora, mapOf(Marco.DESENHO to 1, Marco.RECADO to 1, Marco.HUMORES to 4))
+    private val fatos = Fatos(filhote, 7, agora, mapOf(Marco.DESENHO to 1, Marco.RECADO to 1, Marco.HUMORES to 4))
     private val abertas = mutableListOf<Rota>()
     private var vistas by mutableStateOf(emptySet<String>())
 
@@ -127,9 +127,9 @@ class AlbumFotos : Fotos() {
     }
 
     @Test fun `na primeira visita todas colam depressa`() {
-        foto("album-vazio-roxo", Paleta.ROXO, depoisMs = 200) { Album(Fatos(filhote.copy(xp = 0), 7, 7, agora)) }
+        foto("album-vazio-roxo", Paleta.ROXO, depoisMs = 200) { Album(Fatos(filhote.copy(xp = 0), 7, agora)) }
         tela.mainClock.advanceTimeBy(12_000)
-        assertEquals(coladas(todas, Fatos(filhote.copy(xp = 0), 7, 7, agora), emptySet()), vistas)
+        assertEquals(coladas(todas, Fatos(filhote.copy(xp = 0), 7, agora), emptySet()), vistas)
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

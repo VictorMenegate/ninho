@@ -16,12 +16,9 @@ import com.google.firebase.firestore.Query
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.humor.Humor
-import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
-import com.victormenegate.ninho.nuvem.Sequencia
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Ultimos
-import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -81,15 +78,10 @@ fun lembrarAlbum(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: 
         val quais = marcosQueFaltam(todas, caderno.ganhas)
         value = value + semRepetir("${s.casalId}/marcos", System.currentTimeMillis(), quais, conferir) { contarMarcos(s, quais, caderno) }
     }
-    val fatos = fatosDe(filhote, s.sequencia, hoje(s), agora, marcos)
-    val coladas = remember(filhote, s.sequencia, marcos, agora / HORA_MS) { coladas(todas, fatos, caderno.ganhas) }
+    val fatos = Fatos(filhote, s.cuidados.total, agora, marcos)
+    val coladas = remember(filhote, s.cuidados.total, marcos, agora / HORA_MS) { coladas(todas, fatos, caderno.ganhas) }
     LaunchedEffect(coladas) { caderno.ganhar(coladas) }
     return Album(todas, fatos, caderno)
-}
-
-internal fun fatosDe(filhote: Filhote, sequencia: Sequencia, hoje: LocalDate, agora: Long, marcos: Map<Marco, Int> = emptyMap()): Fatos {
-    val viva = sequencia.ultimoDia.let { it == hoje.toString() || it == hoje.minusDays(1).toString() }
-    return Fatos(filhote, if (viva) sequencia.dias else 0, maxOf(sequencia.recorde, sequencia.dias), agora, marcos)
 }
 
 private const val HORA_MS = 3_600_000L

@@ -8,7 +8,6 @@ import com.victormenegate.ninho.album.Fatos
 import com.victormenegate.ninho.album.Grupo
 import com.victormenegate.ninho.album.Marco
 import com.victormenegate.ninho.album.coladas
-import com.victormenegate.ninho.album.fatosDe
 import com.victormenegate.ninho.album.figurinhas
 import com.victormenegate.ninho.album.marcosQueFaltam
 import com.victormenegate.ninho.album.novas
@@ -16,9 +15,8 @@ import com.victormenegate.ninho.album.semRepetir
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Tesouro
-import com.victormenegate.ninho.nuvem.Sequencia
+import com.victormenegate.ninho.nuvem.DiasCuidados
 import com.victormenegate.ninho.tela.pecas.figuraDe
-import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,8 +36,7 @@ class AlbumTest {
     private val agora = 1_800_000_000_000L
     private val recem = Filhote(nome = "Golden", nasceu = agora, xp = 0, necessidades = emptyMap())
 
-    private fun fatos(f: Filhote = recem, sequencia: Int = 0, recorde: Int = sequencia, marcos: Map<Marco, Int> = emptyMap()) =
-        Fatos(f, sequencia, recorde, agora, marcos)
+    private fun fatos(f: Filhote = recem, dias: Int = 0, marcos: Map<Marco, Int> = emptyMap()) = Fatos(f, dias, agora, marcos)
     private fun coladas(f: Fatos) = coladas(todas, f, emptySet())
     private fun uma(id: String) = todas.first { it.id == id }
 
@@ -73,23 +70,19 @@ class AlbumTest {
         assertEquals(setOf("um-mes"), coladas(fatos(recem.copy(nasceu = agora - 30 * dia))))
     }
 
-    @Test fun `sequencia quebrada vale o que ja alcancou e recomeca o resto`() {
-        assertEquals(setOf("sequencia-3", "sequencia-7"), coladas(fatos(recorde = 9)))
-        assertEquals(9, uma("sequencia-30").quanto(fatos(sequencia = 9)))
-        assertEquals(0, uma("sequencia-30").quanto(fatos(recorde = 9)))
-        // Quem recomeçou continua com a do recorde, e a barra da próxima conta do começo.
-        assertEquals(setOf("sequencia-3", "sequencia-7"), coladas(fatos(sequencia = 1, recorde = 9)))
-        assertEquals(1, uma("sequencia-30").quanto(fatos(sequencia = 1, recorde = 9)))
+    @Test fun `os dias cuidados colam as de 3, 7 e 30, com os ids de sempre`() {
+        assertEquals(setOf("sequencia-3", "sequencia-7"), coladas(fatos(dias = 9)))
+        assertEquals(9, uma("sequencia-30").quanto(fatos(dias = 9)))
+        assertEquals(setOf("sequencia-3", "sequencia-7", "sequencia-30"), coladas(fatos(dias = 30)))
     }
 
-    @Test fun `o recorde do banco cola em quem nao viu a sequencia`() {
-        val hoje = LocalDate.of(2026, 12, 23)
-        fun de(s: Sequencia) = coladas(fatosDe(recem, s, hoje, agora))
-        assertEquals(setOf("sequencia-3", "sequencia-7"), de(Sequencia(1, "2026-12-23", recorde = 8)))
-        // Casal de antes de o recorde existir: vale a que o banco ainda guarda, mesmo quebrada.
-        assertEquals(setOf("sequencia-3"), de(Sequencia(4, "2026-12-01")))
-        assertEquals(0, uma("sequencia-7").quanto(fatosDe(recem, Sequencia(4, "2026-12-01"), hoje, agora)))
-        assertEquals(4, uma("sequencia-7").quanto(fatosDe(recem, Sequencia(4, "2026-12-22"), hoje, agora)))
+    /** O total nasce no primeiro cuidado: antes disso o app já parte da maior sequência, e ninguém vê o zero. */
+    @Test fun `casal de antes comeca com o recorde`() {
+        val antiga = mapOf("dias" to 1L, "ultimoDia" to "2026-12-23", "recorde" to 8L)
+        assertEquals(DiasCuidados(8, "2026-12-23"), DiasCuidados.de(null, antiga))
+        assertEquals(DiasCuidados(4, "2026-12-01"), DiasCuidados.de(null, mapOf("dias" to 4L, "ultimoDia" to "2026-12-01")))
+        assertEquals(DiasCuidados(9, "2026-12-24"), DiasCuidados.de(mapOf("total" to 9L, "ultimoDia" to "2026-12-24"), antiga))
+        assertEquals(DiasCuidados(), DiasCuidados.de(null, null))
     }
 
     @Test fun `ir e voltar da casa nao pergunta tudo de novo`() = runBlocking {

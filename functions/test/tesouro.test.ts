@@ -34,7 +34,7 @@ it('ossinhos vão para quem achou, e o filhote guarda o dia, quem e o quê', asy
   expect(f.xp).toBe(10);
   expect(f.necessidades.carinho.valor).toBe(65);
   expect(f.ultimo).toEqual({ uid: 'ana', acao: 'tesouro', em: T0 });
-  expect((await oCasal()).sequencia).toEqual({ dias: 1, ultimoDia: '2026-03-10', recorde: 1 });
+  expect((await oCasal()).cuidados).toEqual({ total: 1, ultimoDia: '2026-03-10' });
 });
 
 it('dá de 5 a 12 ossinhos', async () => {
@@ -71,7 +71,7 @@ it('um por dia para os dois, no fuso do casal', async () => {
   await expect(acharTesouro(db, ana, avisar, 'c', Date.parse('2026-03-11T02:00:00Z'), saem(0))).rejects.toThrow('ja-achou');
   await acharTesouro(db, beto, avisar, 'd', Date.parse('2026-03-11T04:00:00Z'), saem(0));
   expect(await ler()).toMatchObject({ xp: 20, tesouro: { dia: '2026-03-11', quem: 'beto' } });
-  expect((await oCasal()).sequencia).toEqual({ dias: 2, ultimoDia: '2026-03-11', recorde: 2 });
+  expect((await oCasal()).cuidados).toEqual({ total: 2, ultimoDia: '2026-03-11' });
 });
 
 it('os dois cavando juntos, um leva', async () => {

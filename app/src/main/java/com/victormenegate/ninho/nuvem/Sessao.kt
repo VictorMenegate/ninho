@@ -17,7 +17,7 @@ sealed interface Sessao {
         val corDoOutro: Paleta = Paleta.ROXO,
         val ossinhos: Int = 0,
         val ossinhosDoOutro: Int = 0,
-        val sequencia: Sequencia = Sequencia(),
+        val cuidados: DiasCuidados = DiasCuidados(),
         val fuso: String = "America/Sao_Paulo",
     ) : Sessao {
         fun nomeDe(quem: String) = if (quem == uid) meuNome else outroNome
@@ -25,11 +25,16 @@ sealed interface Sessao {
     }
 }
 
-/**
- * Dias seguidos em que alguém do casal cuidou do filhote. [ultimoDia] vem como `2026-12-23`.
- * [recorde] é a maior já feita; casal de antes de ele existir não tem.
- */
-data class Sequencia(val dias: Int = 0, val ultimoDia: String? = null, val recorde: Int = 0)
+/** Em quantos dias alguém do casal cuidou do filhote: só sobe. [ultimoDia] vem como `2026-12-23`. */
+data class DiasCuidados(val total: Int = 0, val ultimoDia: String? = null) {
+    companion object {
+        /** O servidor cria o total no primeiro cuidado. Até lá vale a maior [sequencia], que é de onde ele parte. */
+        fun de(cuidados: Map<String, Any?>?, sequencia: Map<String, Any?>?) = DiasCuidados(
+            ((cuidados?.get("total") ?: sequencia?.get("recorde") ?: sequencia?.get("dias")) as? Number)?.toInt() ?: 0,
+            (cuidados ?: sequencia)?.get("ultimoDia") as? String,
+        )
+    }
+}
 
 /** O servidor disse não, com um motivo que a tela sabe explicar. */
 class FalhaDeRegra(val motivo: String) : Exception(motivo)

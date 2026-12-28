@@ -28,6 +28,7 @@ export function banco(nome: string) {
         nomes: { ana: 'Ana', beto: 'Beto' },
         cores: { ana: 'azul', beto: 'roxo' },
         ossinhos: { ana: 0, beto: 0 },
+        cuidados: { total: 0, ultimoDia: null },
         sequencia: { dias: 0, ultimoDia: null },
         fuso: 'America/Sao_Paulo',
         ...extra,
