@@ -138,6 +138,8 @@ class ShowRegrasTest {
         assertEquals(aberto.esperado, aberto.depois(AJUDA_S + .1f).ajuda)
         val virado = naRodada(2).depois(olharS(2) + .1f)
         assertNull("de memoria a mao nao entrega", virado.depois(AJUDA_S - olharS(2)).ajuda)
+        var seis = naRodada(10)
+        while (!seis.virou) seis = avancar(seis, 1f / 60).also { assertNull("nem pisca antes de os seis virarem", it.ajuda) }
         val perdido = virado.depois(PERDIDO_S)
         assertTrue(perdido.aberto(0))
         assertEquals(perdido.esperado, perdido.ajuda)

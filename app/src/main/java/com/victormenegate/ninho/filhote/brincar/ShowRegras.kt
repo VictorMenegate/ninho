@@ -62,8 +62,11 @@ data class Show(
     /** Se o cartão [i] está de frente: antes de virar todos, depois os já feitos e o da vez quando a pessoa se perde. */
     fun aberto(i: Int): Boolean = !virou || i < feitos || i == feitos && (tropecos > 0 && parado < MOSTRA_O_CERTO_S || tropecos > 1 || parado > PERDIDO_S)
 
-    /** O truque cujo gesto a mão mostra. */
-    val ajuda: String? get() = esperado.takeIf { aberto(feitos) && parado > if (tropecos > 1) MOSTRA_O_CERTO_S else AJUDA_S }
+    /** O instante de olhar, antes de os cartões virarem. */
+    private val guardando: Boolean get() = rodada >= DE_MEMORIA && !virou
+
+    /** O truque cujo gesto a mão mostra. Enquanto a pessoa guarda a sequência, a mão não se mete. */
+    val ajuda: String? get() = esperado.takeIf { !guardando && aberto(feitos) && parado > if (tropecos > 1) MOSTRA_O_CERTO_S else AJUDA_S }
 }
 
 fun tamanhoDoPedido(rodada: Int): Int = min(MAIOR_PEDIDO, 1 + (rodada + 1) / 2)
