@@ -37,7 +37,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
+      # A versão da loja troca uma parte do código: compilar aqui pega o que mudar só de um lado.
+      - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compilePlayKotlin
       - uses: actions/upload-artifact@v7
         if: always()
         with:

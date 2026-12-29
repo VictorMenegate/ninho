@@ -70,6 +70,14 @@ class AparelhoTest {
         assertEquals(Avisos.NA_HORA, aparelho.avisos)
     }
 
+    @Test fun `na loja, a bateria se muda na pagina do app, sem pedir direto`() {
+        val tela = Robolectric.buildActivity(Activity::class.java).setup().get()
+        Aparelho(tela, naLoja = true).soltarBateria()
+        val aberta = shadowOf(tela).nextStartedActivity
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, aberta.action)
+        assertEquals("package:${contexto.packageName}", aberta.dataString)
+    }
+
     @Test fun `os ajustes sabem quando o celular esta no mudo ou so vibrando`() {
         val audio = contexto.getSystemService(AudioManager::class.java)
         for ((modo, mudo) in listOf(

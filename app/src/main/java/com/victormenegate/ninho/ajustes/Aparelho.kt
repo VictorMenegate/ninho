@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.victormenegate.ninho.BuildConfig
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.tela.Mel
@@ -42,7 +43,7 @@ import com.victormenegate.ninho.versao.Atualizador
 enum class Avisos { DESLIGADOS, DEMORAM, NA_HORA }
 
 /** O que só o aparelho sabe: os widgets que já estão na tela inicial, como os avisos chegam e se está no silencioso. */
-class Aparelho(private val contexto: Context) {
+class Aparelho(private val contexto: Context, private val naLoja: Boolean = BuildConfig.LOJA) {
     var postos by mutableStateOf(emptySet<WidgetDoApp>())
         private set
 
@@ -81,11 +82,12 @@ class Aparelho(private val contexto: Context) {
         else contexto.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName))
     }
 
-    // A Play Store restringe este pedido; o app é instalado direto e entrega mensagem de pessoa para pessoa.
+    // A loja não aceita o pedido direto: de lá, a pessoa muda na página do app.
     @SuppressLint("BatteryLife")
     fun soltarBateria() {
         explicando = false
-        contexto.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${contexto.packageName}")))
+        val onde = if (naLoja) Settings.ACTION_APPLICATION_DETAILS_SETTINGS else Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+        contexto.startActivity(Intent(onde, Uri.parse("package:${contexto.packageName}")))
     }
 }
 
@@ -109,14 +111,14 @@ fun lembrarAparelho(): Aparelho {
 @Composable
 fun FolhaDaBateria(aparelho: Aparelho) {
     if (aparelho.explicando) FolhaDeBaixo({ aparelho.explicando = false }, "Para chegar na hora") {
-        BateriaConteudo(aparelho::soltarBateria)
+        BateriaConteudo(aoPermitir = aparelho::soltarBateria)
     }
 }
 
 @Composable
-fun BateriaConteudo(aoPermitir: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+fun BateriaConteudo(naLoja: Boolean = BuildConfig.LOJA, aoPermitir: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     // Deitado, ele deixa vazia a metade de cima do quadro.
     FilhoteAnimado(Animacao.DORMINDO, Modifier.height(130.dp).wrapContentSize(Alignment.BottomCenter, unbounded = true).size(220.dp))
-    Text("Deixe o Ninho acordado para avisar.", textAlign = TextAlign.Center)
-    BotaoGordo("Permitir", aoPermitir, Modifier.fillMaxWidth().padding(top = 14.dp), Mel)
+    Text(if (naLoja) "Toque em Bateria e deixe o Ninho sem restrição." else "Deixe o Ninho acordado para avisar.", textAlign = TextAlign.Center)
+    BotaoGordo(if (naLoja) "Abrir" else "Permitir", aoPermitir, Modifier.fillMaxWidth().padding(top = 14.dp), Mel)
 }

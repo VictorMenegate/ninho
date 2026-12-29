@@ -205,6 +205,10 @@ class EntradaFotos : Fotos() {
         Surface { ConteudoDaFolha("Para chegar na hora") { BateriaConteudo {} } }
     }
 
+    @Test fun bateriaDaLoja() = foto("ajustes-bateria-loja") {
+        Surface { ConteudoDaFolha("Para chegar na hora") { BateriaConteudo(naLoja = true) {} } }
+    }
+
     @Test fun esperando() = foto("esperando") { Esperando("Saindo…") }
 
     private companion object {

@@ -34,6 +34,7 @@ android {
         buildConfigField("boolean", "EMULADOR", "${!temFirebase}")
         // De onde o app baixa a versão nova que `scripts/lancar.sh` publicou. Vazio, ele não procura.
         buildConfigField("String", "VERSOES", "\"${chave.getProperty("versoes").orEmpty()}\"")
+        buildConfigField("boolean", "LOJA", "false")
     }
 
     if (!chave.isEmpty) {
@@ -50,6 +51,12 @@ android {
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+    // O mesmo app para a Play Store, sem o que ela não aceita (src/play). Sai por `scripts/loja.sh`.
+    buildTypes.create("play") {
+        initWith(buildTypes.getByName("release"))
+        matchingFallbacks += "release"
+        buildConfigField("boolean", "LOJA", "true")
     }
 
     buildFeatures {
@@ -73,6 +80,9 @@ android {
         }
     }
 }
+
+// Fora da loja, é o próprio app que busca e instala as versões novas.
+androidComponents.onVariants { if (it.buildType != "play") it.sources.kotlin?.addStaticSourceDirectory("src/fora/java") }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
