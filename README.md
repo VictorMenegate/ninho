@@ -4,7 +4,7 @@ Um app Android só para duas pessoas: um filhote de golden que o casal cria junt
 
 Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Functions em TypeScript, FCM), arte e animação por código, testes automatizados e integração contínua.
 
-![Casa, esconde-esconde, desenhar, foto e hora de dormir](docs/inicio.webp)
+![Casa, a semana do Natal, desenhar, foto e hora de dormir](docs/inicio.webp)
 
 ## O que faz
 
@@ -21,9 +21,11 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
 
-![Dar comida, banho, tesouro, passeio e cabo de guerra](docs/brincar.webp)
+![Dar comida, banho, ensinar um truque, tesouro do dia e álbum](docs/cuidar.webp)
 
-![Pedidos, nosso, loja, foto que chegou e álbum](docs/casal.webp)
+![Esconde-esconde, passeio, cabo de guerra, chuva de petiscos e dança](docs/brincar.webp)
+
+![Pedidos, nosso, mercado, sorteio do programa e loja](docs/casal.webp)
 
 ![Widgets](docs/widgets.webp)
 
@@ -47,7 +49,7 @@ adb reverse tcp:9099 tcp:9099 && adb reverse tcp:8080 tcp:8080 && adb reverse tc
 
 Com um celular só, um script faz o papel da outra pessoa: `node functions/scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. Sem nada depois do nome, ele lista as ações. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
 
-Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.md).
+Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.md). O APK dos releases fala com o servidor de um casal só, então não serve para outras pessoas.
 
 ## Decisões técnicas
 
@@ -64,6 +66,10 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 **A foto viaja como descrição.** A polaroide que vai num recado não é imagem: são a pose, o lugar, as roupas, a moldura e a legenda, e o outro celular a revela igual. O projeto não precisa guardar arquivo nenhum na nuvem.
 
 **Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
+
+**Versão nova sem loja.** `scripts/lancar.sh` compila, assina e publica um release aqui no GitHub, com o APK e um `versao.json`. O app olha esse arquivo de tempos em tempos, baixa a versão nova e, do Android 12 em diante, se troca sozinho quando ninguém o está usando. O número da versão é a quantidade de commits, então não há como esquecer de aumentá-lo.
+
+**O APK é público, o servidor não.** Qualquer pessoa pode baixar o app do casal, mas as Functions só atendem as contas de uma lista que não está no repositório. As regras do Firestore fecham o resto: cada documento é só dos dois membros daquele casal.
 
 **Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender (`arte/objetos/render.py` e `arte/cenarios/render.py`), sem arquivo de modelo no repositório. Os comandos que refazem cada imagem estão em [arte/CONTRATO.md](arte/CONTRATO.md).
 
@@ -86,9 +92,11 @@ app/                     o app, um pacote por assunto
   pedidos, nosso, humor, datas, afazeres, mercado, loja
   tela                   tema, entrada, navegação e as peças que todas as telas usam
   ajustes                nome, cores, widgets, avisos e sons
+  versao                 procura, baixa e instala a versão nova
   nuvem                  a conversa com o Firebase: sessão, leituras e chamadas
 functions/               Cloud Functions em TypeScript: `index.ts` publica, o arquivo ao lado tem a regra e recebe o banco
 arte/                    scripts que geram tudo o que é imagem e som
+scripts/                 publicar uma versão
 firestore.rules          quem lê e escreve o quê
 ```
 
