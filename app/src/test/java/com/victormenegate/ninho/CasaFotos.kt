@@ -1,5 +1,7 @@
 package com.victormenegate.ninho
 
+import android.app.Application
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -27,6 +30,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.core.content.edit
+import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.Traco
@@ -178,18 +183,30 @@ class CasaFotos : Fotos() {
         assertEquals(listOf(Acao.CARINHO), cuidados)
     }
 
-    /** Sobre branco, como na folha de verdade. */
-    @Test fun brincar() = foto("casa-brincar") {
-        Box(Modifier.background(Color.White)) {
-            ConteudoDaFolha("Brincar") {
-                Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
+    /** Sobre branco, como na folha de verdade. Cada jogo com as estrelas do recorde dele; a dança, com as do melhor dos dois ritmos. */
+    @Test fun brincar() {
+        recordes("bolinha" to 30, "petiscos" to 95, "bolhas" to 20, "copinhos" to 3, "danca" to 80, "danca-agitada" to 270, "show" to 50)
+        foto("casa-brincar") {
+            Box(Modifier.background(Color.White)) {
+                ConteudoDaFolha("Brincar") {
+                    Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
+                }
             }
         }
+        for ((jogo, quantas) in listOf("Bolinha" to 3, "Petiscos" to 2, "Bolhas" to 1, "Copinhos" to 1, "Dança" to 3, "Truques" to 2, "Cabo de guerra" to 0)) {
+            tela.onNodeWithContentDescription(jogo).assertContentDescriptionContains("$quantas de 3 estrelas")
+        }
     }
+
+    private fun recordes(vararg quais: Pair<String, Int>) =
+        ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("brincar", Context.MODE_PRIVATE).edit(commit = true) {
+            for ((jogo, pontos) in quais) putInt("recorde-$jogo", pontos)
+        }
 
     /** Num celular baixo as dez cabem sem rolar, e o tesouro já achado para de chamar. */
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun brincarBaixo() {
+        recordes("petiscos" to 200, "esconde" to 50, "show" to 120)
         foto("casa-brincar-baixa", Paleta.ROXO) {
             // O que a folha perde para a barra de status e a alça.
             Box(Modifier.padding(top = 72.dp).background(Color.White)) {

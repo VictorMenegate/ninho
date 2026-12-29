@@ -187,6 +187,13 @@ internal fun lembrarRecorde(nome: String): Recorde {
     return remember(nome) { Recorde(guardado.getInt("recorde-$nome", 0)) { guardado.edit { putInt("recorde-$nome", it) } } }
 }
 
+/** Quantas estrelas vale o melhor que a pessoa já fez, neste celular, em cada jogo. Quem nunca pontuou não tem nenhuma. */
+@Composable
+internal fun lembrarEstrelas(): (jogo: String) -> Int {
+    val guardado = lembrarGuardado()
+    return { jogo -> guardado.getInt("recorde-$jogo", 0).let { if (it == 0) 0 else METAS.getValue(jogo).estrelas(it) } }
+}
+
 /** O que as brincadeiras têm em volta: prêmio, poeira e a espera. */
 internal class Patio(val festa: Festa, private val tarefa: Tarefa) {
     val soltas = Particulas()

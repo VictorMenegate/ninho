@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,6 +61,8 @@ import com.victormenegate.ninho.filhote.Acao
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Necessidade
+import com.victormenegate.ninho.filhote.brincar.estrela
+import com.victormenegate.ninho.filhote.brincar.lembrarEstrelas
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -166,20 +169,21 @@ fun LinhaDeAcoes(aoBrincar: () -> Unit, aoAbrirLoja: () -> Unit, modifier: Modif
     }
 }
 
-private class Brincadeira(val rota: Rota, val nome: String, val figura: Int, val acao: Acao)
+/** [jogos] são os nomes dos recordes dela: a dança tem dois, e o banho, nenhum. */
+private class Brincadeira(val rota: Rota, val nome: String, val figura: Int, val acao: Acao, vararg val jogos: String)
 
 private val TESOURO = Brincadeira(Rota.TESOURO, "Tesouro do dia", R.drawable.obj_bau, Acao.TESOURO)
 
 private val BRINCADEIRAS = listOf(
-    Brincadeira(Rota.BOLINHA, "Bolinha", R.drawable.obj_bolinha, Acao.BOLINHA),
-    Brincadeira(Rota.ESCONDE, "Esconde-esconde", R.drawable.obj_esconde, Acao.ESCONDE),
-    Brincadeira(Rota.PETISCOS, "Petiscos", R.drawable.obj_biscoito, Acao.PETISCOS),
-    Brincadeira(Rota.BOLHAS, "Bolhas", R.drawable.obj_bolha, Acao.BOLHAS),
-    Brincadeira(Rota.COPINHOS, "Copinhos", R.drawable.obj_copo, Acao.COPINHOS),
-    Brincadeira(Rota.DANCA, "Dança", R.drawable.obj_nota, Acao.DANCA),
-    Brincadeira(Rota.CABO, "Cabo de guerra", R.drawable.obj_corda, Acao.CABO),
-    Brincadeira(Rota.PASSEIO, "Passeio", R.drawable.obj_coleira, Acao.PASSEIO),
-    Brincadeira(Rota.TRUQUES, "Truques", R.drawable.obj_estrela, Acao.TRUQUE),
+    Brincadeira(Rota.BOLINHA, "Bolinha", R.drawable.obj_bolinha, Acao.BOLINHA, "bolinha"),
+    Brincadeira(Rota.ESCONDE, "Esconde-esconde", R.drawable.obj_esconde, Acao.ESCONDE, "esconde"),
+    Brincadeira(Rota.PETISCOS, "Petiscos", R.drawable.obj_biscoito, Acao.PETISCOS, "petiscos"),
+    Brincadeira(Rota.BOLHAS, "Bolhas", R.drawable.obj_bolha, Acao.BOLHAS, "bolhas"),
+    Brincadeira(Rota.COPINHOS, "Copinhos", R.drawable.obj_copo, Acao.COPINHOS, "copinhos"),
+    Brincadeira(Rota.DANCA, "Dança", R.drawable.obj_nota, Acao.DANCA, "danca", "danca-agitada"),
+    Brincadeira(Rota.CABO, "Cabo de guerra", R.drawable.obj_corda, Acao.CABO, "cabo"),
+    Brincadeira(Rota.PASSEIO, "Passeio", R.drawable.obj_coleira, Acao.PASSEIO, "passeio"),
+    Brincadeira(Rota.TRUQUES, "Truques", R.drawable.obj_estrela, Acao.TRUQUE, "show"),
 )
 
 /** As que dão ossinho, com o banho, que também dá. Treinar truque só ensina. */
@@ -200,13 +204,19 @@ fun Brincadeiras(
 ) = BoxWithConstraints {
     // Em tela baixa as quatro linhas cabem sem rolar.
     val figura = if (maxHeight < 560.dp) 50.dp else 66.dp
+    val estrelas = lembrarEstrelas()
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CartaoDoTesouro(temTesouro, figura) { abrir(TESOURO.rota) }
         for (linha in (if (paraGanhar) AS_QUE_PAGAM else BRINCADEIRAS).chunked(3)) Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            for (b in linha) CartaoDeBrincar(b, filhote, contrato, agora, figura, Modifier.weight(1f).fillMaxHeight()) { abrir(b.rota) }
+            for (b in linha) CartaoDeBrincar(
+                b, filhote, contrato, agora, figura,
+                // Quem veio buscar ossinho quer saber dele, e não do recorde.
+                estrelas = if (paraGanhar) null else b.jogos.maxOf(estrelas),
+                Modifier.weight(1f).fillMaxHeight(),
+            ) { abrir(b.rota) }
         }
     }
 }
@@ -234,7 +244,7 @@ private fun CartaoDoTesouro(temTesouro: Boolean, figura: Dp, aoTocar: () -> Unit
 }
 
 @Composable
-private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, agora: Long, figura: Dp, modifier: Modifier, aoTocar: () -> Unit) =
+private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, agora: Long, figura: Dp, estrelas: Int?, modifier: Modifier, aoTocar: () -> Unit) =
     Tecla(aoTocar, modifier.semantics { contentDescription = b.nome }, Tom(paleta.fundo, paleta.macio, paleta.tinta)) {
         Column(
             Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -243,7 +253,10 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
         ) {
             // A corda é fina e deitada: inclinada e maior, enche o cartão como as outras.
             val ajuste = if (b.acao == Acao.CABO) Modifier.graphicsLayer { rotationZ = -34f; scaleX = 1.3f; scaleY = 1.3f } else Modifier
-            Image(pintura(b.figura), null, Modifier.size(figura).then(ajuste))
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                Image(pintura(b.figura), null, Modifier.size(figura).then(ajuste))
+                if (estrelas != null) EstrelasEmPe(estrelas, Modifier.align(Alignment.CenterEnd))
+            }
             val letra = MaterialTheme.typography.labelMedium
             Text(b.nome, style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize), maxLines = 1, softWrap = false)
             val falta = filhote.esperaMs(b.acao, contrato, agora)
@@ -255,6 +268,17 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
             }
         }
     }
+
+/** As três do jogo, de baixo para cima, no lugar que sobra ao lado da figura: assim a folha não cresce. */
+@Composable
+private fun EstrelasEmPe(ganhas: Int, modifier: Modifier) {
+    val apagada = paleta.macio
+    Spacer(
+        modifier.size(15.dp, 46.dp).semantics { contentDescription = "$ganhas de 3 estrelas" }.drawBehind {
+            repeat(3) { i -> estrela(Offset(size.width / 2, size.height * (5 - 2 * i) / 6), size.width * .4f, if (i < ganhas) Mel.face else apagada) }
+        },
+    )
+}
 
 @Composable
 private fun Rodape(texto: String, figura: Int? = null, forca: Float = 1f) = Row(

@@ -59,7 +59,7 @@ internal fun Estrelas(cheias: Int, total: Int, lado: Dp, apagada: Color = paleta
     }
 }
 
-private fun DrawScope.estrela(meio: Offset, raio: Float, cor: Color) {
+internal fun DrawScope.estrela(meio: Offset, raio: Float, cor: Color) {
     val caminho = Path().apply {
         repeat(10) { i ->
             val a = i * PI.toFloat() / 5 - PI.toFloat() / 2
