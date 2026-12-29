@@ -8,10 +8,10 @@ import kotlin.math.max
  */
 
 /** Uma volta inteira no lugar, para a direita dele. */
-private val NUMA_VOLTA = arrayOf(Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.FRENTE)
+internal val NUMA_VOLTA = arrayOf(Corpo.FRENTE, Corpo.PERFIL, Corpo.COSTAS, Corpo.PERFIL, Corpo.FRENTE)
 
 /** O corpo certo para ele virado [graus]; [empe] vai de 0, sentado, a 1. */
-private fun Pose.darAVolta(corpo: Corpo, graus: Float, empe: Float) =
+internal fun Pose.darAVolta(corpo: Corpo, graus: Float, empe: Float) =
     girar(corpo, graus, graus - quarto(graus) * 90, quarto(graus) % 4 == 3, empe)
 
 // ---- nível novo ----
@@ -143,7 +143,7 @@ internal val desfilar = Encenacao(DESFILE, false, corpoNoDesfile, parada = 1.16f
 }
 
 /** Só o da direita do desenho. */
-private fun Pose.piscarUmOlho(quanto: Float) {
+internal fun Pose.piscarUmOlho(quanto: Float) {
     if (quanto <= 0) return
     if (quanto <= .5f) {
         this["aberto_d"].sy *= 1 - quanto

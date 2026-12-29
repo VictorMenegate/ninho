@@ -22,7 +22,6 @@ import com.victormenegate.ninho.filhote.brincar.BolinhaConteudo
 import com.victormenegate.ninho.filhote.brincar.LANCAMENTOS
 import com.victormenegate.ninho.filhote.brincar.Recorde
 import com.victormenegate.ninho.filhote.brincar.fujao
-import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import kotlinx.coroutines.delay
@@ -140,32 +139,35 @@ class BolinhaFotos : Fotos() {
         assertTrue(aVista("0 pontos, 0 de 5 bolinhas"))
     }
 
-    @Test fun esperando() {
-        foto("bolinha-espera-roxo", Paleta.ROXO) {
-            Bolinha(filhote.copy(ultimas = mapOf("bolinha" to agora - 120_000), tem = setOf("sala")), beto) { cuidados++; throw FalhaDeRegra("muito-cedo") }
+    @Test fun `quem ja ganhou hoje brinca igual, e o ossinho fica para amanha`() {
+        foto("bolinha-amanha-roxo", Paleta.ROXO) {
+            Bolinha(filhote.copy(tem = setOf("sala")).jaGanhou(beto, agora, "bolinha"), beto) { cuidados++; Premio(0, 0, false, false) }
         }
         partida()
         assertEquals(1, cuidados)
-        tela.onNodeWithText("Ossinho em 8\u00A0min").assertExists()
+        tela.onNodeWithText("Ossinho amanhã").assertExists()
         tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
     }
 
-    @Test fun `na espera, brincar sem internet nao da aviso`() {
-        montar { Bolinha(filhote.copy(ultimas = mapOf("bolinha" to agora - 120_000))) { cuidados++; error("sem internet") } }
+    @Test fun `o que o outro ganhou hoje nao tira o meu`() {
+        montar { Bolinha(filhote.jaGanhou(beto, agora, "bolinha")) }
+        passar(800)
+        tela.onNodeWithText("Ossinho amanhã").assertDoesNotExist()
+    }
+
+    @Test fun `depois do premio, brincar sem internet nao da aviso`() {
+        montar { Bolinha(filhote.jaGanhou(ana, agora, "bolinha")) { cuidados++; error("sem internet") } }
         passar(800)
         partida()
         assertEquals(1, cuidados)
-        tela.onNodeWithText("Ossinho em 8\u00A0min").assertExists()
+        tela.onNodeWithText("Ossinho amanhã").assertExists()
         tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
     }
 
-    /** Quinze minutos atrasado, o celular acha que falta muito; o servidor já dá. */
-    @Test fun `o relogio errado do celular nao esconde o premio`() {
-        montar { Bolinha(filhote.copy(ultimas = mapOf("bolinha" to agora + 4 * 60_000))) }
+    @Test fun `o que rendeu ontem nao conta hoje`() {
+        montar { Bolinha(filhote.jaGanhou(ana, agora - 86_400_000, "bolinha")) }
         passar(800)
-        partida()
-        assertEquals(1, cuidados)
-        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
+        tela.onNodeWithText("Ossinho amanhã").assertDoesNotExist()
     }
 
     @Test fun `sem internet no fim o premio espera, mesmo jogando de novo`() {

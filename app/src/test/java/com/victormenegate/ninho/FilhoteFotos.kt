@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
+import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.encenar
@@ -37,13 +38,16 @@ class FilhoteFotos {
 
     @Test fun animacoes() = Animacao.entries.chunked(5).forEachIndexed { i, grupo -> folha("animacoes-${i + 1}", grupo.map(::tira)) }
 
+    /** Cada roupa da loja, nele de frente e em cada corpo: é aqui que se vê se uma nova caiu bem. */
     @Test fun roupas() {
-        val itens = listOf("flor", "laco", "festa", "gorro", "coroa").map { Lugar.CABECA to it } + (Lugar.ROSTO to "oculos") +
-            listOf("bandana-azul", "bandana-roxa", "gravata", "cachecol").map { Lugar.PESCOCO to it }
-        folha("roupas", itens.chunked(5).map { l -> l.map { retratoDoFilhote(app, Animacao.PARADO, mapOf(it), 360) } })
+        val itens = Contrato.de(app).itens.mapNotNull { i -> i.lugar?.let { it to i.id } }
+        folha("roupas", itens.chunked(6).map { l -> l.map { retratoDoFilhote(app, Animacao.PARADO, mapOf(it), 300) } })
+        val corpos = listOf(Animacao.CORRENDO, Animacao.DORMINDO, Animacao.VINDO, Animacao.INDO, Animacao.FAREJANDO, Animacao.ROLAR).map { it to if (it == Animacao.ROLAR) .5f else 0f }
+        itens.chunked(8).forEachIndexed { i, grupo ->
+            folha("roupas-corpos-${i + 1}", grupo.map { r -> corpos.map { (a, t) -> retratoDoFilhote(app, a, mapOf(r), 220, t) } })
+        }
         val tudo = mapOf(Lugar.CABECA to "gorro", Lugar.ROSTO to "oculos", Lugar.PESCOCO to "cachecol")
         folha("vestido", listOf(listOf(Animacao.CORRENDO, Animacao.DORMINDO, Animacao.PUXAR, Animacao.INDO, Animacao.VINDO).map { retratoDoFilhote(app, it, tudo, 360) }))
-        folha("de-costas", itens.chunked(5).map { l -> l.map { retratoDoFilhote(app, Animacao.INDO, mapOf(it), 360) } })
         folha("segurando", listOf(listOf(Animacao.CORRENDO, Animacao.PARADO, Animacao.PUXAR, Animacao.VINDO).map { retratoDoFilhote(app, it, emptyMap(), 360, .1f, "bolinha") }))
     }
 

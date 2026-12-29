@@ -60,6 +60,7 @@ import com.victormenegate.ninho.filhote.brincar.TelaPetiscos
 import com.victormenegate.ninho.filhote.brincar.TelaTesouro
 import com.victormenegate.ninho.filhote.brincar.TelaTruques
 import com.victormenegate.ninho.filhote.casa.TelaCasa
+import com.victormenegate.ninho.filhote.ninho.TelaNinho
 import com.victormenegate.ninho.foto.TelaFoto
 import com.victormenegate.ninho.humor.TelaHumor
 import com.victormenegate.ninho.humor.lembrarHoje
@@ -182,6 +183,7 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.NOSSO -> TelaNosso(s, nav)
     Rota.HUMOR -> TelaHumor(s, nav)
     Rota.LOJA -> TelaLoja(s, nav)
+    Rota.NINHO -> TelaNinho(s, nav)
     Rota.RECADO -> TelaRecado(s, nav)
     Rota.AJUSTES -> TelaAjustes(s, nav)
     Rota.COMER -> TelaComer(s, nav)
@@ -204,7 +206,7 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
 
 /** A música é dele: toca em casa, na loja e nos jogos. Onde se escreve, se desenha ou se lê, silêncio. */
 internal fun musicaDe(rota: Rota): Faixa? = when (rota) {
-    Rota.CASA, Rota.LOJA, Rota.ALBUM, Rota.AJUSTES, Rota.COMER, Rota.BANHO -> Faixa.CASA
+    Rota.CASA, Rota.LOJA, Rota.NINHO, Rota.ALBUM, Rota.AJUSTES, Rota.COMER, Rota.BANHO -> Faixa.CASA
     Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO, Rota.PETISCOS, Rota.COPINHOS, Rota.BOLHAS, Rota.SORTEIO ->
         Faixa.BRINCAR
     Rota.PASSEIO -> Faixa.PASSEIO

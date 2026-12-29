@@ -92,7 +92,6 @@ import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
-import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Mel
@@ -121,6 +120,7 @@ fun TelaPasseio(s: Sessao.Juntos, nav: Navegador) {
     var semente by remember { mutableIntStateOf(Random.nextInt()) }
     val camadas by produceState<Camadas?>(null) { value = withContext(Dispatchers.Default) { Camadas(contexto) } }
     val recorde = lembrarRecorde("passeio")
+    val agora = lembrarAgora()
     ComFilhote(s) { ele, contrato ->
         val mundo = camadas ?: return@ComFilhote Spacer(Modifier.fillMaxSize().background(CEU))
         key(semente) {
@@ -130,6 +130,7 @@ fun TelaPasseio(s: Sessao.Juntos, nav: Navegador) {
                 voltar = nav::voltar,
                 outraVez = { semente = Random.nextInt() },
                 recorde = recorde,
+                rende = ele.sobram(Acao.PASSEIO, s.uid, contrato, s.diaEm(agora)) > 0,
             )
         }
     }
@@ -151,7 +152,11 @@ internal fun PasseioConteudo(
     voltar: () -> Unit,
     outraVez: () -> Unit,
     recorde: Recorde = remember { Recorde(0) {} },
+    /** Se este ainda dá prêmio: é um por dia. */
+    rende: Boolean = true,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // O prêmio deste mesmo passeio muda a conta antes de a resposta chegar.
+    val rendia = remember(semente) { rende }
     val trilha = remember(semente) { gerarTrilha(semente) }
     var estado by remember { mutableStateOf(Caminhada()) }
     var saiu by remember { mutableStateOf(false) }
@@ -283,9 +288,9 @@ internal fun PasseioConteudo(
         }
     }
 
-    AnimatedVisibility(!saiu, enter = fadeIn(), exit = fadeOut(tween(120))) { AntesDeSair(filhote, contrato) { saiu = true } }
+    AnimatedVisibility(!saiu, enter = fadeIn(), exit = fadeOut(tween(120))) { AntesDeSair(rendia) { saiu = true } }
     // Em tela baixa o cartão encolhe para não cobrir o filhote.
-    Chegada(filhote, contrato, trilha, if (chegou) estado else null, bateu, recorde.valor, maxHeight < 720.dp, cuidar, voltar, outraVez)
+    Chegada(filhote, contrato, trilha, if (chegou) estado else null, bateu, recorde.valor, maxHeight < 720.dp, rendia, cuidar, voltar, outraVez)
 }
 
 /** O que cada achado faz na tela: [onde] ele está e em que ponto estão as patas do filhote. */
@@ -472,7 +477,7 @@ private fun DrawScope.ima(c: Caminhada, dele: Offset, osso: Painter) {
 }
 
 @Composable
-private fun AntesDeSair(filhote: Filhote, contrato: Contrato, sair: () -> Unit) = Box(Modifier.fillMaxSize()) {
+private fun AntesDeSair(rende: Boolean, sair: () -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.align(Alignment.Center).padding(bottom = 90.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -483,8 +488,7 @@ private fun AntesDeSair(filhote: Filhote, contrato: Contrato, sair: () -> Unit) 
             style = MaterialTheme.typography.headlineSmall, color = paleta.tinta,
         )
         Etiqueta("Segure: mais alto", cor = Color.White, icone = R.drawable.obj_estrela)
-        val espera = filhote.esperaMs(Acao.PASSEIO, contrato, remember { System.currentTimeMillis() })
-        if (espera > 0) Etiqueta("Prêmio em ${minutos(espera)}", icone = R.drawable.obj_ossinho)
+        if (!rende) PremioAmanha()
     }
     BotaoGordo(
         "Vamos!", sair, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).widthIn(min = 220.dp),
@@ -492,20 +496,22 @@ private fun AntesDeSair(filhote: Filhote, contrato: Contrato, sair: () -> Unit) 
     )
 }
 
+@Composable
+private fun PremioAmanha() = Etiqueta("Prêmio amanhã", cor = Color.White, icone = R.drawable.obj_ossinho)
+
 /** O que ele trouxe, o prêmio e o que fazer agora. [fim] é nulo enquanto ele anda. */
 @Composable
 private fun BoxScope.Chegada(
-    filhote: Filhote, contrato: Contrato, trilha: Trilha, fim: Caminhada?, bateu: Boolean, recorde: Int, baixa: Boolean,
+    filhote: Filhote, contrato: Contrato, trilha: Trilha, fim: Caminhada?, bateu: Boolean, recorde: Int, baixa: Boolean, rende: Boolean,
     cuidar: suspend () -> Premio, voltar: () -> Unit, outraVez: () -> Unit,
 ) {
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
     var premio by remember { mutableStateOf<Premio?>(null) }
-    var semPremio by remember { mutableStateOf(false) }
     // Só é lido na hora de comemorar.
     val saida = remember { arrayOf(Offset.Unspecified) }
     val nivel by rememberUpdatedState(filhote.nivel(contrato))
-    fun receber() = tarefa.fazer({ semPremio = it == "muito-cedo"; null }) {
+    fun receber() = tarefa.fazer {
         // O de agora, e não o da saída: o outro pode ter subido o nível no meio do passeio.
         val nivelAntes = nivel
         val p = cuidar()
@@ -564,11 +570,12 @@ private fun BoxScope.Chegada(
                 // Com a letra do aparelho grande, o recorde desce uma linha em vez de perder o número.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when {
+                        // Quem sabe se hoje já rendeu é o servidor. E quem já ganhou não precisa saber que faltou internet.
+                        p != null && p.ossinhos == 0 || !rende -> PremioAmanha()
                         p != null -> {
                             Etiqueta("+${p.ossinhos}", Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS), Color.White, icone = R.drawable.obj_ossinho)
                             Etiqueta("+${p.xp}", Modifier.alvoDaFesta(festa, AlvoDaFesta.NIVEL), Color.White, icone = R.drawable.obj_estrela)
                         }
-                        semPremio -> Etiqueta("Prêmio já pego", cor = Color.White)
                         tarefa.erro != null -> BotaoTexto("Pegar prêmio", ::receber)
                         else -> CircularProgressIndicator(Modifier.size(24.dp))
                     }

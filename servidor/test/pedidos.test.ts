@@ -46,7 +46,7 @@ describe('pedidos', () => {
       de: 'ana',
       para: 'beto',
       titulo: 'Buscar o bolo',
-      ossinhos: 10,
+      ossinhos: 6,
       estado: 'aberto',
       feitoEm: null,
       confirmadoEm: null,
@@ -65,14 +65,14 @@ describe('pedidos', () => {
       confirmarPedido(db, ana, p.id, true, avisar),
     ]);
     expect(duas.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 6 });
     expect((await p.ref.get()).get('estado')).toBe('confirmado');
     expect((await p.ref.get()).get('confirmadoEm')).not.toBeNull();
 
     expect(avisos.map(([autor, a]) => [autor, 'titulo' in a && a.titulo])).toEqual([
       ['ana', 'Ana pediu uma coisa'],
       ['beto', 'Beto fez! Confira'],
-      ['ana', 'Você ganhou 10 ossinhos'],
+      ['ana', 'Você ganhou 6 ossinhos'],
     ]);
   });
 
@@ -82,7 +82,7 @@ describe('pedidos', () => {
     expect(duas.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     await expect(fazerPedido(db, beto, p.id, avisar)).rejects.toThrow('ja-foi');
     await expect(confirmarPedido(db, ana, p.id, true, avisar)).rejects.toThrow('ja-foi');
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
     const depois = await p.ref.get();
     expect(depois.get('estado')).toBe('confirmado');
     expect(depois.get('feitoEm')).not.toBeNull();
@@ -105,11 +105,11 @@ describe('pedidos', () => {
     expect(await ossinhos()).toEqual({ ana: 0, beto: 0 });
     // Voltou para o Beto, e daqui em diante vale a regra nova.
     await fazerPedido(db, beto, p.id, avisar);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
 
     await p.ref.update({ estado: 'feito' });
     await confirmarPedido(db, ana, p.id, true, avisar);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 6 });
   });
 
   it('a chamada repetida com o mesmo id não pede nem avisa de novo', async () => {
@@ -177,16 +177,16 @@ describe('pedido que se repete', () => {
       de: 'ana',
       para: 'beto',
       titulo: 'Molhar as plantas',
-      ossinhos: 5,
+      ossinhos: 3,
       repete: 'dia',
       feitoEm: null,
       confirmadoEm: null,
     });
 
     await expect(fazerPedido(db, beto, amanha!.id, avisar, em('2026-12-28', '23:59'))).rejects.toThrow('ainda-nao');
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
     await fazerPedido(db, beto, amanha!.id, avisar, em('2026-12-29', '00:00'));
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 6 });
     expect((await dias()).at(-1)).toEqual(['aberto', '2026-12-30']);
   });
 
@@ -202,7 +202,7 @@ describe('pedido que se repete', () => {
     await pedir('pequeno', 'dia');
     await fazerPedido(db, beto, 'p', avisar, em('2026-12-31'));
     expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2027-01-01']]);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
   });
 
   it('o de toda semana continua no mesmo dia da semana', async () => {
@@ -228,7 +228,7 @@ describe('pedido que se repete', () => {
     // Conferido dias depois, o de amanhã já pode ser feito.
     await confirmarPedido(db, ana, 'p', true, avisar);
     expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-30']]);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 6 });
   });
 
   it('a chamada dupla não paga nem cria dois', async () => {
@@ -236,14 +236,14 @@ describe('pedido que se repete', () => {
     const fez = await Promise.allSettled([1, 2].map(() => fazerPedido(db, beto, 'p', avisar, segunda)));
     expect(fez.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-29']]);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
 
     await criarPedido(db, ana, 'g', 'Lavar o carro', 'grande', avisar, 'semana', segunda);
     await fazerPedido(db, beto, 'g', avisar, segunda);
     const conferiu = await Promise.allSettled([1, 2].map(() => confirmarPedido(db, ana, 'g', true, avisar)));
     expect(conferiu.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect((await abertos()).map((p) => p.get('titulo')).sort()).toEqual(['Lavar o carro', 'Molhar as plantas']);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 25 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 15 });
   });
 
   it('qualquer um dos dois para: o de agora fica, sem próximo', async () => {
@@ -254,7 +254,7 @@ describe('pedido que se repete', () => {
     await expect(pararRepeticao(db, ana, 'p', avisar, segunda)).rejects.toThrow('ja-foi');
     await fazerPedido(db, beto, 'p', avisar, segunda);
     expect(await dias()).toEqual([['confirmado', '2026-12-28']]);
-    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 3 });
   });
 
   it('parado antes do dia, o próximo some; parado enquanto alguém confere, não vem outro', async () => {

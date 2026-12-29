@@ -20,10 +20,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
+import androidx.core.graphics.withTranslation
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
-import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
+import com.victormenegate.ninho.filhote.arte.recorteDoFilhote
+import com.victormenegate.ninho.filhote.ninho.Lar
+import com.victormenegate.ninho.filhote.ninho.abrirLar
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.pecas.figuraDe
@@ -116,22 +121,37 @@ private fun Bitmap.lustrar() = Canvas(this).drawPaint(
 private fun Canvas.imprimir(contexto: Context, arte: Arte, lado: Float) = when (arte) {
     is Arte.Objeto -> objeto(contexto, arte, lado)
     is Arte.Pose -> drawBitmap(
-        retratoDoFilhote(contexto, arte.animacao, arte.vestindo, (lado * 1.4f).roundToInt(), arte.t, arte.segurando).noMeio(),
+        recorteDoFilhote(contexto, arte.animacao, arte.vestindo, (lado * 1.4f).roundToInt(), arte.t, arte.segurando).noMeio(),
         null, RectF(0f, 0f, lado, lado), Paint(Paint.FILTER_BITMAP_FLAG),
     )
-    is Arte.Lugarzinho -> lugarzinho(contexto, arte.cenario, lado)
+    is Arte.Lugarzinho -> lugarzinho(contexto, arte.lar, lado)
+    is Arte.Estrelada -> estrelada(contexto, arte.arte, lado)
 }
 
-/** Corta a sobra em volta dele: deitado, ele ficaria pequeno e no pé da figurinha. */
+/** Onde cai cada estrela, o lado dela e o quanto ela se inclina: em arco, com a do meio maior e na frente. */
+private val ESTRELAS = listOf(floatArrayOf(.19f, .77f, .34f, -14f), floatArrayOf(.81f, .77f, .34f, 14f), floatArrayOf(.5f, .82f, .42f, 0f))
+
+private fun Canvas.estrelada(contexto: Context, arte: Arte, lado: Float) {
+    withTranslation(lado * .11f, 0f) { imprimir(contexto, arte, lado * .78f) }
+    val estrela = BitmapFactory.decodeResource(contexto.resources, R.drawable.obj_estrela, BitmapFactory.Options().apply { inScaled = false; inSampleSize = 2 })
+    val tinta = Paint(Paint.FILTER_BITMAP_FLAG)
+    val borda = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(android.graphics.Color.WHITE, PorterDuff.Mode.SRC_IN) }
+    for ((x, y, tamanho, graus) in ESTRELAS) withRotation(graus, x * lado, y * lado) {
+        val meia = tamanho * lado / 2
+        fun em(dx: Float, dy: Float) = RectF(x * lado - meia + dx, y * lado - meia + dy, x * lado + meia + dx, y * lado + meia + dy)
+        // Amarelo sobre amarelo sumiria.
+        repeat(16) {
+            val a = it * 2 * PI / 16
+            drawBitmap(estrela, null, em((lado * .022f * cos(a)).toFloat(), (lado * .022f * sin(a)).toFloat()), borda)
+        }
+        drawBitmap(estrela, null, em(0f, 0f), tinta)
+    }
+}
+
+/** No meio de um quadrado: esticado até os lados, ele sairia torto. */
 private fun Bitmap.noMeio(): Bitmap {
-    val pontos = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
-    val area = Rect()
-    for (y in 0 until height) for (x in 0 until width) if (pontos[y * width + x] ushr 24 > 40) area.union(x, y, x + 1, y + 1)
-    if (area.isEmpty) return this
-    val maior = maxOf(area.width(), area.height())
-    val saida = createBitmap(maior, maior)
-    Canvas(saida).drawBitmap(this, (maior - area.width()) / 2f - area.left, (maior - area.height()) / 2f - area.top, null)
-    return saida
+    val maior = maxOf(width, height)
+    return createBitmap(maior, maior).also { Canvas(it).drawBitmap(this, (maior - width) / 2f, (maior - height) / 2f, null) }
 }
 
 private fun Canvas.objeto(contexto: Context, arte: Arte.Objeto, lado: Float) {
@@ -142,7 +162,7 @@ private fun Canvas.objeto(contexto: Context, arte: Arte.Objeto, lado: Float) {
         typeface = ResourcesCompat.getFont(contexto, R.font.baloo2)
         fontVariationSettings = "'wght' 800"
         textAlign = Paint.Align.CENTER
-        textSize = lado * if (arte.selo) .24f else if (numero.length > 1) .32f else .38f
+        textSize = lado * if (arte.selo) (if (numero.length > 2) .17f else .24f) else if (numero.length > 1) .32f else .38f
         color = Mel.texto.toArgb()
     }
     val x = lado * if (arte.selo) .78f else .5f
@@ -158,17 +178,16 @@ private fun Canvas.objeto(contexto: Context, arte: Arte.Objeto, lado: Float) {
     drawText(numero, x, y - caixa.exactCenterY(), letra)
 }
 
-private fun Canvas.lugarzinho(contexto: Context, cenario: String, lado: Float) {
-    val fundo = BitmapFactory.decodeResource(
-        contexto.resources, figuraDe(contexto, "cenario_$cenario"),
-        BitmapFactory.Options().apply { inScaled = false; inSampleSize = 2 },
-    )
+private fun Canvas.lugarzinho(contexto: Context, lar: Lar, lado: Float) {
+    val fundo = abrirLar(contexto, lar, amostra = 2)
     save()
     clipPath(Path().apply { addRoundRect(0f, 0f, lado, lado, lado * .24f, lado * .24f, Path.Direction.CW) })
     // Um quadrado da imagem com o chão a três quartos da altura.
     val topo = (fundo.height * .72f - fundo.width * .8f).roundToInt()
     drawBitmap(fundo, Rect(0, topo, fundo.width, topo + fundo.width), RectF(0f, 0f, lado, lado), Paint(Paint.FILTER_BITMAP_FLAG))
-    translate(lado * .2f, lado * .3f)
-    desenharFilhote(contexto, this, Animacao.FELIZ, emptyMap(), lado * .66f)
+    // No ninho quem se mostra é o que os dois fizeram: ele fica menor, e as peças aparecem em volta.
+    val dele = if (lar.mora == null) .66f else .42f
+    translate(lado * (.53f - dele / 2), lado * (.907f - dele * CHAO))
+    desenharFilhote(contexto, this, Animacao.FELIZ, emptyMap(), lado * dele)
     restore()
 }

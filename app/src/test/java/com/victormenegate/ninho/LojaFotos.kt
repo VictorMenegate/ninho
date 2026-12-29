@@ -28,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.Moldura
@@ -43,12 +44,12 @@ import com.victormenegate.ninho.recados.RecadoConteudo
 import com.victormenegate.ninho.recados.fechados
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
+import java.time.LocalDate
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
-import java.time.LocalDate
-import java.time.ZonedDateTime
 
 class LojaFotos : Fotos() {
     private val feitos = mutableListOf<String>()
@@ -142,7 +143,7 @@ class LojaFotos : Fotos() {
             Box(Modifier.background(Color.White)) {
                 ConteudoDaFolha("Ganhar mais") {
                     GanharMais(
-                        ana, filhote.copy(ultimas = mapOf("banho" to agora - 600_000, "bolinha" to agora - 240_000)),
+                        ana, filhote.jaGanhou(ana, agora, "banho", "bolinha"),
                         Contrato.de(LocalContext.current), agora, hoje, Pedido("p", "beto", "ana", "Lavar a louça", 10),
                     ) { abertas += it }
                 }
@@ -261,7 +262,7 @@ class LojaFotos : Fotos() {
     }
 
     private fun polaroide(legenda: String, pose: PoseDaFoto, moldura: Moldura, cor: Paleta) = Cena(
-        "praia", mapOf(Lugar.CABECA to "coroa"), pose, Enquadre(), moldura, legenda, hoje, cor, if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
+        Lar("praia"), mapOf(Lugar.CABECA to "coroa"), pose, Enquadre(), moldura, legenda, hoje, cor, if (cor == Paleta.AZUL) Paleta.ROXO else Paleta.AZUL,
     )
 
     @Test fun recadoComFoto() {

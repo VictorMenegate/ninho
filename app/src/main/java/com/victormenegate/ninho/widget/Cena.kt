@@ -19,7 +19,8 @@ import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.casa.HORIZONTE
 import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.pedido
-import com.victormenegate.ninho.tela.pecas.figuraDe
+import com.victormenegate.ninho.filhote.ninho.Lar
+import com.victormenegate.ninho.filhote.ninho.abrirLar
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -49,7 +50,7 @@ internal fun animacaoNoWidget(jeito: Jeito) = when (jeito) {
  */
 internal fun cena(
     contexto: Context,
-    cenario: String,
+    lar: Lar,
     animacao: Animacao,
     vestindo: Map<Lugar, String>,
     larguraDp: Float,
@@ -65,14 +66,7 @@ internal fun cena(
     val tela = Canvas(saida)
 
     val pe = altura - embaixo * k
-    val fundo = BitmapFactory.decodeResource(
-        contexto.resources,
-        figuraDe(contexto, "cenario_$cenario"),
-        BitmapFactory.Options().apply {
-            inScaled = false
-            inSampleSize = 2
-        },
-    )
+    val fundo = abrirLar(contexto, lar, amostra = 2)
     val horizonte = pe - 12 * k
     val escala = maxOf(
         largura / fundo.width.toFloat(),

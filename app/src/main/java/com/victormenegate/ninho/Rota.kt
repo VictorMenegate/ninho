@@ -18,6 +18,7 @@ enum class Rota(val id: String, val aba: Boolean = false) {
     DESENHO("desenho"),
     HUMOR("humor"),
     LOJA("loja"),
+    NINHO("ninho"),
     RECADO("recado"),
     AJUSTES("ajustes"),
     COMER("comer"),

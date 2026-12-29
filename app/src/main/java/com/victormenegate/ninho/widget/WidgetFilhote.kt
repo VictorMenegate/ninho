@@ -33,6 +33,7 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Jeito
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.casa.Ideia
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Papel
@@ -60,7 +61,7 @@ internal fun ConteudoFilhote(retrato: Retrato?, agora: Long) {
     val baixo = tamanho.height < 150.dp
     val botao = if (baixo) 40.dp else 48.dp
     val fundo = cena(
-        contexto, ele?.cenario ?: "sala", if (farejou) Animacao.FAREJANDO else animacaoNoWidget(jeito ?: Jeito.FELIZ), ele?.vestindo.orEmpty(),
+        contexto, ele?.lar ?: Lar("sala"), if (farejou) Animacao.FAREJANDO else animacaoNoWidget(jeito ?: Jeito.FELIZ), ele?.vestindo.orEmpty(),
         tamanho.width.value, tamanho.height.value,
         emCima = if (baixo) 6f else 14f,
         embaixo = botao.value + 14,

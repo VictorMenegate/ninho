@@ -1169,4 +1169,8 @@ fun encenar(a: Animacao): Encenacao = when (a) {
     Animacao.DESFILAR -> desfilar
     Animacao.BEIJO -> beijo
     Animacao.CHEGADA -> chegada
+    Animacao.REVERENCIA -> reverencia
+    Animacao.TOCA -> toca
+    Animacao.BAILAR -> bailar
+    Animacao.PASSARELA -> passarela
 }

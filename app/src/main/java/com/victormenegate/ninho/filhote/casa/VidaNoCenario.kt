@@ -38,22 +38,23 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/** O que se mexe em cada [cenario], ou em qualquer um numa semana de festa. Os que não estão aqui ficam parados. */
-internal enum class Vida(val cenario: String?, val pontos: Int, val cores: List<Color> = emptyList(), @param:DrawableRes val figura: Int? = null) {
-    PETALAS("cerejeiras", 10, listOf(Color(0xFFFFB3CF), Color(0xFFFFD3E3), Color(0xFFFF9FC2))),
-    FOLHAS("outono", 8, listOf(Color(0xFFD9483C), Color(0xFFFFC545), Color(0xFFA33350), Color(0xFFF58A2E))),
-    NEVE("neve", 14, listOf(Color.White)),
-    VAGALUMES("estrelas", 9, listOf(Color(0xFFFFF08A))),
-    LAMPADAS("parque", 12, listOf(Color(0xFFFFF3C2))),
-    FAISCAS("arraial", 10, listOf(Color(0xFFFFD36B), Color(0xFFFF9A4A))),
-    CHUVA("quarto", VIDRO.size, listOf(Color(0xFFBFDCFF))),
-    CADENTE("lua", 1, listOf(Color(0xFFFFF6D6))),
-    CONFETE(null, 14, listOf(Color(0xFFFF6B5E), Color(0xFFFFC23D), Color(0xFF2FB36A), Color(0xFF4C7DFF), Color(0xFFFF7FAE))),
-    CORACOES(null, 6, figura = R.drawable.obj_coracao),
-    BRASAS(null, 8, listOf(Color(0xFFFFC23D), Color(0xFFFF8A34))),
-    BALOES(null, 4, figura = R.drawable.obj_balao),
-    MORCEGOS(null, 3, figura = R.drawable.obj_morcego),
-    FOGOS(null, 3, listOf(Color(0xFFFF6B5E), Color(0xFFFFB21F), Color(0xFF4C7DFF))),
+/** O que se mexe em cada um dos [cenarios], ou em qualquer um numa semana de festa. Os que não estão aqui ficam parados. */
+internal enum class Vida(val cenarios: Set<String>, val pontos: Int, val cores: List<Color> = emptyList(), @param:DrawableRes val figura: Int? = null) {
+    PETALAS(setOf("cerejeiras"), 10, listOf(Color(0xFFFFB3CF), Color(0xFFFFD3E3), Color(0xFFFF9FC2))),
+    FOLHAS(setOf("outono"), 8, listOf(Color(0xFFD9483C), Color(0xFFFFC545), Color(0xFFA33350), Color(0xFFF58A2E))),
+    NEVE(setOf("neve"), 14, listOf(Color.White)),
+    VAGALUMES(setOf("estrelas", "ninho-noite"), 9, listOf(Color(0xFFFFF08A))),
+    LAMPADAS(setOf("parque"), 12, listOf(Color(0xFFFFF3C2))),
+    FAISCAS(setOf("arraial"), 10, listOf(Color(0xFFFFD36B), Color(0xFFFF9A4A))),
+    CHUVA(setOf("quarto"), VIDRO.size, listOf(Color(0xFFBFDCFF))),
+    CADENTE(setOf("lua"), 1, listOf(Color(0xFFFFF6D6))),
+    BORBOLETAS(setOf("ninho-jardim", "ninho-lago", "ninho-praca"), 3, listOf(Color(0xFF4C7DFF), Color(0xFF9A5CFF), Color(0xFFFFB21F))),
+    CONFETE(emptySet(), 14, listOf(Color(0xFFFF6B5E), Color(0xFFFFC23D), Color(0xFF2FB36A), Color(0xFF4C7DFF), Color(0xFFFF7FAE))),
+    CORACOES(emptySet(), 6, figura = R.drawable.obj_coracao),
+    BRASAS(emptySet(), 8, listOf(Color(0xFFFFC23D), Color(0xFFFF8A34))),
+    BALOES(emptySet(), 4, figura = R.drawable.obj_balao),
+    MORCEGOS(emptySet(), 3, figura = R.drawable.obj_morcego),
+    FOGOS(emptySet(), 3, listOf(Color(0xFFFF6B5E), Color(0xFFFFB21F), Color(0xFF4C7DFF))),
 }
 
 private val Epoca.vida: Vida
@@ -126,6 +127,13 @@ internal fun Vida.ponto(i: Int, t: Float): Ponto = when (this) {
         val lado = sorte(i + floor(passo).toInt() * 17, 3) - .5f
         Ponto(.176f + lado * (.06f + .15f * k) + .01f * sin(k * 14 + i), .6f - .2f * k, .0055f * (1 - .5f * k), alfa = beiras(k) * (1 - k * .6f))
     }
+    // Passeiam dos lados, acima das peças, e batem as asas depressa e às vezes param de bater.
+    Vida.BORBOLETAS -> {
+        val a = t * (.32f + .1f * sorte(i, 1)) + i * 2.1f
+        val (x, y) = listOf(.16f to .46f, .82f to .42f, .2f to .6f)[i]
+        val pousa = (sin(t * .7f + i * 2) * 1.6f).coerceIn(0f, 1f)
+        Ponto(x + .07f * sin(a) + .012f * sin(t * 2.3f + i), y + .03f * sin(a * 1.6f + i) + .006f * sin(t * 5 + i), .021f, 16 * sin(a * 1.6f + 1), aberto = .25f + .75f * abs(sin(t * (3 + 6 * pousa) + i)))
+    }
     // Atravessam o alto batendo as asas, uns para cada lado.
     Vida.MORCEGOS -> {
         val k = (t / (8f + 3 * sorte(i, 1)) + sorte(i, 2)).mod(1f)
@@ -164,7 +172,7 @@ private fun subindo(i: Int, t: Float, segundos: Float, tamanho: Float): Ponto =
 @Composable
 internal fun VidaNoCenario(cenario: String, imagem: ImageBitmap, pe: Dp, modifier: Modifier = Modifier, epoca: Epoca? = null) {
     if (!ValueAnimator.areAnimatorsEnabled()) return
-    for (vida in setOfNotNull(Vida.entries.find { it.cenario == cenario }, epoca?.vida)) key(vida) { NoAr(vida, imagem, pe, modifier) }
+    for (vida in setOfNotNull(Vida.entries.find { cenario in it.cenarios }, epoca?.vida)) key(vida) { NoAr(vida, imagem, pe, modifier) }
 }
 
 @Composable
@@ -238,6 +246,19 @@ private fun DrawScope.desenhar(vida: Vida, p: Ponto, cor: Color, luz: Brush, fol
             val rastro = Offset(-cos(a), -sin(a)) * r
             val grossura = onde.width * .0032f
             for (n in 1..3) drawLine(cor, centro, centro + rastro * (n / 3f), grossura, StrokeCap.Round, alpha = p.alfa * .4f)
+        }
+        // As asas de um lado são as do outro viradas, e batendo se fecham sobre o corpo.
+        Vida.BORBOLETAS -> withTransform({
+            translate(centro.x, centro.y)
+            rotate(p.giro, Offset.Zero)
+            scale(r, r, Offset.Zero)
+        }) {
+            for (lado in intArrayOf(-1, 1)) scale(lado * p.aberto, 1f, Offset.Zero) {
+                drawOval(cor, Offset(.02f, -.05f), Size(.74f, .78f), p.alfa * .85f)
+                drawOval(cor, Offset(.02f, -.95f), Size(1.02f, 1.02f), p.alfa)
+                drawCircle(Color.White, .2f, Offset(.6f, -.5f), p.alfa * .7f)
+            }
+            drawRoundRect(Color(0xFF3B2A55), Offset(-.1f, -.72f), Size(.2f, 1.36f), CornerRadius(.1f), alpha = p.alfa)
         }
         Vida.CORACOES, Vida.BALOES, Vida.MORCEGOS -> {}
     }

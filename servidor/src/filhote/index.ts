@@ -1,8 +1,9 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { avisar } from '../comum/avisos.ts';
 import { chamavel, idDe, invalido } from '../comum/chamada.ts';
-import { ACOES, ITENS, TRUQUES, type Acao, type Lugar } from './contrato.ts';
+import { ACOES, ITENS, LUGARES, PECAS, TRUQUES, type Acao, type Lugar } from './contrato.ts';
 import * as filhote from './filhote.ts';
+import * as ninho from './ninho.ts';
 import * as tesouro from './tesouro.ts';
 
 function itemDo(id: unknown, tipo?: 'comida' | 'cenario') {
@@ -47,9 +48,24 @@ export const vestir = chamavel((eu, dados) => {
   return filhote.vestir(getFirestore(), eu, lugar satisfies Lugar, item);
 });
 
+/** Num `cenario` da loja ou num `lugar` do ninho. */
 export const morarEm = chamavel((eu, dados) => {
-  const { id } = itemDo(dados.cenario, 'cenario');
-  return filhote.morarEm(getFirestore(), eu, id);
+  if (dados.lugar === undefined) {
+    const cenario = itemDo(dados.cenario, 'cenario');
+    return filhote.morarEm(getFirestore(), eu, cenario.id);
+  }
+  const lugar = LUGARES.find((l) => l.id === dados.lugar);
+  if (!lugar) throw invalido('lugar do ninho');
+  return filhote.morarNoNinho(getFirestore(), eu, lugar.id);
+});
+
+export const juntar = chamavel((eu, dados) => {
+  const id = idDe(dados, 'id');
+  const { quanto } = dados;
+  const peca = PECAS.find((p) => p.id === dados.peca);
+  if (!peca) throw invalido('peça desconhecida');
+  if (typeof quanto !== 'number' || !Number.isInteger(quanto) || quanto < 1) throw invalido('quantos ossinhos');
+  return ninho.juntar(getFirestore(), eu, peca, quanto, avisar, id);
 });
 
 export const batizar = chamavel((eu, dados) => {

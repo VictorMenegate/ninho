@@ -95,7 +95,7 @@ class TesouroFotos : Fotos() {
     private fun abrir() = tela.onNodeWithContentDescription("Baú").performTouchInput { down(center); up() }
 
     @Test fun inteiro() {
-        foto("tesouro-dica", depoisMs = 900) { Cacar(ensinar = true) { bau(8, null) } }
+        foto("tesouro-dica", depoisMs = 900) { Cacar(ensinar = true) { bau(6, null) } }
         farejar(.45f)
         denovo("tesouro-farejando", 260)
         passar(1_500)
@@ -123,7 +123,7 @@ class TesouroFotos : Fotos() {
         filhote = filhote.copy(tesouro = Tesouro(hoje.toString(), "ana", 8, null))
         denovo("tesouro-abriu", 700)
         denovo("tesouro-ossinhos", 1_600)
-        tela.onNodeWithText("+8 ossinhos").assertExists()
+        tela.onNodeWithText("+6 ossinhos").assertExists()
         assertEquals(1, pedidos)
     }
 

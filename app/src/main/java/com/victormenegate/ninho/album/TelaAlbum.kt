@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -201,6 +203,10 @@ fun AlbumConteudo(
         }
     }
 
+    // A parede inteira de uma vez travaria a entrada: ela cresce uma folha por quadro, e as de baixo ninguém vê chegar.
+    var montadas by remember { mutableIntStateOf(1) }
+    LaunchedEffect(Unit) { while (montadas < Grupo.entries.size) withFrameNanos { montadas++ } }
+
     // Com uma figurinha na mão, o leitor de tela só acha a figurinha.
     Column(Modifier.fillMaxSize().coberto(aberta != null).statusBarsPadding()) {
         Cabecalho("Álbum", Modifier.padding(horizontal = 16.dp), aoVoltar) {
@@ -210,7 +216,7 @@ fun AlbumConteudo(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            for (grupo in Grupo.entries) Pagina(
+            for (grupo in Grupo.entries.take(montadas)) Pagina(
                 grupo, todas.filter { it.grupo == grupo }, primeira = todas.indexOfFirst { it.grupo == grupo },
                 naParede = vistas intersect ganhas, naMao = aberta?.id, recortes,
                 vaga = { f -> Modifier.bringIntoViewRequester(traz.getValue(f.id)).onGloballyPositioned { vagas[f.id] = Rect(it.positionInRoot(), it.size.toSize()) } },

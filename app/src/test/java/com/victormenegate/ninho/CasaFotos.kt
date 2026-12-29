@@ -46,6 +46,7 @@ import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.casa.Brincadeiras
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
 import com.victormenegate.ninho.filhote.casa.Ficha
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.Moldura
@@ -57,14 +58,14 @@ import com.victormenegate.ninho.recados.Recado
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlin.math.cos
 import kotlin.math.sin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.annotation.Config
 
 class CasaFotos : Fotos() {
     private val agora = ZonedDateTime.parse("2026-12-23T15:00:00-03:00").toInstant().toEpochMilli()
@@ -189,7 +190,7 @@ class CasaFotos : Fotos() {
         foto("casa-brincar") {
             Box(Modifier.background(Color.White)) {
                 ConteudoDaFolha("Brincar") {
-                    Brincadeiras(filhote().copy(ultimas = mapOf("cabo" to agora - 120_000), truques = mapOf("sentar" to 5)), Contrato.de(LocalContext.current), agora) {}
+                    Brincadeiras(ana, filhote().copy(truques = mapOf("sentar" to 5)).jaGanhou(ana, agora, "cabo"), Contrato.de(LocalContext.current), agora) {}
                 }
             }
         }
@@ -210,7 +211,7 @@ class CasaFotos : Fotos() {
         foto("casa-brincar-baixa", Paleta.ROXO) {
             // O que a folha perde para a barra de status e a alça.
             Box(Modifier.padding(top = 72.dp).background(Color.White)) {
-                ConteudoDaFolha("Brincar") { Brincadeiras(filhote(), Contrato.de(LocalContext.current), agora, temTesouro = false) { abertas += it } }
+                ConteudoDaFolha("Brincar") { Brincadeiras(beto, filhote().copy(tesouro = Tesouro(beto.diaEm(agora).toString(), "ana", 5, null)), Contrato.de(LocalContext.current), agora) { abertas += it } }
             }
         }
         tela.onNodeWithContentDescription("Truques").assertIsDisplayed().performTouchInput { click() }
@@ -287,6 +288,9 @@ class CasaFotos : Fotos() {
 
     @Test fun ficha() = foto("casa-ficha") { Ficha(barriga = 18, dias = 12) }
 
+    /** Perto do fim não falta o que esperar. */
+    @Test fun fichaDeLonge() = foto("casa-ficha-longe", Paleta.ROXO) { Ficha(barriga = 82, dias = 160, nivel = 29) }
+
     /** A tela mais estreita com a letra em 130%. */
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun fichaApertada() = foto("casa-ficha-apertada", Paleta.ROXO) {
@@ -294,10 +298,11 @@ class CasaFotos : Fotos() {
     }
 
     @Composable
-    private fun Ficha(barriga: Int, dias: Int) = Box(Modifier.background(Color.White)) {
+    private fun Ficha(barriga: Int, dias: Int, nivel: Int = 4) = Box(Modifier.background(Color.White)) {
         ConteudoDaFolha("Golden") {
             Ficha(
-                3, .62f, mapOf(Necessidade.BARRIGA to barriga, Necessidade.BANHO to 64, Necessidade.ENERGIA to 91, Necessidade.CARINHO to 45), dias, {}, {},
+                filhote().copy(nivel = nivel, pontos = 62), Contrato.de(LocalContext.current),
+                mapOf(Necessidade.BARRIGA to barriga, Necessidade.BANHO to 64, Necessidade.ENERGIA to 91, Necessidade.CARINHO to 45), dias, {}, {},
             )
         }
     }
@@ -311,7 +316,7 @@ class CasaFotos : Fotos() {
     /** Com a barra de abas embaixo sobra menos ainda para a foto que chegou. */
     @Config(qualifiers = "w360dp-h592dp-xhdpi")
     @Test fun fotoEmTelaBaixa() {
-        val foto = Cena("praia", emptyMap(), PoseDaFoto.PATA, Enquadre(), Moldura.CORACOES, "Saudade", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
+        val foto = Cena(Lar("praia"), emptyMap(), PoseDaFoto.PATA, Enquadre(), Moldura.CORACOES, "Saudade", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
         foto("casa-foto-baixa") { Casa(ana, filhote(), recado = recado.copy(texto = "", foto = foto)) }
         tela.onNodeWithContentDescription("Trouxe uma foto").performTouchInput { click() }
         tela.mainClock.advanceTimeBy(600)

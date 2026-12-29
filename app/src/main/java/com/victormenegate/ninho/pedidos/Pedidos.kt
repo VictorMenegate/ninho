@@ -56,13 +56,13 @@ data class Guardado(
 
 /** Os valores de `pedidos` em `filhote.json`, que é de onde o servidor paga; um teste confere os dois. */
 enum class Tamanho(val id: String, val nome: String, val ossinhos: Int) {
-    PEQUENO("pequeno", "Pequeno", 5),
-    MEDIO("medio", "Médio", 10),
-    GRANDE("grande", "Grande", 20),
+    PEQUENO("pequeno", "Pequeno", 3),
+    MEDIO("medio", "Médio", 6),
+    GRANDE("grande", "Grande", 12),
 }
 
-/** No pequeno o “Fiz!” já paga, sem ninguém conferir. A mesma conta do servidor. */
-val Pedido.pagaNaHora get() = ossinhos == Tamanho.PEQUENO.ossinhos
+/** No pequeno o “Fiz!” já paga, sem ninguém conferir. A mesma conta do servidor: o de antes pagava cinco e ainda é pequeno. */
+val Pedido.pagaNaHora get() = ossinhos < Tamanho.MEDIO.ossinhos
 
 /** O que espera por uma pessoa agora, dos pedidos e dos vales. */
 data class ParaVoce(val cumprir: List<Guardado>, val conferir: List<Pedido>, val fazer: List<Pedido>) {

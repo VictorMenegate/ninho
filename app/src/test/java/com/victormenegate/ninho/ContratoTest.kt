@@ -10,6 +10,8 @@ import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.minutos
+import com.victormenegate.ninho.filhote.ninho.Lar
+import com.victormenegate.ninho.filhote.ninho.VAGAS
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -38,6 +40,19 @@ class ContratoTest {
     @Test fun `todo item do contrato tem desenho`() {
         for (i in contrato.itens) assertNotEquals(i.id, R.drawable.obj_estrela, figuraDe(app, i.figura))
         assertEquals(11, contrato.itens.count { it.tipo == TipoDeItem.CENARIO })
+    }
+
+    @Test fun `toda peca do ninho tem lugar e desenho`() {
+        assertEquals(contrato.ninho.associate { l -> l.id to l.pecas.map { it.id }.toSet() }, VAGAS.mapValues { (_, vagas) -> vagas.map { it.peca }.toSet() })
+        for (l in contrato.ninho) assertNotEquals(l.id, R.drawable.obj_estrela, figuraDe(app, Lar("sala", l.id).fundo))
+        for (p in contrato.ninho.flatMap { it.pecas }) assertNotEquals(p.id, R.drawable.obj_estrela, figuraDe(app, p.figura))
+    }
+
+    @Test fun `no ninho ele mora com as pecas daquele lugar, e em lugar desconhecido fica no cenario da loja`() {
+        val ele = filhote().copy(cenario = "praia", pecas = setOf("casinha", "patinhos"))
+        assertEquals(Lar("praia"), ele.lar)
+        assertEquals(Lar("praia", "lago", setOf("patinhos")), ele.copy(mora = "lago").lar)
+        assertEquals(Lar("praia"), ele.copy(mora = "vulcao").lar)
     }
 
     @Test fun `a barriga esvazia com o tempo e nunca passa do zero`() {

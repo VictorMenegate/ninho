@@ -135,11 +135,11 @@ class CasaTest : Fotos() {
     private fun aVista() = tela.onAllNodes(tocaveis).fetchSemanticsNodes().associateBy { it.nome }
 
     private val fixos = setOf(
-        "Golden", "Golden, nível 3", "42 ossinhos, abrir a loja", "Desenho de Beto", "Natal, faltam 2 dias", "Álbum", "Loja", "",
+        "Golden", "Golden, nível 3", "42 ossinhos, abrir a loja", "Desenho de Beto", "Natal, faltam 2 dias", "Álbum", "Loja", "Ninho", "",
     )
 
     /** O vazio é o Brincar, que se lê pelo texto. */
-    @Test fun `num dia tranquilo ha sete coisas alem dele`() {
+    @Test fun `num dia tranquilo ha oito coisas alem dele`() {
         montar { Casa() }
         passar(600)
         assertEquals(fixos, aVista().keys)

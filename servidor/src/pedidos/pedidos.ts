@@ -111,7 +111,7 @@ export const criarPedido = (
     return { tipo: 'pedido', titulo: (nome) => `${nome} pediu uma coisa`, texto };
   });
 
-/** O pequeno paga aqui mesmo. Nos outros, quem pediu confere antes. */
+/** O pequeno paga aqui mesmo, com o valor de hoje ou o de quando foi pedido. Nos outros, quem pediu confere antes. */
 export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar, agora = Date.now()) =>
   passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
@@ -120,7 +120,7 @@ export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisa
     if (p.get('valeDe') > diaDo(doc, agora)) throw erro('ainda-nao');
     const texto = p.get('titulo') as string;
     const feitoEm = Timestamp.fromMillis(agora);
-    if (p.get('ossinhos') === TAMANHOS.pequeno) {
+    if (p.get('ossinhos') < TAMANHOS.medio) {
       pagar(tx, doc, p, agora);
       tx.update(p.ref, { estado: 'confirmado', feitoEm, confirmadoEm: FieldValue.serverTimestamp() });
       return { tipo: 'pedido', titulo: (nome) => `${nome} fez!`, texto };

@@ -21,8 +21,11 @@ import com.victormenegate.ninho.album.Recortes
 import com.victormenegate.ninho.album.coladas
 import com.victormenegate.ninho.album.figurinhas
 import com.victormenegate.ninho.album.recortar
+import com.victormenegate.ninho.filhote.Acao
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Tesouro
+import com.victormenegate.ninho.filhote.brincar.METAS
 import com.victormenegate.ninho.tela.Paleta
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -74,14 +77,37 @@ class AlbumFotos : Fotos() {
 
     /** Todas de uma vez, coladas e em molde, para conferir cada recorte. */
     @Test fun recortes() {
-        val lado = 200
-        val porLinha = (todas.size + 2) / 3
-        val folha = Bitmap.createBitmap(lado * porLinha, lado * 6, Bitmap.Config.ARGB_8888)
-        val tela = android.graphics.Canvas(folha).apply { drawColor(0xFFBBD6FF.toInt()) }
-        for ((i, f) in todas.withIndex()) for (colada in listOf(true, false)) {
-            tela.drawBitmap(recortar(contexto, f.arte, colada, lado), (i % porLinha * lado).toFloat(), ((i / porLinha + if (colada) 0 else 3) * lado).toFloat(), null)
+        val lado = 170
+        val porLinha = 12
+        for (colada in listOf(true, false)) {
+            val folha = Bitmap.createBitmap(lado * porLinha, lado * ((todas.size + porLinha - 1) / porLinha), Bitmap.Config.ARGB_8888)
+            val tela = android.graphics.Canvas(folha).apply { drawColor(0xFFBBD6FF.toInt()) }
+            for ((i, f) in todas.withIndex()) {
+                tela.drawBitmap(recortar(contexto, f.arte, colada, lado), (i % porLinha * lado).toFloat(), (i / porLinha * lado).toFloat(), null)
+            }
+            File("build/fotos/album-recortes-${if (colada) "coladas" else "moldes"}.png").apply { parentFile?.mkdirs() }
+                .outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        File("build/fotos/album-recortes.png").apply { parentFile?.mkdirs() }.outputStream().use { folha.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Quem chegou ao fim: cada folha cheia, com a etiqueta de completo. */
+    @Test fun cheio() {
+        val tudo = Fatos(
+            filhote.copy(
+                nivel = 50, nasceu = agora - 400 * 86_400_000L, ultimas = Acao.entries.associate { it.id to 1L }, mora = "noite",
+                tesouro = Tesouro("2026-12-23", "ana", 8, null),
+                tem = contrato.itens.map { it.id }.toSet(), truques = contrato.truques.associate { it.id to it.vezes },
+                pecas = contrato.ninho.flatMap { l -> l.pecas.map { it.id } }.toSet(), vaquinhas = mapOf("banco" to mapOf("ana" to 30, "beto" to 30)),
+            ),
+            365, agora, Marco.entries.associateWith { 50 }, METAS.keys.associateWith { 3 },
+        )
+        vistas = coladas(todas, tudo, emptySet())
+        assertEquals(todas.map { it.id }.toSet(), vistas)
+        foto("album-cheio") { Album(tudo) }
+        for ((i, ate) in listOf("Campeão, colada", "365 dias, colada", "Ninho cheio, colada", "Todo humor, colada").withIndex()) {
+            rolarAte(ate)
+            denovo("album-cheio-${i + 1}")
+        }
     }
 
     /** Com a letra em 130% a dica continua com as duas linhas. */
@@ -117,11 +143,11 @@ class AlbumFotos : Fotos() {
 
     /** A nova cola na frente da pessoa e só então conta como vista. */
     @Test fun colando() {
-        vistas = coladas(todas, fatos, emptySet()) - "truque-pata" - "casa-praia"
+        vistas = coladas(todas, fatos, emptySet()) - "passeio" - "casa-praia"
         foto("album-voando", depoisMs = 960) { Album() }
-        assertEquals(false, "truque-pata" in vistas)
+        assertEquals(false, "passeio" in vistas)
         denovo("album-batendo", 330)
-        assertEquals(true, "truque-pata" in vistas)
+        assertEquals(true, "passeio" in vistas)
         tela.mainClock.advanceTimeBy(4_000)
         assertEquals(coladas(todas, fatos, emptySet()), vistas)
         denovo("album-colou")

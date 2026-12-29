@@ -96,6 +96,8 @@ data class Retrato(
             .put("fuso", fuso)
             .put("nome", filhote.nome)
             .put("cenario", filhote.cenario)
+            .put("mora", filhote.mora)
+            .put("pecas", JSONArray(filhote.lar.pecas))
             .put("vestindo", JSONObject(filhote.vestindo.mapKeys { it.key.id }))
             .put(
                 "necessidades",
@@ -136,6 +138,8 @@ data class Retrato(
                     },
                     vestindo = Lugar.entries.filter { vestindo.has(it.id) }.associateWith { vestindo.getString(it.id) },
                     cenario = o.getString("cenario"),
+                    mora = o.optString("mora").ifEmpty { null },
+                    pecas = o.optJSONArray("pecas")?.let { p -> List(p.length(), p::getString) }.orEmpty().toSet(),
                     tesouro = o.optString("tesouroDia").takeIf { it.isNotEmpty() }?.let { Tesouro(it, "", 0, null) },
                 ),
                 humor = Humor.de(o.optString("humor")),

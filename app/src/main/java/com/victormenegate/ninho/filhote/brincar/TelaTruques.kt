@@ -1,7 +1,6 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -16,8 +15,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,12 +55,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.victormenegate.ninho.Navegador
@@ -86,13 +89,14 @@ import com.victormenegate.ninho.filhote.arte.BOCA
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.Manias
 import com.victormenegate.ninho.filhote.arte.encenar
-import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
+import com.victormenegate.ninho.filhote.arte.imagemDoTruque
 import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.CenaDeFesta
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
+import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
@@ -102,6 +106,7 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
+import com.victormenegate.ninho.tela.pecas.Cadeado
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -109,6 +114,7 @@ import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -134,7 +140,7 @@ internal fun TruquesEShow(
         label = "show",
     ) { comecou ->
         if (comecou) ShowConteudo(s, filhote, contrato, agora, { noShow = false }, cuidar, recorde = recorde, poses = poses)
-        else TruquesConteudo(filhote, contrato, cuidar, voltar, poses = poses, recordeDoShow = recorde.valor, veioDoShow = noShow == false) { noShow = true }
+        else TruquesConteudo(s, filhote, contrato, agora, cuidar, voltar, poses, recordeDoShow = recorde.valor, veioDoShow = noShow == false) { noShow = true }
     }
 }
 
@@ -144,6 +150,13 @@ private val DICAS = mapOf(
     "latir" to "Toque no focinho",
     "deitar" to "Desça e segure",
     "rolar" to "Faça um círculo",
+    "pular" to "Arraste para cima",
+    "girar" to "Arraste de lado",
+    "beijo" to "Segure no focinho",
+    "reverencia" to "Desça e suba",
+    "toca" to "Segure a patinha",
+    "dancar" to "Faça ziguezague",
+    "desfilar" to "Vá e volte",
 )
 
 /** Sentar e deitar não se veem em quem já está sentado: por eles, ele espera em pé. */
@@ -154,6 +167,13 @@ internal fun animacaoDo(truque: String, dePe: Boolean) = when (truque) {
     "pata" -> Animacao.PATA
     "latir" -> Animacao.LATIR
     "deitar" -> Animacao.DEITAR
+    "pular" -> Animacao.PULO
+    "girar" -> Animacao.RODAR
+    "beijo" -> Animacao.BEIJO
+    "reverencia" -> Animacao.REVERENCIA
+    "toca" -> Animacao.TOCA
+    "dancar" -> Animacao.BAILAR
+    "desfilar" -> Animacao.PASSARELA
     else -> Animacao.ROLAR
 }
 
@@ -165,11 +185,12 @@ private class Aprendido(val truque: Truque, val comemorar: () -> Unit)
 
 @Composable
 fun TruquesConteudo(
+    s: Sessao.Juntos,
     filhote: Filhote,
     contrato: Contrato,
+    agora: Long,
     cuidar: suspend (String) -> Premio,
     voltar: () -> Unit,
-    relogio: () -> Long = System::currentTimeMillis,
     poses: Map<String, ImageBitmap> = lembrarPoses(filhote, contrato),
     recordeDoShow: Int = 0,
     veioDoShow: Boolean = false,
@@ -178,7 +199,7 @@ fun TruquesConteudo(
     val nivel = filhote.nivel(contrato)
     fun liberado(t: Truque) = nivel >= t.nivel
     // O que falta aprender; sabendo tudo, o show.
-    fun proximo() = contrato.truques.firstOrNull { liberado(it) && !filhote.sabe(it.id, contrato) }?.id
+    fun proximo() = contrato.truques.firstOrNull { liberado(it) && !filhote.sabe(it) }?.id
 
     var escolhido by remember { mutableStateOf(if (veioDoShow) null else proximo()) }
     var fazendo by remember { mutableStateOf<String?>(null) }
@@ -189,8 +210,6 @@ fun TruquesConteudo(
     var dita by remember { mutableStateOf<String?>(null) }
     var aprendido by remember { mutableStateOf<Aprendido?>(null) }
     var tocando by remember { mutableStateOf(false) }
-    var treinadoEm by remember { mutableStateOf<Long?>(null) }
-    var agora by remember { mutableLongStateOf(relogio()) }
 
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
@@ -200,20 +219,12 @@ fun TruquesConteudo(
     val tremor = LocalHapticFeedback.current
 
     val truque = contrato.truques.firstOrNull { it.id == escolhido }
-    val treinando = truque != null && !filhote.sabe(truque.id, contrato)
-    val sabidos = contrato.truques.filter { filhote.sabe(it.id, contrato) }
-    /** Só o truque já sabido tem espera; o nosso último conta antes de o banco avisar. */
-    fun esperaEm(quando: Long) = if (treinando) 0L else maxOf(
-        filhote.esperaMs(Acao.TRUQUE, contrato, quando),
-        treinadoEm?.let { it + contrato.acoes.getValue(Acao.TRUQUE).esperaMin * 60_000L - quando } ?: 0,
-    )
+    val treinando = truque != null && !filhote.sabe(truque)
+    val sabidos = contrato.truques.filter(filhote::sabe)
+    val dia = s.diaEm(agora)
+    /** Os que ainda rendem hoje: ensinar é uma conta, mostrar o que ele já sabe é outra. Depois ele faz só pela graça. */
+    val petiscos = if (treinando) filhote.treinos(s.uid, contrato, dia) else filhote.sobram(Acao.TRUQUE, s.uid, contrato, dia)
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
-            agora = relogio()
-        }
-    }
     LaunchedEffect(dita) {
         if (dita != null) {
             delay(1_800)
@@ -222,7 +233,7 @@ fun TruquesConteudo(
     }
     LaunchedEffect(vez) {
         // Folga para o caso de a animação não avisar que acabou.
-        delay(4_500)
+        delay(5_500)
         fazendo = null
     }
     LaunchedEffect(tarefa.erro) { tarefa.erro?.let { dita = it } }
@@ -242,15 +253,13 @@ fun TruquesConteudo(
         vez++
         tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
         Sons.tocar(if (id == "latir") Som.LATIDO else Som.TOQUE)
-        agora = relogio()
-        if (esperaEm(agora) > 0 || tarefa.ocupada) return
+        if (petiscos <= 0 || tarefa.ocupada) return
+        val feito = contrato.truques.first { it.id == id }
         val ganhaEstrela = treinando
-        val estrelas = filhote.truques[id] ?: 0
-        tarefa.fazer({ if (it == "muito-cedo") "Ele está descansando" else null }) {
+        val treinos = filhote.truques[id] ?: 0
+        tarefa.fazer {
             val premio = cuidar(id)
-            treinadoEm = relogio()
-            agora = relogio()
-            if (ganhaEstrela) Sons.tocar(Som.ESTRELA, tomSubindo(estrelas, contrato.vezesParaAprender), .7f)
+            if (ganhaEstrela) Sons.tocar(Som.ESTRELA, tomSubindo(treinos, feito.vezes), .7f)
             // O petisco voa até a boca quando ele acaba de se mostrar.
             val boca = palco.naTela(BOCA.x, BOCA.y)
             fun comemorar() {
@@ -265,7 +274,7 @@ fun TruquesConteudo(
             soltas.soltar(600, duracaoMs(id, estavaEmPe), aoAcabar = {
                 petiscoNoAr = false
                 Sons.tocar(if (premio.aprendeu) Som.PREMIO else Som.MORDIDA)
-                if (premio.aprendeu) aprendido = Aprendido(contrato.truques.first { it.id == id }, ::comemorar) else comemorar()
+                if (premio.aprendeu) aprendido = Aprendido(feito, ::comemorar) else comemorar()
             }) { t ->
                 val de = palco.naTela(.5f, CHAO) + Offset(0f, 80.dp.toPx())
                 val arco = Offset(0f, -90.dp.toPx() * 4 * t * (1 - t))
@@ -286,7 +295,7 @@ fun TruquesConteudo(
             treinando -> if (id == escolhido) fazer(id!!, palco) else recusar("Quase!")
             feito == null -> recusar("Tente outro")
             !liberado(feito) -> recusar("${feito.nome} no nível ${feito.nivel}")
-            !filhote.sabe(feito.id, contrato) -> recusar("Treine ${feito.nome}")
+            !filhote.sabe(feito) -> recusar("Treine ${feito.nome}")
             else -> fazer(feito.id, palco)
         }
     }
@@ -310,7 +319,7 @@ fun TruquesConteudo(
                     )
                 }
                 Placa(
-                    filhote, contrato, truque, treinando, dita, descanso = esperaEm(agora), recordeDoShow,
+                    filhote, contrato, truque, treinando, dita, petiscos, recordeDoShow,
                     // Com um truque só não há sequência a pedir.
                     aoComecar.takeIf { sabidos.size > 1 },
                 ) { entendeu(escolhido, palco) }
@@ -332,7 +341,7 @@ fun TruquesConteudo(
             if (treinando && fazendo == null && !tocando && emPe == pedeEmPe(escolhido)) Licao(truque.id, palco)
             CamadaDaFesta(festa, Modifier.fillMaxSize(), filhote.vestindo)
             aprendido?.let {
-                Aprendeu(it.truque, contrato.vezesParaAprender, filhote.vestindo) {
+                Aprendeu(it.truque, filhote.vestindo) {
                     aprendido = null
                     it.comemorar()
                     escolher(proximo())
@@ -344,26 +353,26 @@ fun TruquesConteudo(
 
 /** A maior conquista dele toma a tela: o truque novo em laço e as estrelas acendendo. */
 @Composable
-private fun Aprendeu(truque: Truque, estrelas: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) =
+private fun Aprendeu(truque: Truque, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) =
     CenaDeFesta(animacaoDo(truque.id, dePe = false), vestindo, aoFechar, pausaMs = 500) {
         var acesas by remember { mutableIntStateOf(0) }
         LaunchedEffect(Unit) {
             delay(400)
-            repeat(estrelas) {
+            repeat(ESTRELAS) {
                 acesas++
-                Sons.tocar(Som.ESTRELA, tomSubindo(it, estrelas), .4f)
+                Sons.tocar(Som.ESTRELA, tomSubindo(it, ESTRELAS), .4f)
                 delay(170)
             }
         }
         Text("Ele aprendeu!", style = MaterialTheme.typography.headlineSmall, color = Color.White)
         Text(truque.nome, style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
-        Estrelas(acesas, estrelas, 44.dp, Color.White.copy(alpha = .3f))
+        Estrelas(acesas, ESTRELAS, 44.dp, Color.White.copy(alpha = .3f))
     }
 
-/** O gesto da vez, ou por que não deu certo, e as estrelas: as do truque ou as do show. */
+/** O gesto da vez, ou por que não deu certo, as estrelas, as do truque ou as do show, e os [petiscos] que ele ainda ganha hoje. */
 @Composable
 private fun Placa(
-    filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, dita: String?, descanso: Long, recordeDoShow: Int, aoComecar: (() -> Unit)?, aoMostrar: () -> Unit,
+    filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, dita: String?, petiscos: Int, recordeDoShow: Int, aoComecar: (() -> Unit)?, aoMostrar: () -> Unit,
 ) = Row(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White).heightIn(min = 92.dp)
         .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -374,7 +383,7 @@ private fun Placa(
     val comBotao = comecar != null || truque != null && !treinando
     Column(
         Modifier.weight(1f),
-        horizontalAlignment = if (comBotao) Alignment.Start else Alignment.CenterHorizontally,
+        horizontalAlignment = if (truque != null || comBotao) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
             dita,
@@ -384,51 +393,88 @@ private fun Placa(
             Text(
                 agora ?: when {
                     truque == null -> "Peça um truque"
+                    treinando && petiscos <= 0 -> "Amanhã tem mais"
                     treinando -> DICAS.getValue(truque.id)
                     else -> truque.nome
                 },
                 style = MaterialTheme.typography.titleMedium, color = if (agora != null) paleta.forte.quina else paleta.tinta,
-                textAlign = if (comBotao) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (truque != null || comBotao) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         when {
             comecar != null -> Estrelas(METAS.getValue("show").estrelas(recordeDoShow), 3, 34.dp)
-            descanso > 0 -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(pintura(R.drawable.obj_biscoito), null, Modifier.size(26.dp))
-                Text("em ${(descanso + 999) / 1000} s", style = MaterialTheme.typography.labelLarge, color = paleta.tintaFraca)
-            }
-            truque != null -> Estrelas(filhote.estrelas(truque, contrato), contrato.vezesParaAprender, 34.dp)
+            truque != null -> filhote.Estrelas(truque, 32.dp)
             else -> Text(
-                "${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size} aprendidos",
+                "${contrato.truques.count(filhote::sabe)} de ${contrato.truques.size} aprendidos",
                 style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca,
             )
         }
     }
+    if (truque != null) Petiscos(petiscos)
     if (comecar != null) BotaoGordo("Começar", comecar) else if (comBotao) BotaoGordo("Mostrar", aoMostrar)
 }
 
-private fun Filhote.estrelas(t: Truque, contrato: Contrato) = (truques[t.id] ?: 0).coerceAtMost(contrato.vezesParaAprender)
+/** Quantos ainda tem para hoje. */
+@Composable
+private fun Petiscos(quantos: Int) = Row(
+    Modifier.semantics(mergeDescendants = true) { contentDescription = contar(quantos.coerceAtLeast(0), "petisco hoje", "petiscos hoje") },
+    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Image(pintura(R.drawable.obj_biscoito), null, Modifier.size(34.dp), alpha = if (quantos > 0) 1f else .35f)
+    Text("${quantos.coerceAtLeast(0)}", style = MaterialTheme.typography.titleMedium, color = if (quantos > 0) paleta.tinta else paleta.tintaFraca)
+}
+
+/** Cada truque enche cinco estrelas, uns mais devagar do que os outros. */
+@Composable
+private fun Filhote.Estrelas(t: Truque, lado: Dp, apagada: Color = paleta.macio) {
+    val treinos = (truques[t.id] ?: 0).coerceAtMost(t.vezes)
+    Estrelas(treinos * ESTRELAS / t.vezes.toFloat(), ESTRELAS, lado, "$treinos de ${t.vezes} treinos", apagada)
+}
+
+/** As fichas em colunas de duas, que rolam de lado: os cinco primeiros truques e o show, que é a nula, enchem a primeira página. */
+private fun colunas(truques: List<Truque>): List<List<Truque?>> {
+    val (cima, baixo) = (truques.take(5) + null).chunked(3)
+    return cima.zip(baixo) { a, b -> listOf(a, b) } + truques.drop(5).chunked(2)
+}
+
+/** Quantas colunas cabem na largura: a que aparece pela beirada conta que há mais. */
+private const val COLUNAS_A_VISTA = 3.28f
 
 /** Os truques, cada um com ele na pose, e o show, que só abre quando ele tem o que mostrar. */
 @Composable
 private fun Fichas(
     filhote: Filhote, contrato: Contrato, poses: Map<String, ImageBitmap>, escolhido: String?,
     liberado: (Truque) -> Boolean, recusar: (String) -> Unit, escolher: (String?) -> Unit,
-) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(paleta.fundo).navigationBarsPadding().padding(10.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+) = BoxWithConstraints(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(paleta.fundo).navigationBarsPadding(),
 ) {
-    // `null` é o show, a sexta ficha.
-    for (linha in (contrato.truques + null).chunked(3)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (t in linha) {
-            val falta = when {
-                t != null && !liberado(t) -> "Nível ${t.nivel}"
-                t == null && contrato.truques.none { filhote.sabe(it.id, contrato) } -> "Aprenda 1"
-                else -> null
+    val colunas = remember(contrato) { colunas(contrato.truques) }
+    val vao = 8.dp
+    val largura = (maxWidth - 10.dp - vao * 3) / COLUNAS_A_VISTA
+    val passo = with(LocalDensity.current) { (largura + vao).toPx() }
+    val rolagem = rememberScrollState()
+    LaunchedEffect(escolhido, passo) {
+        // A primeira página inteira é uma coisa só; dali em diante a coluna do escolhido fica no meio.
+        val coluna = colunas.indexOfFirst { fichas -> fichas.any { it?.id == escolhido } }
+        rolagem.animateScrollTo(if (coluna < 3) 0 else ((coluna - 1) * passo).roundToInt())
+    }
+    Row(
+        Modifier.horizontalScroll(rolagem).padding(10.dp).height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(vao),
+    ) {
+        for (coluna in colunas) Column(Modifier.width(largura).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(vao)) {
+            for (t in coluna) {
+                val falta = when {
+                    t != null && !liberado(t) -> "Nível ${t.nivel}"
+                    t == null && contrato.truques.none(filhote::sabe) -> "Aprenda 1"
+                    else -> null
+                }
+                Ficha(t?.nome ?: "Show", t?.let { poses.getValue(it.id) }, escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.fillMaxWidth().weight(1f), rodape = { apagada ->
+                    if (t != null) filhote.Estrelas(t, 15.dp, apagada)
+                }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "${t.nome} no nível ${t.nivel}" else "Aprenda um truque") }
             }
-            Ficha(t?.nome ?: "Show", t?.let { poses.getValue(it.id) }, escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f).fillMaxHeight(), rodape = { apagada ->
-                if (t != null) Estrelas(filhote.estrelas(t, contrato), contrato.vezesParaAprender, 15.dp, apagada)
-            }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "${t.nome} no nível ${t.nivel}" else "Aprenda um truque") }
+            // Sozinha na coluna, ela não cresce para o lugar da outra.
+            if (coluna.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -437,40 +483,7 @@ private fun Fichas(
 @Composable
 internal fun lembrarPoses(filhote: Filhote, contrato: Contrato): Map<String, ImageBitmap> {
     val contexto = LocalContext.current
-    return remember(filhote.vestindo) {
-        contrato.truques.associate { t ->
-            val (animacao, instante) = poseDo(t.id)
-            t.id to retratoDoFilhote(contexto, animacao, filhote.vestindo, 240, instante).semSobra().asImageBitmap()
-        }
-    }
-}
-
-/** Só o desenho: deitado ele ocupa um terço do quadro, e na ficha viraria um borrãozinho. */
-private fun Bitmap.semSobra(): Bitmap {
-    val linha = IntArray(width)
-    var esquerda = width
-    var direita = 0
-    var alto = height
-    var baixo = 0
-    for (y in 0 until height) {
-        getPixels(linha, 0, width, 0, y, width, 1)
-        for (x in linha.indices) if (linha[x] ushr 24 > 16) {
-            esquerda = minOf(esquerda, x)
-            direita = maxOf(direita, x)
-            alto = minOf(alto, y)
-            baixo = y
-        }
-    }
-    return Bitmap.createBitmap(this, esquerda, alto, direita - esquerda + 1, baixo - alto + 1)
-}
-
-/** Ele fazendo o truque, no melhor instante. */
-private fun poseDo(truque: String) = when (truque) {
-    "pata" -> Animacao.PATA to .41f
-    "latir" -> Animacao.LATIR to .23f
-    "deitar" -> Animacao.DEITAR to .5f
-    "rolar" -> Animacao.ROLAR to .49f
-    else -> Animacao.PARADO to 0f
+    return remember(filhote.vestindo) { contrato.truques.associate { it.id to imagemDoTruque(contexto, it.id, filhote.vestindo) } }
 }
 
 /** [pose] nula é o show. [falta] diz o que abre a ficha travada, e [late], a do latido. */
@@ -574,10 +587,10 @@ internal fun CamadaDoGesto(
                                 if (!feito) fazer(reconhecer(pontos, focinho))
                                 break
                             }
-                            // "Deita" acontece com o dedo ainda lá: quem segura espera ver.
-                            if (!feito && evento == null && reconhecer(pontos) == "deitar") {
+                            val segurando = if (feito || evento != null) null else reconhecer(pontos, focinho)?.takeIf { it in DE_SEGURAR }
+                            if (segurando != null) {
                                 feito = true
-                                fazer("deitar")
+                                fazer(segurando)
                             }
                         }
                     } finally {
@@ -620,7 +633,9 @@ internal fun Licao(truque: String, palco: Palco) {
             val ms = tempo.value.toLong()
             val ponta = maoEm(caminho, ms).let { palco.naTela(it.x, it.y) }
             val arrasta = caminho.any { it.x != caminho[0].x || it.y != caminho[0].y }
+            val segura = truque in DE_SEGURAR
             if (arrasta) risco(caminho.map { palco.naTela(it.x, it.y) }, 16.dp.toPx(), .7f)
+            else if (segura) drawCircle(Color.White.copy(alpha = .5f), 34.dp.toPx(), ponta)
             else {
                 // Toque: onda saindo de onde encostar.
                 val onda = (ms % 750) / 750f
@@ -629,12 +644,12 @@ internal fun Licao(truque: String, palco: Palco) {
             }
             // Segurando no fim: o anel enche.
             val chegou = caminho.getOrNull(caminho.size - 2)?.ms ?: 0
-            if (truque == "deitar" && ms > chegou) {
-                val cheio = ((ms - chegou) / 1_000f).coerceAtMost(1f)
+            if (segura && ms > chegou) {
+                val cheio = ((ms - chegou) / (caminho.last().ms - chegou).toFloat()).coerceAtMost(1f)
                 val raio = 34.dp.toPx()
                 drawArc(Mel.face, -90f, 360 * cheio, false, ponta - Offset(raio, raio), Size(raio * 2, raio * 2), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
             }
-            luva(ponta, apertando = arrasta || (ms % 750) < 300)
+            luva(ponta, apertando = arrasta || segura || (ms % 750) < 300)
         },
     )
 }

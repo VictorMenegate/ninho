@@ -75,7 +75,7 @@ import com.victormenegate.ninho.filhote.arte.PontoDaBoca
 import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.desenharFigura
-import com.victormenegate.ninho.nuvem.FalhaDeRegra
+import com.victormenegate.ninho.filhote.ninho.imagemDo
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Creme
 import com.victormenegate.ninho.tela.Folha
@@ -84,7 +84,6 @@ import com.victormenegate.ninho.tela.Papel
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
-import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.PI
@@ -112,7 +111,7 @@ private val PLATEIA = listOf(
 )
 
 /** Os truques que ele tem para mostrar. */
-internal fun Filhote.sabidos(contrato: Contrato): List<String> = contrato.truques.filter { sabe(it.id, contrato) }.map { it.id }
+internal fun Filhote.sabidos(contrato: Contrato): List<String> = contrato.truques.filter(::sabe).map { it.id }
 
 /** Uma partida do show. [filhote] tem de saber ao menos dois truques. */
 @Composable
@@ -133,16 +132,9 @@ internal fun ShowConteudo(
 
     Patio(
         s, filhote, contrato, agora, Acao.TRUQUE, voltar,
-        cuidar = {
-            try {
-                // Sempre o mesmo truque: é por ele que o servidor reconhece o pedido repetido.
-                cuidar(inicio.sabidos.first())
-            } catch (e: FalhaDeRegra) {
-                // Na espera a partida vale por ela mesma, e ninguém contava com o prêmio.
-                if (e.motivo == "muito-cedo") Premio(0, 0, subiu = false, aprendeu = false) else throw e
-            }
-        },
-        modifier, figura("cenario_" + filhote.cenario),
+        // Sempre o mesmo truque: é por ele que o servidor reconhece o pedido repetido.
+        cuidar = { cuidar(inicio.sabidos.first()) },
+        modifier, cenario = imagemDo(filhote.lar),
         placar = { patio ->
             val pontos by remember { derivedStateOf { jogo.pontos } }
             PontosNoTempo(patio, R.drawable.obj_estrela, pontos, parado = { jogo.vez == VezDoShow.TROCANDO }) { jogo.resta / SHOW_S }
@@ -315,7 +307,14 @@ private fun corDo(truque: String) = when (truque) {
     "pata" -> Color(0xFFFFE2A0)
     "latir" -> Color(0xFFFFCDC6)
     "deitar" -> Color(0xFFE2D3FF)
-    else -> Color(0xFFC6EDD2)
+    "rolar" -> Color(0xFFC6EDD2)
+    "pular" -> Color(0xFFBFEBF2)
+    "girar" -> Color(0xFFFFD0E6)
+    "beijo" -> Color(0xFFFFB9C0)
+    "reverencia" -> Color(0xFFE6E2B4)
+    "toca" -> Color(0xFFFFD3AE)
+    "dancar" -> Color(0xFFD3CDFB)
+    else -> Color(0xFFDDE4EA)
 }
 
 /**

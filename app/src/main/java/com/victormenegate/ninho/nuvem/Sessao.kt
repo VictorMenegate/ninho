@@ -2,7 +2,9 @@ package com.victormenegate.ninho.nuvem
 
 import com.victormenegate.ninho.tela.Paleta
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 sealed interface Sessao {
     data object Carregando : Sessao
@@ -26,6 +28,9 @@ sealed interface Sessao {
     ) : Sessao {
         fun nomeDe(quem: String) = if (quem == uid) meuNome else outroNome
         fun corDe(quem: String) = if (quem == uid) minhaCor else corDoOutro
+
+        /** Que dia é, para o casal, no instante [agora]. */
+        fun diaEm(agora: Long): LocalDate = Instant.ofEpochMilli(agora).atZone(ZoneId.of(fuso)).toLocalDate()
     }
 }
 

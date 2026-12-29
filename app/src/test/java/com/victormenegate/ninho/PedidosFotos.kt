@@ -52,11 +52,11 @@ class PedidosFotos : Fotos() {
     )
 
     private val pedidos = listOf(
-        Pedido("1", "beto", "ana", "Buscar o bolo", 10),
-        Pedido("2", "ana", "beto", "Lavar a louça", 5, Estado.FEITO),
-        Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 20),
-        Pedido("4", "beto", "ana", "Regar as plantas", 5, Estado.FEITO),
-        Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO),
+        Pedido("1", "beto", "ana", "Buscar o bolo", 6),
+        Pedido("2", "ana", "beto", "Lavar a louça", 3, Estado.FEITO),
+        Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 12),
+        Pedido("4", "beto", "ana", "Regar as plantas", 3, Estado.FEITO),
+        Pedido("5", "beto", "ana", "Fazer um café", 3, Estado.CONFIRMADO),
     )
     private val vales = listOf(
         Vale("m", "beto", "Massagem", 30),
@@ -94,10 +94,10 @@ class PedidosFotos : Fotos() {
             Tela(
                 ana,
                 listOf(
-                    Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 20),
-                    Pedido("6", "ana", "beto", "Me ligar", 5, devolvido = true),
-                    Pedido("4", "beto", "ana", "Regar as plantas", 5, Estado.FEITO),
-                    Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO),
+                    Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 12),
+                    Pedido("6", "ana", "beto", "Me ligar", 3, devolvido = true),
+                    Pedido("4", "beto", "ana", "Regar as plantas", 3, Estado.FEITO),
+                    Pedido("5", "beto", "ana", "Fazer um café", 3, Estado.CONFIRMADO),
                 ),
             )
         }
@@ -115,10 +115,10 @@ class PedidosFotos : Fotos() {
                     PedidosConteudo(
                         ana,
                         listOf(
-                            Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO, confirmadoEm = 200),
-                            Pedido("6", "beto", "ana", "Buscar o bolo", 10, Estado.CONFIRMADO, confirmadoEm = 300),
-                            Pedido("7", "beto", "ana", "Lavar a louça", 10, Estado.CONFIRMADO, confirmadoEm = 90),
-                            Pedido("8", "ana", "beto", "Comprar pão", 5, Estado.CONFIRMADO, confirmadoEm = 400),
+                            Pedido("5", "beto", "ana", "Fazer um café", 3, Estado.CONFIRMADO, confirmadoEm = 200),
+                            Pedido("6", "beto", "ana", "Buscar o bolo", 6, Estado.CONFIRMADO, confirmadoEm = 300),
+                            Pedido("7", "beto", "ana", "Lavar a louça", 6, Estado.CONFIRMADO, confirmadoEm = 90),
+                            Pedido("8", "ana", "beto", "Comprar pão", 3, Estado.CONFIRMADO, confirmadoEm = 400),
                         ),
                         vales, guardados.take(1), acoes, vistoAte = ate, aoVerGanhos = { ate = it; visto = it },
                     )
@@ -126,7 +126,7 @@ class PedidosFotos : Fotos() {
                 BarraDeBaixo(Rota.PEDIDOS, {})
             }
         }
-        tela.onNodeWithText("+15 ossinhos!").assertExists()
+        tela.onNodeWithText("+9 ossinhos!").assertExists()
         denovo("pedidos-ganhei-depois", 2_500)
         assertEquals(300L, visto)
     }
@@ -134,7 +134,7 @@ class PedidosFotos : Fotos() {
     @Test fun emDia() = foto("pedidos-em-dia-roxo", Paleta.ROXO) {
         Tela(
             beto,
-            listOf(Pedido("3", "beto", "ana", "Me ligar", 5), Pedido("5", "beto", "ana", "Fazer um café", 5, Estado.CONFIRMADO)),
+            listOf(Pedido("3", "beto", "ana", "Me ligar", 3), Pedido("5", "beto", "ana", "Fazer um café", 3, Estado.CONFIRMADO)),
             emptyList(), emptyList(),
         )
     }
@@ -180,11 +180,11 @@ class PedidosFotos : Fotos() {
 
     /** Um que se repete em cada lugar da lista, e os próximos deles à parte. */
     private val repetidos = listOf(
-        Pedido("1", "beto", "ana", "Molhar as plantas", 5, repete = Repete.DIA, valeDe = HOJE.minusDays(2)),
-        Pedido("2", "ana", "beto", "Lavar o carro", 20, Estado.FEITO, repete = Repete.SEMANA, valeDe = HOJE),
-        Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 20, repete = Repete.SEMANA, valeDe = HOJE),
-        Pedido("4", "beto", "ana", "Lavar a louça", 5, repete = Repete.DIA, valeDe = HOJE.plusDays(1)),
-        Pedido("5", "ana", "beto", "Levar o lixo reciclável até o ponto de coleta do bairro", 10, repete = Repete.SEMANA, valeDe = HOJE.plusDays(5)),
+        Pedido("1", "beto", "ana", "Molhar as plantas", 3, repete = Repete.DIA, valeDe = HOJE.minusDays(2)),
+        Pedido("2", "ana", "beto", "Lavar o carro", 12, Estado.FEITO, repete = Repete.SEMANA, valeDe = HOJE),
+        Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 12, repete = Repete.SEMANA, valeDe = HOJE),
+        Pedido("4", "beto", "ana", "Lavar a louça", 3, repete = Repete.DIA, valeDe = HOJE.plusDays(1)),
+        Pedido("5", "ana", "beto", "Levar o lixo reciclável até o ponto de coleta do bairro", 6, repete = Repete.SEMANA, valeDe = HOJE.plusDays(5)),
     )
 
     @Config(qualifiers = "w390dp-h1160dp-xhdpi")

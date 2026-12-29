@@ -52,6 +52,7 @@ import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.FilhoteVivo
 import com.victormenegate.ninho.filhote.casa.Festa
 import com.victormenegate.ninho.filhote.casa.Saudade
+import com.victormenegate.ninho.filhote.casa.Subida
 import com.victormenegate.ninho.filhote.casa.mereceBeijo
 import com.victormenegate.ninho.filhote.casa.sentiuFalta
 import com.victormenegate.ninho.filhote.casa.ultimoBeijo
@@ -140,7 +141,7 @@ class FestejosTest : Fotos() {
         lateinit var festa: Festa
         montar { festa = lembrarFesta(); CamadaDaFesta(festa) }
         tela.mainClock.advanceTimeBy(100)
-        mudar { festa.subiuPara = 6 }
+        mudar { festa.subiu = Subida(6, 3) }
         val abriu = tela.mainClock.currentTime
         tela.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf(Animacao.FESTA), fazendo())

@@ -78,6 +78,7 @@ import com.victormenegate.ninho.filhote.arte.Olhar
 import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.filhote.filhoteAoVivo
+import com.victormenegate.ninho.filhote.ninho.imagemDo
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.humor.HumorDoDia
 import com.victormenegate.ninho.humor.humores
@@ -98,12 +99,8 @@ import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
-import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -124,7 +121,7 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
             }
         }
     }
-    val hoje = diaDe(agora, s)
+    val hoje = s.diaEm(agora)
 
     val filhote by filhoteAoVivo(s)
     val desenho by aoVivo<DesenhoGuardado?>(s, "desenho do outro", null) { Nuvem.desenhoDoOutro(s) }
@@ -154,8 +151,6 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
         epoca = epocaEm(hoje, datas),
     )
 }
-
-private fun diaDe(agora: Long, s: Sessao.Juntos): LocalDate = Instant.ofEpochMilli(agora).atZone(ZoneId.of(s.fuso)).toLocalDate()
 
 private const val SONECA_MS = 4_800L
 
@@ -196,7 +191,7 @@ fun CasaConteudo(
     vistas: Vistas = lembrarVistas(),
     olhar: Olhar = lembrarOlhar(),
 ) = BoxWithConstraints(modifier.fillMaxSize().preferredFrameRate(CALMO).chamarOlhar(olhar)) {
-    val hoje = diaDe(agora, s)
+    val hoje = s.diaEm(agora)
     val quanto = Necessidade.entries.associateWith { filhote.quanto(it, contrato, agora) }
     val nivel = filhote.nivel(contrato)
     val temTesouro = filhote.temTesouro(hoje)
@@ -322,14 +317,14 @@ fun CasaConteudo(
     val curto = baixa || deChapeu || (maxWidth < 380.dp && densidade.fontScale > 1.15f)
     val altoDaCabeca = alto + lado * if (baixa) ALTO_DELE + .06f else ALTO_DELE
 
-    val cenario = imagem(figura("cenario_" + filhote.cenario))
+    val cenario = imagemDo(filhote.lar)
     val noite by animateFloatAsState(if (dormindo) 1f else 0f, tween(800), label = "noite")
     val escuro = remember(cenario) { cenario.escuroEmCima() }
     RelogioClaro(escuro || dormindo)
     if (dormindo) MusicaDaqui(Faixa.DORMIR)
 
     Cenario(cenario, pe, Modifier.matchParentSize().sangrar())
-    VidaNoCenario(filhote.cenario, cenario, pe, Modifier.matchParentSize().sangrar(), epoca)
+    VidaNoCenario(filhote.lar.nome, cenario, pe, Modifier.matchParentSize().sangrar(), epoca)
     if (epoca != null) {
         Varal(epoca, alturaDoTopo, Modifier.matchParentSize())
         val enfeite = cheio * .32f
@@ -367,7 +362,7 @@ fun CasaConteudo(
         chegando = Saudade.vemCorrendo,
         aoChegar = Saudade::veio,
         aoTocar = recado?.let { { lendo = it; aoLerRecado(it) } },
-        aoFazerCarinho = ::carinho,
+        aoFazerCarinho = { carinho() },
     )
 
     // Um balão por vez, acima da cabeça. O que ele pensa sai de perto dela; o que é de alguém, do canto da tela.
@@ -400,7 +395,7 @@ fun CasaConteudo(
         Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = alturaDeBaixo - 6.dp).then(deDia), livro,
     )
     Medidores(
-        pede, quanto, ::atender,
+        pede, quanto, { atender(it) },
         Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = alturaDeBaixo + livro).then(deDia), medidor,
     )
 
@@ -419,7 +414,7 @@ fun CasaConteudo(
             .statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).then(deDia),
     )
     LinhaDeAcoes(
-        { brincando = true }, { abrir(Rota.LOJA) },
+        { brincando = true }, { abrir(Rota.LOJA) }, { abrir(Rota.NINHO) },
         Modifier.align(Alignment.BottomCenter).onSizeChanged { medidaDeBaixo = with(densidade) { it.height.toDp().value } }
             .padding(start = 14.dp, end = 14.dp, bottom = 12.dp).then(deDia),
     )
@@ -443,10 +438,10 @@ fun CasaConteudo(
     }
 
     if (vendoFicha) FolhaDeBaixo({ vendoFicha = false }, filhote.nome) {
-        Ficha(nivel, filhote.progresso(contrato), quanto, s.cuidados.total, { vendoFicha = false; atender(it) }) { vendoFicha = false; abrir(Rota.AJUSTES) }
+        Ficha(filhote, contrato, quanto, s.cuidados.total, { vendoFicha = false; atender(it) }) { vendoFicha = false; abrir(Rota.AJUSTES) }
     }
     if (brincando) FolhaDeBaixo({ brincando = false }, "Brincar") {
-        Brincadeiras(filhote, contrato, agora, temTesouro) { brincando = false; abrir(it) }
+        Brincadeiras(s, filhote, contrato, agora) { brincando = false; abrir(it) }
     }
 }
 

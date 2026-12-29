@@ -61,6 +61,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.ALTO_DELE
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.arte.Fazendo
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.lembrarMania
@@ -74,6 +75,7 @@ import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.saindoDe
 import com.victormenegate.ninho.filhote.casa.tamanhoNoNivel
+import com.victormenegate.ninho.filhote.ninho.imagemDo
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -81,8 +83,6 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
-import com.victormenegate.ninho.tela.pecas.figura
-import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.sombra
 import kotlin.math.roundToInt
@@ -116,7 +116,7 @@ internal fun PalcoDoCuidado(
     val lado = minOf(maxWidth * .98f, (pe - alturaDoTopo) * cresce) * tamanhoNoNivel(filhote.nivel(contrato))
     val palco = with(densidade) { Palco(Offset(((maxWidth - lado) / 2).toPx(), (pe - lado * CHAO).toPx()), lado.toPx()) }
 
-    val cenario = imagem(figura("cenario_" + filhote.cenario))
+    val cenario = imagemDo(filhote.lar)
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, pe, Modifier.fillMaxSize())
     meio(palco)
@@ -146,7 +146,10 @@ internal fun FilhoteNoPalco(
     FilhoteAnimado(
         mania ?: animacao,
         Modifier.offset { IntOffset(palco.canto.x.roundToInt(), palco.canto.y.roundToInt()) }.size(lado)
-            .then(modifier).clearAndSetSemantics { contentDescription = nome },
+            .then(modifier).clearAndSetSemantics {
+                contentDescription = nome
+                this[Fazendo] = mania ?: animacao
+            },
         vestindo,
         vez,
         chao = NO_CHAO,

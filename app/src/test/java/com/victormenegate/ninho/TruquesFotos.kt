@@ -9,15 +9,19 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
@@ -30,7 +34,6 @@ import com.victormenegate.ninho.filhote.brincar.ShowConteudo
 import com.victormenegate.ninho.filhote.brincar.TruquesConteudo
 import com.victormenegate.ninho.filhote.brincar.TruquesEShow
 import com.victormenegate.ninho.filhote.brincar.tamanhoDoPedido
-import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -38,17 +41,20 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 class TruquesFotos : Fotos() {
+    private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val treinos = mutableListOf<String>()
     private var filhote by mutableStateOf(Filhote(nome = "Golden", nasceu = 0, xp = 45, necessidades = emptyMap(), truques = mapOf("sentar" to 2)))
 
+    private val agora = System.currentTimeMillis()
+
     private fun abrir(nome: String, cor: Paleta = Paleta.AZUL, aprende: Boolean = false) = foto(nome, cor) {
         TruquesConteudo(
-            filhote, Contrato.de(LocalContext.current),
+            if (cor == Paleta.ROXO) beto else ana, filhote, Contrato.de(LocalContext.current), agora,
             cuidar = {
                 treinos += it
                 filhote = filhote.copy(truques = filhote.truques + (it to (filhote.truques[it] ?: 0) + 1))
-                if (aprende) filhote = filhote.copy(xp = filhote.xp + 4)
-                Premio(4, 0, subiu = aprende, aprendeu = aprende)
+                if (aprende) filhote = filhote.copy(nivel = 5, pontos = 0)
+                Premio(4, 0, subiu = aprende, aprendeu = aprende, nivel = 5, doNivel = 10)
             },
             voltar = {},
         )
@@ -63,7 +69,7 @@ class TruquesFotos : Fotos() {
     @Test fun treinar() {
         abrir("truques-senta")
         val dele = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
-        // Gesto errado não conta.
+        // Gesto de outro truque não conta.
         dele.performTouchInput {
             down(center.copy(x = width * .2f))
             moveBy(androidx.compose.ui.geometry.Offset(width * .5f, 0f))
@@ -94,7 +100,7 @@ class TruquesFotos : Fotos() {
     }
 
     @Test fun sabido() {
-        filhote = filhote.copy(xp = 158, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
+        filhote = filhote.copy(nivel = 4, truques = mapOf("sentar" to 5, "pata" to 5, "latir" to 5, "deitar" to 4))
         abrir("truques-deita-roxo", Paleta.ROXO, aprende = true)
         denovo("truques-deita-anel", 1_500)
         val dele = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
@@ -120,21 +126,68 @@ class TruquesFotos : Fotos() {
         denovo("truques-mostrando", 700)
     }
 
-    @Test fun `o que ele ja sabe descansa entre um e outro`() {
-        filhote = filhote.copy(
-            xp = 170, truques = listOf("sentar", "pata", "latir", "deitar", "rolar").associateWith { 5 },
-            ultimas = mapOf("truque" to System.currentTimeMillis()),
-        )
+    @Test fun `sem petisco ele ainda mostra o que sabe, so pela graca`() {
+        quemSabeTudo()
+        filhote = filhote.jaGanhou(ana, agora, "truque", vezes = 3)
         abrir("truques-livre")
-        tela.onNodeWithContentDescription("Fazer um gesto em Golden").performTouchInput { descer(); up() }
+        gesto.performTouchInput { descer(); up() }
         denovo("truques-livre-sentando", 500)
+        assertEquals(Animacao.SENTAR, ele())
         assertEquals(emptyList<String>(), treinos)
-        // E a tela diz por que não veio petisco, também no truque escolhido.
         tela.mainClock.advanceTimeBy(3_000)
         tela.onNodeWithContentDescription("Senta").performClick()
-        denovo("truques-descansando", 600)
+        denovo("truques-sem-petisco", 600)
         tela.onNodeWithText("Mostrar").assertExists()
-        tela.onNode(hasText("em \\d+ s".toRegex())).assertExists()
+        tela.onNodeWithContentDescription("0 petiscos hoje").assertExists()
+    }
+
+    @Test fun `depois dos treinos do dia a aula continua amanha`() {
+        filhote = filhote.copy(nivel = 6, truques = listOf("sentar", "pata", "latir", "deitar", "rolar").associateWith { 5 } + ("pular" to 3))
+            .jaGanhou(ana, agora, "treino", vezes = 4)
+        abrir("truques-pula")
+        tela.onNodeWithText("Arraste para cima").assertExists()
+        tela.onNodeWithContentDescription("1 petisco hoje").assertExists()
+        gesto.performTouchInput { down(center.copy(y = height * .55f)); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, -height * .03f)) }; up() }
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(Animacao.PULO, ele())
+        assertEquals(listOf("pular"), treinos)
+        tela.runOnIdle { filhote = filhote.jaGanhou(ana, agora, "treino", vezes = 5) }
+        denovo("truques-amanha", 3_000)
+        tela.onNodeWithText("Amanhã tem mais").assertExists()
+        // Ele pula de novo se pedirem, mas o servidor nem fica sabendo.
+        gesto.performTouchInput { down(center.copy(y = height * .55f)); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, -height * .03f)) }; up() }
+        tela.mainClock.advanceTimeBy(500)
+        assertEquals(Animacao.PULO, ele())
+        assertEquals(listOf("pular"), treinos)
+    }
+
+    /** Os sete que vieram depois ficam à direita, e a ficha do escolhido vem para a vista. */
+    @Test fun `as fichas rolam ate o truque da vez`() {
+        filhote = filhote.copy(nivel = 32, truques = Contrato.de(app).truques.take(10).associate { it.id to it.vezes } + ("dancar" to 9))
+        abrir("truques-danca", Paleta.ROXO)
+        denovo("truques-danca", 900)
+        tela.onNodeWithText("Faça ziguezague").assertExists()
+        tela.onNodeWithContentDescription("Dança").assertIsDisplayed()
+        // Na placa e na ficha.
+        tela.onAllNodesWithContentDescription("9 de 22 treinos").assertCountEquals(2)
+        tela.onNodeWithContentDescription("Desfila, travado").assertExists()
+        tela.onNodeWithContentDescription("Toca aqui").performClick()
+        denovo("truques-toca", 700)
+        tela.onNodeWithText("Mostrar").performClick()
+        denovo("truques-toca-mostrando", 700)
+        assertEquals(Animacao.TOCA, ele())
+    }
+
+    @Test fun `segurar o focinho da beijo com o dedo ainda la`() {
+        filhote = filhote.copy(nivel = 13, truques = Contrato.de(app).truques.take(7).associate { it.id to it.vezes })
+        abrir("truques-beijo")
+        tela.onNodeWithText("Segure no focinho").assertExists()
+        gesto.performTouchInput { down(center.copy(y = height * .42f)) }
+        tela.mainClock.advanceTimeBy(900)
+        assertEquals(listOf("beijo"), treinos)
+        denovo("truques-beijo-dado", 400)
+        gesto.performTouchInput { up() }
+        assertEquals(listOf("beijo"), treinos)
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
@@ -173,7 +226,7 @@ class TruquesFotos : Fotos() {
     private val gesto get() = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
 
     private fun sabendo(vararg truques: String) {
-        filhote = filhote.copy(xp = 170, truques = truques.associateWith { 5 })
+        filhote = filhote.copy(nivel = 5, truques = truques.associateWith { 5 })
     }
 
     private fun quemSabeTudo() = sabendo("sentar", "pata", "latir", "deitar", "rolar")
@@ -320,22 +373,23 @@ class TruquesFotos : Fotos() {
         tela.onNodeWithText("Recorde! 132").assertDoesNotExist()
     }
 
-    @Test fun `na espera a partida acaba sem erro na tela`() {
+    @Test fun `sem petisco no dia a partida vale por ela mesma`() {
         quemSabeTudo()
-        filhote = filhote.copy(ultimas = mapOf("truque" to System.currentTimeMillis()))
-        jogar("show-na-espera", pedindo("pata").copy(pontos = 50, resta = .3f), recorde = 90, depoisMs = 2_500) { throw FalhaDeRegra("muito-cedo") }
+        filhote = filhote.jaGanhou(ana, agora, "truque", vezes = 3)
+        jogar("show-sem-petisco", pedindo("pata").copy(pontos = 50, resta = .3f), recorde = 90, depoisMs = 2_500) { throw java.io.IOException() }
         tela.onNodeWithText("Recorde: 90").assertExists()
         tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
-        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
         tela.onNode(hasText("Ossinho.*".toRegex())).assertDoesNotExist()
     }
 
-    /** Com a hora do celular errada, só o servidor sabe que ainda é cedo. */
-    @Test fun `nem quando e o servidor que diz que e cedo`() {
-        quemSabeTudo()
-        jogar("show-cedo", pedindo("pata").copy(pontos = 50, resta = .3f), depoisMs = 2_500) { throw FalhaDeRegra("muito-cedo") }
-        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
-        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
+    @Test fun `quem sabe os doze joga com os doze`() {
+        filhote = filhote.copy(nivel = 40, truques = Contrato.de(app).truques.associate { it.id to it.vezes })
+        jogar("show-doze", pedindo("desfilar", "beijo", "toca", "girar", "dancar", "reverencia", rodada = 1))
+        fazer("Desfila")
+        assertEquals(Animacao.PASSARELA, ele())
+        fazer("Beijo")
+        denovo("show-doze-beijo", 700)
+        assertEquals(Animacao.BEIJO, ele())
     }
 
     @Test fun `sem internet da para pegar o premio depois`() {

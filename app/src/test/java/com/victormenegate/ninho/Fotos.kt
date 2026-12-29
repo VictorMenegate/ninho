@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.nuvem.DiasCuidados
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
@@ -68,3 +69,7 @@ abstract class Fotos {
         )
     }
 }
+
+/** Ele no dia de [agora], quando [s] já ganhou [vezes] em cada uma das [acoes]. */
+fun Filhote.jaGanhou(s: Sessao.Juntos, agora: Long, vararg acoes: String, vezes: Int = 1): Filhote =
+    copy(hoje = Filhote.Hoje(s.diaEm(agora).toString(), mapOf(s.uid to acoes.associateWith { vezes })))

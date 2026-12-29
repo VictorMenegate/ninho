@@ -123,8 +123,6 @@ import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.sombra
-import java.time.Instant
-import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -188,7 +186,7 @@ fun TesouroConteudo(
     ensinar: Boolean = false,
     aoAprender: () -> Unit = {},
 ) {
-    val hoje = Instant.ofEpochMilli(agora).atZone(ZoneId.of(s.fuso)).toLocalDate()
+    val hoje = s.diaEm(agora)
     var caca by remember { mutableStateOf(esconder(s.casalId.hashCode() * 31 + hoje.hashCode())) }
     var bau by remember { mutableStateOf<BauAberto?>(null) }
     /** Quem já tocou no baú espera a resposta dele, mesmo que o banco conte antes que o tesouro saiu. */

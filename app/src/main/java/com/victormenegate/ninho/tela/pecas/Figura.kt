@@ -32,12 +32,14 @@ fun figura(nome: String): Int {
  * As imagens já abertas, para a tela que volta não decodificar tudo de novo no meio da transição:
  * `painterResource` só guarda a dele enquanto está à vista.
  */
-private val abertas = object : LruCache<Int, ImageBitmap>((Runtime.getRuntime().maxMemory() / 1024 / 6).toInt()) {
-    override fun sizeOf(id: Int, imagem: ImageBitmap) = imagem.width * imagem.height * 4 / 1024
+private val abertas = object : LruCache<Any, ImageBitmap>((Runtime.getRuntime().maxMemory() / 1024 / 6).toInt()) {
+    override fun sizeOf(chave: Any, imagem: ImageBitmap) = imagem.width * imagem.height * 4 / 1024
 }
 
-fun abrirImagem(contexto: Context, @DrawableRes id: Int): ImageBitmap =
-    abertas[id] ?: ImageBitmap.imageResource(contexto.resources, id).also { abertas.put(id, it) }
+/** A imagem já aberta com esta [chave], ou a que [abrir] fizer agora. */
+fun guardada(chave: Any, abrir: () -> ImageBitmap): ImageBitmap = abertas[chave] ?: abrir().also { abertas.put(chave, it) }
+
+fun abrirImagem(contexto: Context, @DrawableRes id: Int): ImageBitmap = guardada(id) { ImageBitmap.imageResource(contexto.resources, id) }
 
 /** O sistema pediu memória: o que está na tela continua lá, só o guardado sai. */
 fun esquecerImagens() = abertas.evictAll()

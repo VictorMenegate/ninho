@@ -114,11 +114,11 @@ class PedidosTest : Fotos() {
         foto("pedidos-base") { PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), acoes) }
         tela.onNodeWithText("Comprar pão").performClick()
         repeat(4) { passar(); tela.waitForIdle() }
-        tela.onNodeWithContentDescription("Pequeno, 5 ossinhos").assertIsSelected()
+        tela.onNodeWithContentDescription("Pequeno, 3 ossinhos").assertIsSelected()
         tela.onNode(isDialog()).captureRoboImage("build/fotos/pedidos-ideia.png")
         tela.onNode(naFolha and hasText("Pedir")).performClick()
         passar()
-        assertEquals(listOf("Comprar pão 5"), pedidos)
+        assertEquals(listOf("Comprar pão 3"), pedidos)
     }
 
     @Test fun `o que a folha promete e o que o servidor paga`() {
@@ -129,7 +129,7 @@ class PedidosTest : Fotos() {
 
     @Test fun `o ganho da ideia e de quem faz`() {
         foto("pedidos-base") { PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), Acoes()) }
-        tela.onNodeWithContentDescription("Beto ganha 10").assertExists()
+        tela.onNodeWithContentDescription("Beto ganha 6").assertExists()
     }
 
     @Test fun `vale cobrado conta para quem deve cumprir, e so para ele`() {

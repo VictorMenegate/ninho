@@ -41,7 +41,7 @@ fun GanharMais(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: Lo
         "Com ${s.outroNome}", "Fazer juntos", contrato.programa, Tom(paleta.fundo, paleta.macio, paleta.tinta),
         { abrir(Rota.NOSSO) },
     ) { Image(pintura(R.drawable.obj_pipoca), null, Modifier.size(40.dp)) }
-    Brincadeiras(filhote, contrato, agora, filhote.temTesouro(hoje), paraGanhar = true, abrir)
+    Brincadeiras(s, filhote, contrato, agora, paraGanhar = true, abrir)
 }
 
 @Composable

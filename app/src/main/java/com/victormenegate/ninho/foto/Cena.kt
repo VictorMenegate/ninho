@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
+import com.victormenegate.ninho.filhote.ninho.Lar
+import com.victormenegate.ninho.filhote.ninho.VAGAS
 import com.victormenegate.ninho.tela.Paleta
 import java.io.Serializable
 import java.time.LocalDate
@@ -52,7 +54,10 @@ private const val MAIOR = 2.6f
 private const val FUNDO_DO_CHAO = .73f
 
 /** Do meio da cabeça ao alto do que ele usa nela, em fração do quadro dele, na pose em que mais sobe. */
-private val ALTURAS = mapOf("flor" to .23f, "laco" to .26f, "coroa" to .33f, "festa" to .37f, "gorro" to .4f)
+private val ALTURAS = mapOf(
+    "flor" to .23f, "laco" to .26f, "coroa-flores" to .26f, "pirata" to .32f, "coroa" to .33f, "aureola" to .33f, "palha" to .34f,
+    "cartola" to .35f, "bone" to .37f, "festa" to .37f, "gorro" to .4f, "orelhinhas" to .42f, "coroa-real" to .42f,
+)
 
 /** O espaço que a foto guarda acima da cabeça dele. Um chapéu ainda sem medida ganha o do mais alto. */
 fun alturaDoChapeu(vestindo: Map<Lugar, String>): Float = vestindo[Lugar.CABECA]?.let { ALTURAS[it] ?: ALTURAS.values.max() } ?: 0f
@@ -84,7 +89,7 @@ const val MAIOR_LEGENDA = 28
 
 /** Tudo o que sai na foto. */
 data class Cena(
-    val cenario: String,
+    val lar: Lar,
     val vestindo: Map<Lugar, String>,
     val pose: PoseDaFoto,
     val enquadre: Enquadre,
@@ -96,24 +101,31 @@ data class Cena(
 )
 
 /** A foto descrita, para ir num recado: nenhuma imagem sobe, e o outro celular a revela igual. */
-fun Cena.paraMandar(): Map<String, Any> = mapOf(
+fun Cena.paraMandar(): Map<String, Any> = listOfNotNull(
     "pose" to pose.name,
     "moldura" to moldura.name,
     "legenda" to legenda,
     "dia" to dia.toString(),
-    "cenario" to cenario,
+    // O app de antes não conhece o ninho: ele revela a foto no cenário da loja.
+    "cenario" to lar.cenario,
+    lar.mora?.let { "mora" to it },
+    lar.mora?.let { "pecas" to lar.pecas.toList() },
     "vestindo" to vestindo.entries.associate { (lugar, item) -> lugar.id to item },
     "x" to enquadre.x.toDouble(),
     "y" to enquadre.y.toDouble(),
     "zoom" to enquadre.zoom.toDouble(),
-)
+).toMap()
 
 /** A foto que veio num recado, nas cores de quem tirou. `null` quando esta versão do app não a conhece. */
 fun cenaDe(dados: Map<*, *>, minha: Paleta, outra: Paleta): Cena? {
     fun numero(campo: String) = (dados[campo] as? Number)?.toFloat()
     val roupas = dados["vestindo"] as? Map<*, *>
     return Cena(
-        cenario = dados["cenario"] as? String ?: return null,
+        lar = Lar(
+            dados["cenario"] as? String ?: return null,
+            (dados["mora"] as? String)?.takeIf(VAGAS::contains),
+            (dados["pecas"] as? List<*>).orEmpty().filterIsInstance<String>().toSet(),
+        ),
         vestindo = Lugar.entries.mapNotNull { l -> (roupas?.get(l.id) as? String)?.let { l to it } }.toMap(),
         pose = PoseDaFoto.entries.firstOrNull { it.name == dados["pose"] } ?: return null,
         enquadre = Enquadre(numero("x") ?: return null, numero("y") ?: return null, numero("zoom") ?: return null),

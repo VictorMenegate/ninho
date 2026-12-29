@@ -296,7 +296,7 @@ class SonsNasTelasTest : Fotos() {
     @Test fun `cada estrela do truque sobe um tom, e aprender e premio`() {
         var dele by mutableStateOf(filhote.copy(truques = mapOf("sentar" to 3)))
         montar {
-            TruquesConteudo(dele, Contrato.de(LocalContext.current), { id ->
+            TruquesConteudo(ana, dele, Contrato.de(LocalContext.current), agora, { id ->
                 dele = dele.copy(truques = mapOf(id to dele.truques.getValue(id) + 1))
                 Premio(4, 0, subiu = false, aprendeu = dele.truques[id] == 5)
             }, {})

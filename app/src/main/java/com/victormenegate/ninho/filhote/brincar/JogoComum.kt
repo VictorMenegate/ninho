@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
@@ -104,7 +105,6 @@ import com.victormenegate.ninho.filhote.casa.desenharFigura
 import com.victormenegate.ninho.filhote.casa.escuroEmCima
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.luva
-import com.victormenegate.ninho.filhote.casa.minutos
 import com.victormenegate.ninho.filhote.casa.raios
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Sessao
@@ -207,7 +207,7 @@ internal class Patio(val festa: Festa, private val tarefa: Tarefa) {
     val ocupado: Boolean get() = tarefa.ocupada
     val erro: String? get() = tarefa.erro
 
-    fun fazer(acao: suspend () -> Unit) = tarefa.fazer({ if (it == "muito-cedo") "Sem ossinho agora" else null }, acao)
+    fun fazer(acao: suspend () -> Unit) = tarefa.fazer({ null }, acao)
 }
 
 /** Cenário, camadas da brincadeira em [jogo], topo, prêmios. [placar] vai entre o voltar e os ossinhos. */
@@ -217,12 +217,14 @@ internal fun Patio(
     filhote: Filhote,
     contrato: Contrato,
     agora: Long,
-    /** De quem é a espera do ossinho; o tesouro não tem. */
+    /** A que ganha o prêmio; o do tesouro é outro. */
     acao: Acao?,
     voltar: () -> Unit,
     cuidar: suspend () -> Premio,
     modifier: Modifier = Modifier,
+    /** Correr é no quintal, more ele onde morar: a sala não tem chão para isso. */
     @DrawableRes fundo: Int = R.drawable.cenario_quintal,
+    cenario: ImageBitmap = imagem(fundo),
     /** A altura da tela de onde o prêmio sai. A de sempre é acima da cabeça dele: do meio, ele nasceria na cara. */
     premioEm: Float = .36f,
     placar: @Composable RowScope.(Patio) -> Unit,
@@ -231,8 +233,9 @@ internal fun Patio(
     val festa = lembrarFesta()
     val tarefa = lembrarTarefa()
     val patio = remember(festa, tarefa) { Patio(festa, tarefa) }
-    val falta = if (acao == null) 0 else filhote.esperaMs(acao, contrato, agora)
-    // O show só dá experiência: não há ossinho a esperar nem a prometer.
+    // Cada brincadeira rende uma vez por dia para cada um. Depois disso a partida vale por ela mesma.
+    val rende by rememberUpdatedState(acao == null || filhote.sobram(acao, s.uid, contrato, s.diaEm(agora)) > 0)
+    // O show só dá experiência: não há ossinho a prometer.
     val paga = acao == null || contrato.acoes.getValue(acao).ossinhos > 0
     val nivel by rememberUpdatedState(filhote.nivel(contrato))
     val pedir by rememberUpdatedState(cuidar)
@@ -243,9 +246,9 @@ internal fun Patio(
         }
     }
     val deOnde = Offset(constraints.maxWidth / 2f, constraints.maxHeight * premioEm)
-    // Quem sabe se já dá é o servidor: com o relógio daqui errado, a conta da espera também está.
+    // Quem sabe se já ganhou é o servidor: com o relógio daqui errado, o dia também está.
     patio.premiar = {
-        patio.devendo = acao != null && falta == 0L
+        patio.devendo = acao != null && rende
         patio.fazer {
             // O banco costuma avisar do nível novo antes de a resposta chegar.
             val antes = nivel
@@ -260,8 +263,6 @@ internal fun Patio(
         }
     }
 
-    // Correr é no quintal, more ele onde morar: a sala não tem chão para isso.
-    val cenario = imagem(fundo)
     RelogioClaro(remember(cenario) { cenario.escuroEmCima() })
     Cenario(cenario, maxHeight * HORIZONTE_DO_JOGO + 44.dp, Modifier.fillMaxSize(), zoom = 1.25f)
 
@@ -284,8 +285,8 @@ internal fun Patio(
                 Text("${s.ossinhos}", style = MaterialTheme.typography.labelLarge, color = paleta.tinta, maxLines = 1)
             }
         }
-        // Na espera ninguém conta com o prêmio: dizer que faltou internet só assustaria.
-        val aviso = if (falta > 0) "Ossinho em ${minutos(falta)}".takeIf { paga } else patio.erro
+        // Quem já ganhou não conta com o prêmio: dizer que faltou internet só assustaria.
+        val aviso = if (!rende) "Ossinho amanhã".takeIf { paga } else patio.erro
         val premio = if (paga) R.drawable.obj_ossinho else R.drawable.obj_estrela
         if (aviso != null) Etiqueta(aviso, cor = Color.White, icone = premio)
         if (patio.devendo && !patio.ocupado) BotaoGordo("Pegar prêmio", patio.premiar, icone = premio)

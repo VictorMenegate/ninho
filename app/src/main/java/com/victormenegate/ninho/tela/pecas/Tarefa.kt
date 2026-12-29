@@ -14,7 +14,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Com a internet funcionando, culpá-la faria a pessoa procurar defeito onde não tem. */
-internal fun porQueNaoFoi(e: Exception) = if (e is SemResposta) "Sem resposta. Tente de novo." else "Sem internet. Tente de novo."
+internal fun porQueNaoFoi(e: Exception) = when (e) {
+    is FalhaDeRegra -> when (e.motivo) {
+        "sem-ossinhos" -> "Faltam ossinhos."
+        "muito-cedo" -> "Espere um pouquinho."
+        else -> "Não deu. Tente de novo."
+    }
+    is SemResposta -> "Sem resposta. Tente de novo."
+    else -> "Sem internet. Tente de novo."
+}
 
 /** Uma chamada ao servidor por vez, com o que a tela precisa mostrar enquanto isso. */
 class Tarefa(private val escopo: CoroutineScope) {
@@ -33,7 +41,7 @@ class Tarefa(private val escopo: CoroutineScope) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FalhaDeRegra) {
-                erro = explicar(e.motivo) ?: explicarGeral(e.motivo)
+                erro = explicar(e.motivo) ?: porQueNaoFoi(e)
             } catch (e: Exception) {
                 Log.w("Tarefa", "chamando o servidor", e)
                 erro = porQueNaoFoi(e)
@@ -41,12 +49,6 @@ class Tarefa(private val escopo: CoroutineScope) {
                 ocupada = false
             }
         }
-    }
-
-    private fun explicarGeral(motivo: String) = when (motivo) {
-        "sem-ossinhos" -> "Faltam ossinhos."
-        "muito-cedo" -> "Espere um pouquinho."
-        else -> "Não deu. Tente de novo."
     }
 }
 

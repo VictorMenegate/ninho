@@ -4,6 +4,7 @@ import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.TipoDeItem
 import com.victormenegate.ninho.filhote.casa.Vida
 import com.victormenegate.ninho.filhote.casa.ponto
+import com.victormenegate.ninho.filhote.ninho.Lar
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,8 +20,11 @@ class VidaNoCenarioTest {
     private val quadros = (0 until 60 * 30).map { it / 30f }
 
     @Test fun `cada vida e de um cenario que existe`() {
-        val lugares = Contrato.de(RuntimeEnvironment.getApplication()).itens.filter { it.tipo == TipoDeItem.CENARIO }.map { it.id }
-        assertEquals(emptyList<String>(), Vida.entries.mapNotNull { it.cenario } - lugares.toSet())
+        val contrato = Contrato.de(RuntimeEnvironment.getApplication())
+        val lugares = contrato.itens.filter { it.tipo == TipoDeItem.CENARIO }.map { it.id } + contrato.ninho.map { Lar("sala", it.id).nome }
+        val vivos = Vida.entries.flatMap { it.cenarios }
+        assertEquals(emptyList<String>(), vivos - lugares.toSet())
+        assertEquals("um cenário, uma vida só", vivos.distinct(), vivos)
     }
 
     @Test fun `sao poucos pontos, pequenos e dentro da imagem`() {
@@ -40,7 +44,7 @@ class VidaNoCenarioTest {
     }
 
     @Test fun `o que cai ou sobe perto dele fica dos lados, longe do rosto`() {
-        for (v in listOf(Vida.PETALAS, Vida.FOLHAS, Vida.CORACOES, Vida.BALOES, Vida.BRASAS)) for (t in quadros) for (i in 0 until v.pontos) {
+        for (v in listOf(Vida.PETALAS, Vida.FOLHAS, Vida.CORACOES, Vida.BALOES, Vida.BRASAS, Vida.BORBOLETAS)) for (t in quadros) for (i in 0 until v.pontos) {
             val x = v.ponto(i, t).x
             assertTrue("$v $i em $t: $x", x < .3f || x > .7f)
         }

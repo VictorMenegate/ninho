@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Lugar
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.foto.CampoDaLegenda
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
@@ -211,16 +212,16 @@ class FotoFotos : Fotos() {
     /** Toda moldura e toda pose, já como arquivo. */
     @Test fun arquivos() {
         val base = Cena(
-            "sala", mapOf(Lugar.PESCOCO to "gravata"), PoseDaFoto.CONTENTE, Enquadre(), Moldura.BRANCA, "Golden", dia, Paleta.AZUL, Paleta.ROXO,
+            Lar("sala"), mapOf(Lugar.PESCOCO to "gravata"), PoseDaFoto.CONTENTE, Enquadre(), Moldura.BRANCA, "Golden", dia, Paleta.AZUL, Paleta.ROXO,
         )
         val roupas = mapOf(Lugar.CABECA to "festa", Lugar.ROSTO to "oculos")
         val varias = listOf(
             base,
             base.copy(moldura = Moldura.CORACOES, pose = PoseDaFoto.PULANDO, vestindo = roupas, legenda = "Parabéns!"),
-            base.copy(moldura = Moldura.LISTRAS, pose = PoseDaFoto.DEITADO, cenario = "praia", legenda = "Primeira praia do nosso bebê"),
-            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.DORMINDO, cenario = "estrelas", legenda = "Boa noite"),
-            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.PATA, cenario = "quintal", enquadre = Enquadre(.4f, 1.5f, 2f).dentro(PoseDaFoto.PATA), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeira praia do nosso bebê"),
-            base.copy(moldura = Moldura.BRANCA, pose = PoseDaFoto.SENTADO, cenario = "neve", enquadre = Enquadre(.7f, .8f, .6f), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeiro Natal do nosso bebê"),
+            base.copy(moldura = Moldura.LISTRAS, pose = PoseDaFoto.DEITADO, lar = Lar("praia"), legenda = "Primeira praia do nosso bebê"),
+            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.DORMINDO, lar = Lar("estrelas"), legenda = "Boa noite"),
+            base.copy(moldura = Moldura.METADES, pose = PoseDaFoto.PATA, lar = Lar("quintal"), enquadre = Enquadre(.4f, 1.5f, 2f).dentro(PoseDaFoto.PATA), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeira praia do nosso bebê"),
+            base.copy(moldura = Moldura.BRANCA, pose = PoseDaFoto.SENTADO, lar = Lar("neve"), enquadre = Enquadre(.7f, .8f, .6f), minha = Paleta.ROXO, outra = Paleta.AZUL, legenda = "Primeiro Natal do nosso bebê"),
         )
         val folha = Bitmap.createBitmap(540 * 3, 675 * 2, Bitmap.Config.ARGB_8888)
         val tela = android.graphics.Canvas(folha)

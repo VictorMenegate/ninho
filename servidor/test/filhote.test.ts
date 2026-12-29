@@ -31,6 +31,12 @@ async function preparar(filhote: Record<string, unknown> = {}, doCasal: Record<s
   await casal(doCasal);
   await db.doc('casais/c/filhote/atual').set({ ...novoFilhote(T0), ...filhote });
 }
+/** Como o servidor de antes gravava, sem o nível no documento. */
+async function deAntes(xp: number) {
+  const { nivel: _, pontos: __, ...f } = novoFilhote(T0);
+  await preparar();
+  await db.doc('casais/c/filhote/atual').set({ ...f, xp });
+}
 const ler = async () => (await db.doc('casais/c/filhote/atual').get()).data()!;
 const oCasal = async () => (await db.doc('casais/c').get()).data()!;
 
@@ -38,7 +44,7 @@ describe('cuidar', () => {
   it('desconta o tempo de todas as necessidades e soma o efeito', async () => {
     await preparar();
     const r = await cuidar(db, ana, carinho, avisar, T0 + 6 * HORA);
-    expect(r).toEqual({ xp: 2, ossinhos: 0, subiu: false, aprendeu: false });
+    expect(r).toEqual({ xp: 2, ossinhos: 0, subiu: false, aprendeu: false, nivel: 1, premio: 0, ganhou: [] });
 
     const f = await ler();
     expect(f.necessidades.barriga.valor).toBeCloseTo(60 - 20);
@@ -72,7 +78,7 @@ describe('cuidar', () => {
     await expect(cuidar(db, beto, banho, avisar, T0 + 60 * MIN - 1)).rejects.toThrow('muito-cedo');
     await cuidar(db, beto, carinho, avisar, T0 + 1);
     await cuidar(db, beto, banho, avisar, T0 + 60 * MIN);
-    expect((await oCasal()).ossinhos).toEqual({ ana: 2, beto: 2 });
+    expect((await oCasal()).ossinhos).toEqual({ ana: 1, beto: 1 });
   });
 
   it('dois cuidados juntos pagam os ossinhos uma vez só', async () => {
@@ -80,7 +86,7 @@ describe('cuidar', () => {
     const r = await Promise.allSettled([cuidar(db, ana, banho, avisar, T0), cuidar(db, beto, banho, avisar, T0)]);
     expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
     const o = (await oCasal()).ossinhos;
-    expect(o.ana + o.beto).toBe(2);
+    expect(o.ana + o.beto).toBe(1);
     expect((await ler()).xp).toBe(10);
   });
 
@@ -88,7 +94,7 @@ describe('cuidar', () => {
     await preparar();
     await Promise.all([cuidar(db, ana, banho, avisar, T0), cuidar(db, beto, { acao: 'bolinha' }, avisar, T0)]);
     expect((await ler()).xp).toBe(16);
-    expect((await oCasal()).ossinhos).toEqual({ ana: 2, beto: 2 });
+    expect((await oCasal()).ossinhos).toEqual({ ana: 1, beto: 1 });
   });
 
   it('come da mochila até acabar, e a ração não acaba', async () => {
@@ -132,8 +138,8 @@ describe('cuidar', () => {
     expect((await cuidar(db, ana, sentar, avisar, T0)).aprendeu).toBe(true);
     expect((await cuidar(db, ana, sentar, avisar, T0 + MIN)).aprendeu).toBe(false);
     expect((await ler()).truques).toEqual({ sentar: 6 });
-    await expect(cuidar(db, ana, sentar, avisar, T0 + MIN + 1)).rejects.toThrow('muito-cedo');
-    // Truque que ele ainda não sabe não espera.
+    // O que ele já sabe se mostra quando quiserem, sem espera.
+    expect((await cuidar(db, ana, sentar, avisar, T0 + MIN + 1)).aprendeu).toBe(false);
     await cuidar(db, ana, { acao: 'truque', truque: truque('pata') }, avisar, T0 + MIN + 1);
     await cuidar(db, ana, { acao: 'truque', truque: truque('pata') }, avisar, T0 + MIN + 2);
     expect(avisos).toEqual([
@@ -142,14 +148,99 @@ describe('cuidar', () => {
   });
 
   it('avisa quando sobe de nível, e o push que falha não desfaz nada', async () => {
-    await preparar({ xp: 39 });
+    await preparar({ pontos: 39 });
     expect((await cuidar(db, ana, carinho, avisar, T0)).subiu).toBe(true);
-    expect(avisos[0]!.aviso).toEqual({ tipo: 'filhote', titulo: 'Golden subiu de nível', texto: 'Nível 2', tela: 'casa' });
+    expect(avisos[0]!.aviso).toEqual({
+      tipo: 'filhote', titulo: 'Golden subiu de nível', texto: 'Nível 2: 3 ossinhos para cada', tela: 'casa',
+    });
 
-    await db.doc('casais/c/filhote/atual').update({ xp: 79 });
+    await db.doc('casais/c/filhote/atual').update({ pontos: 59 });
     const quebrado = async () => Promise.reject(new Error('sem rede'));
     expect((await cuidar(db, ana, carinho, quebrado, T0 + MIN)).subiu).toBe(true);
-    expect((await ler()).xp).toBe(81);
+    expect(await ler()).toMatchObject({ nivel: 3, pontos: 1 });
+  });
+
+  describe('o que rende por dia', () => {
+    const bolinha: Cuidado = { acao: 'bolinha' };
+    const DIA = 24 * HORA;
+
+    it('cada brincadeira uma vez para cada um; depois ele brinca igual, sem ossinho', async () => {
+      await preparar();
+      expect(await cuidar(db, ana, bolinha, avisar, T0)).toMatchObject({ xp: 6, ossinhos: 1 });
+      expect(await cuidar(db, ana, bolinha, avisar, T0 + 1)).toMatchObject({ xp: 0, ossinhos: 0 });
+      expect((await ler()).necessidades.carinho.valor).toBeCloseTo(55 + 28);
+      expect(await cuidar(db, ana, { acao: 'cabo' }, avisar, T0 + 2)).toMatchObject({ xp: 6, ossinhos: 1 });
+      expect(await cuidar(db, beto, bolinha, avisar, T0 + 3)).toMatchObject({ xp: 6, ossinhos: 1 });
+      expect((await oCasal()).ossinhos).toEqual({ ana: 2, beto: 1 });
+      expect((await ler()).hoje).toEqual({ dia: '2026-03-10', feitos: { ana: { bolinha: 1, cabo: 1 }, beto: { bolinha: 1 } } });
+
+      // 02h UTC do dia 11 ainda é dia 10 em São Paulo.
+      expect((await cuidar(db, ana, bolinha, avisar, Date.parse('2026-03-11T02:00:00Z'))).ossinhos).toBe(0);
+      expect((await cuidar(db, ana, bolinha, avisar, Date.parse('2026-03-11T04:00:00Z'))).ossinhos).toBe(1);
+      expect((await ler()).hoje).toEqual({ dia: '2026-03-11', feitos: { ana: { bolinha: 1 } } });
+    });
+
+    it('a mesma brincadeira duas vezes ao mesmo tempo paga uma', async () => {
+      await preparar();
+      const r = await Promise.all([cuidar(db, ana, bolinha, avisar, T0), cuidar(db, ana, bolinha, avisar, T0)]);
+      expect(r.map((x) => x.ossinhos).sort()).toEqual([0, 1]);
+      expect((await oCasal()).ossinhos).toEqual({ ana: 1, beto: 0 });
+    });
+
+    it('carinho rende cinco vezes e comida três', async () => {
+      await preparar();
+      const vezes = async (c: Cuidado, quantas: number, passo: number) => {
+        let xp = 0;
+        for (let i = 0; i < quantas; i++) xp += (await cuidar(db, ana, c, avisar, T0 + i * passo)).xp;
+        return xp;
+      };
+      expect(await vezes(carinho, 7, MIN)).toBe(5 * 2);
+      await preparar({ mochila: { cenoura: 5 }, necessidades: { ...novoFilhote(T0).necessidades, barriga: { valor: 0, em: T0 } } });
+      expect(await vezes({ acao: 'comer', comida: item('cenoura') }, 4, 1)).toBe(3 * 3);
+      // A comida que não rende experiência ainda mata a fome.
+      expect((await ler()).necessidades.barriga.valor).toBeCloseTo(80);
+    });
+
+    it('cinco treinos de truque novo por dia; o sexto é só brincadeira', async () => {
+      await preparar({ nivel: 6, truques: { sentar: 5 } });
+      const pular: Cuidado = { acao: 'truque', truque: truque('pular') };
+      for (let i = 0; i < 5; i++) expect((await cuidar(db, ana, pular, avisar, T0 + i)).xp).toBe(4);
+      expect(await cuidar(db, ana, pular, avisar, T0 + 5)).toMatchObject({ xp: 0, aprendeu: false });
+      expect((await ler()).truques.pular).toBe(5);
+      // Mostrar o que ele já sabe conta à parte.
+      expect((await cuidar(db, ana, { acao: 'truque', truque: truque('sentar') }, avisar, T0 + MIN + 5)).xp).toBe(4);
+      for (let i = 0; i < 2; i++) await cuidar(db, beto, pular, avisar, T0 + MIN + 6 + i);
+      expect((await cuidar(db, ana, pular, avisar, T0 + DIA)).aprendeu).toBe(true);
+      expect((await ler()).truques.pular).toBe(8);
+    });
+  });
+
+  describe('níveis', () => {
+    it('quem já jogava fica no nível em que estava, com o mesmo tanto da barra', async () => {
+      await deAntes(157);
+      const r = await cuidar(db, ana, carinho, avisar, T0);
+      // Do 4 ao 5 são 100: 37 de 40 viram 92.
+      expect(r).toMatchObject({ nivel: 4, subiu: false });
+      expect(await ler()).toMatchObject({ xp: 159, nivel: 4, pontos: 94 });
+    });
+
+    it('cada nível custa mais que o anterior e paga os dois', async () => {
+      await preparar({ nivel: 3, pontos: 78 });
+      expect(await cuidar(db, ana, carinho, avisar, T0)).toMatchObject({ nivel: 4, subiu: true, premio: 3, ganhou: [] });
+      expect((await oCasal()).ossinhos).toEqual({ ana: 3, beto: 3 });
+      await db.doc('casais/c/filhote/atual').update({ pontos: 98 });
+      expect(await cuidar(db, beto, carinho, avisar, T0 + MIN)).toMatchObject({ nivel: 5, subiu: true, premio: 10 });
+      expect((await oCasal()).ossinhos).toEqual({ ana: 13, beto: 13 });
+      expect(await ler()).toMatchObject({ nivel: 5, pontos: 0 });
+    });
+
+    it('o que é só do nível chega sozinho, uma vez', async () => {
+      await preparar({ nivel: 9, pontos: 199 });
+      expect(await cuidar(db, ana, carinho, avisar, T0)).toMatchObject({ nivel: 10, ganhou: ['sininho'] });
+      expect((await cuidar(db, ana, carinho, avisar, T0 + MIN)).ganhou).toEqual([]);
+      expect((await ler()).tem).toEqual(['sala', 'sininho']);
+      await vestir(db, ana, 'pescoco', item('sininho'));
+    });
   });
 
   describe('dias cuidados', () => {
@@ -218,8 +309,17 @@ describe('loja e casa', () => {
     expect((await oCasal()).ossinhos).toEqual({ ana: 7, beto: 0 });
   });
 
+  it('roupa de nível espera o nível, e a exclusiva não se compra', async () => {
+    await preparar({ nivel: 2 }, { ossinhos: { ana: 100, beto: 0 } });
+    await expect(comprar(db, ana, item('bone'))).rejects.toThrow('nivel-baixo');
+    await db.doc('casais/c/filhote/atual').update({ nivel: 50 });
+    await comprar(db, ana, item('bone'));
+    await expect(comprar(db, ana, item('coroa-real'))).rejects.toThrow('nivel-baixo');
+    expect((await oCasal()).ossinhos.ana).toBe(72);
+  });
+
   it('o mesmo id não compra nem dá de comer duas vezes, e responde igual', async () => {
-    await preparar({ xp: 39 }, { ossinhos: { ana: 20, beto: 0 } });
+    await preparar({ pontos: 39 }, { ossinhos: { ana: 20, beto: 0 } });
     await comprar(db, ana, item('biscoito'), 'c1');
     await comprar(db, ana, item('biscoito'), 'c1');
     expect((await ler()).mochila).toEqual({ biscoito: 4 });
@@ -361,6 +461,12 @@ it('recusa entrada malformada antes de tocar no banco', async () => {
     ['vestir', { lugar: 'pata', item: null }],
     ['vestir', { lugar: 'cabeca', item: 'nada' }],
     ['morarEm', { cenario: 'flor' }],
+    ['morarEm', { lugar: 'praia' }],
+    ['juntar', { id: 'a', peca: 'castelo', quanto: 1 }],
+    ['juntar', { id: 'a', peca: 'casinha', quanto: 0 }],
+    ['juntar', { id: 'a', peca: 'casinha', quanto: 1.5 }],
+    ['juntar', { id: 'a', peca: 'casinha', quanto: '3' }],
+    ['juntar', { peca: 'casinha', quanto: 1 }],
     ['batizar', { nome: 3 }],
   ];
   for (const [nome, data] of casos) {

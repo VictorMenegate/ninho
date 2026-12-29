@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -64,9 +65,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.filhote.Abre
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.abreNo
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.FESTA_CAI
@@ -84,6 +87,7 @@ import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.RelogioClaro
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
+import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlin.math.PI
@@ -109,14 +113,16 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
     internal val alvos = mutableMapOf<AlvoDaFesta, Offset>()
     internal val chegadas = AlvoDaFesta.entries.associateWith { mutableIntStateOf(0) }
     internal var camada = Offset.Zero
-    internal var subiuPara by mutableStateOf<Int?>(null)
+
+    /** O que veio com o nível novo, enquanto a festa dele não fecha. */
+    internal var subiu by mutableStateOf<Subida?>(null)
 
     /** Quantas festas já fecharam: em casa ele ainda comemora um pouco depois de cada uma. */
     var fechadas by mutableIntStateOf(0)
         private set
 
     internal fun fechar() {
-        subiuPara = null
+        subiu = null
         fechadas++
     }
 
@@ -135,7 +141,7 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
         if (premio.xp > 0) voar(AlvoDaFesta.NIVEL, (premio.xp / 2).coerceIn(1, 5), de, calada || comOssinhos)
         voar(AlvoDaFesta.OSSINHOS, premio.ossinhos.coerceAtMost(12), de, calada)
         // A festa espera as estrelas encherem a barra.
-        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = { subiuPara = nivelAntes + 1 }) {}
+        if (premio.subiu) particulas.soltar(VOO_MS + 350, aoAcabar = { subiu = Subida(maxOf(premio.nivel, nivelAntes + 1), premio.doNivel) }) {}
     }
 
     private fun voar(alvo: AlvoDaFesta, quantos: Int, de: Offset, calada: Boolean) = repeat(quantos) { i ->
@@ -145,7 +151,7 @@ class Festa internal constructor(private val figuras: Map<AlvoDaFesta, Painter>,
         particulas.soltar(VOO_MS, i * 70L, aoAcabar = {
             chegadas.getValue(alvo).intValue++
             // Um sim, um não: colados, dez viram um chiado. E a música do nível toca sozinha.
-            if (!calada && subiuPara == null) Sons.tocar(alvo.som, tomSubindo(i, quantos), .45f, espera = 130)
+            if (!calada && subiu == null) Sons.tocar(alvo.som, tomSubindo(i, quantos), .45f, espera = 130)
         }) { t ->
             val origem = if (de.isSpecified) de - camada else center
             val espalhado = origem + Offset(cos(angulo), sin(angulo)) * raio
@@ -200,32 +206,41 @@ fun Modifier.alvoDaFesta(festa: Festa, alvo: AlvoDaFesta): Modifier {
 fun CamadaDaFesta(festa: Festa, modifier: Modifier = Modifier, vestindo: Map<Lugar, String> = emptyMap()) =
     Box(modifier.fillMaxSize().onGloballyPositioned { festa.camada = it.positionInRoot() }) {
         CamadaDe(festa.particulas, Modifier.fillMaxSize())
-        val nivelNovo = festa.subiuPara.takeIf { !festa.segura }
-        LaunchedEffect(nivelNovo) {
-            if (nivelNovo == null) return@LaunchedEffect
+        val subiu = festa.subiu.takeIf { !festa.segura }
+        LaunchedEffect(subiu) {
+            if (subiu == null) return@LaunchedEffect
             delay(MUSICA_MS)
             Sons.tocar(Som.NIVEL)
         }
         AnimatedContent(
-            nivelNovo,
+            subiu,
             // Sem ocupar a tela desde já, o cartão cresceria do canto enquanto aparece.
             Modifier.fillMaxSize(),
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(160)) },
             label = "festa",
-        ) { nivel -> if (nivel != null) SubiuDeNivel(nivel, vestindo, festa::fechar) }
+        ) { nova -> if (nova != null) SubiuDeNivel(nova, vestindo, festa::fechar) }
     }
 
 /** O acorde forte da música vem [ACORDE] segundos depois das três notas que o anunciam: é nele que ele salta. */
 private const val ACORDE = .32f
 private const val MUSICA_MS = ((FESTA_SALTA - ACORDE) * 1_000).toLong()
 
+/** O [nivel] a que ele chegou e os [ossinhos] que cada um ganha por isso. */
+data class Subida(val nivel: Int, val ossinhos: Int)
+
 @Composable
-fun SubiuDeNivel(nivel: Int, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) {
+fun SubiuDeNivel(subida: Subida, vestindo: Map<Lugar, String>, aoFechar: () -> Unit) {
     val contexto = LocalContext.current
-    val truque = remember(nivel) { Contrato.de(contexto).truques.firstOrNull { it.nivel == nivel } }
+    val abre = remember(subida.nivel) { Contrato.de(contexto).abreNo(subida.nivel) }
     CenaDeFesta(Animacao.FESTA, vestindo, aoFechar, estouroMs = (FESTA_CAI * 1_000).toLong()) {
-        Text("Nível $nivel!", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
-        if (truque != null) Etiqueta("Novo truque: ${truque.nome}", cor = Color.White, corDoTexto = paleta.tinta, icone = R.drawable.obj_estrela)
+        Text("Nível ${subida.nivel}!", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
+        if (subida.ossinhos > 0) Etiqueta("+${subida.ossinhos} para cada", cor = Color.White, icone = R.drawable.obj_ossinho)
+        for (a in abre) when (a) {
+            is Abre.UmTruque -> Etiqueta("Novo truque: ${a.truque.nome}", cor = Color.White, icone = R.drawable.obj_estrela)
+            is Abre.UmLugar -> Etiqueta("Novo lugar: ${a.lugar.nome}", cor = Color.White, icone = R.drawable.obj_casinha)
+            is Abre.UmPresente -> Etiqueta("Presente: ${a.item.nome}", cor = Color.White, icone = figura(a.item.figura))
+            is Abre.NaLoja -> Etiqueta("Na loja: ${a.item.nome}", cor = Color.White, icone = figura(a.item.figura))
+        }
     }
 }
 
@@ -305,18 +320,17 @@ internal fun CenaDeFesta(
     }
 }
 
-/** Estrelas e papel picado que espirram dos pés dele, em leque, sobem e caem. */
-private fun Particulas.estouro(estrela: Painter) = repeat(34) { i ->
+/** Estrelas e papel picado que espirram [de] um ponto, em leque, sobem e caem. Sem ele, saem dos pés do filhote. */
+internal fun Particulas.estouro(estrela: Painter, forca: Float = 1f, de: DrawScope.() -> Offset = { Offset(size.width / 2, size.height * (CHAO - .04f)) }) = repeat(34) { i ->
     val rumo = ((i + Random.nextFloat()) / 34 - .5f) * 2.7f
-    val forca = 520 + Random.nextInt(360)
+    val pulo = forca * (520 + Random.nextInt(360))
     val lado = 13 + Random.nextInt(9)
     val giro = Random.nextInt(-360, 360).toFloat()
     val cor = CORES_DO_CONFETE[i % CORES_DO_CONFETE.size]
     val vida = 1_100L + Random.nextInt(500)
     soltar(vida) { t ->
         val s = t * vida / 1_000
-        val pes = Offset(size.width / 2, size.height * (CHAO - .04f))
-        val p = pes + Offset(sin(rumo) * forca * s * (1 - .3f * t), -cos(rumo) * forca * s + 640 * s * s) * density
+        val p = de() + Offset(sin(rumo) * pulo * s * (1 - .3f * t), -cos(rumo) * pulo * s + 640 * s * s) * density
         val alfa = ((1 - t) * 3).coerceAtMost(1f)
         if (i % 3 == 0) desenharFigura(estrela, p, lado * 2.2f * density * (.5f + 4 * t).coerceAtMost(1f), giro * t, alfa)
         else rotate(giro * t, p) {

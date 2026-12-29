@@ -9,15 +9,16 @@ import {
   ACOES,
   BARRIGA_CHEIA,
   HORAS_ATE_ZERO,
+  PECAS,
+  TREINOS_POR_DIA,
   TRUQUES,
-  VEZES_PARA_APRENDER,
-  XP_POR_NIVEL,
   type Acao,
   type Filhote,
   type Item,
   type Lugar,
   type Necessidade,
 } from './contrato.ts';
+import { acertarNivel, crescer } from './nivel.ts';
 
 export type Motivo =
   | 'muito-cedo'
@@ -39,8 +40,6 @@ export type Cuidado =
   | { acao: Exclude<Acao, 'comer' | 'truque' | 'tesouro'> };
 
 type Casal = Awaited<ReturnType<typeof meuCasal>>;
-
-const nivel = (xp: number) => 1 + Math.floor(xp / XP_POR_NIVEL);
 
 /** A mesma conta de `Filhote.quanto` no app, sem arredondar o que é guardado. */
 export function caiuAte(n: Necessidade, m: { valor: number; em: number }, agora: number) {
@@ -71,6 +70,7 @@ export async function comFilhote<T>(
     const f = (await tx.get(ref)).data() as Filhote;
     const feito = id && f.feitos?.find((p) => p.id === id);
     if (feito) return feito.resposta as T;
+    acertarNivel(f);
     const antes = structuredClone(f);
     const r = mudar(f, casal, tx);
     f.mexeu = uid;
@@ -83,20 +83,39 @@ export async function comFilhote<T>(
   return resposta;
 }
 
+const diaDo = ({ doc }: Casal, agora: number) => diaEm(fusoValido(doc.get('fuso')), agora);
+
+/** Anota no dia e diz se ainda rende. Cada um tem as suas vezes, e no dia seguinte elas voltam. */
+export function aindaRende(f: Filhote, casal: Casal, uid: string, oque: string, porDia: number, agora: number) {
+  const dia = diaDo(casal, agora);
+  if (f.hoje?.dia !== dia) f.hoje = { dia, feitos: {} };
+  const meus = (f.hoje.feitos[uid] ??= {});
+  const vezes = meus[oque] ?? 0;
+  if (vezes >= porDia) return false;
+  meus[oque] = vezes + 1;
+  return true;
+}
+
 /** O que todo cuidado faz: o tempo que passou, o efeito, a experiência, quem foi e o dia cuidado. */
-export function registrar(f: Filhote, { ref, doc }: Casal, tx: Transaction, uid: string, acao: Acao, efeito: Item['efeito'], agora: number) {
+export function registrar(
+  f: Filhote,
+  casal: Casal,
+  tx: Transaction,
+  uid: string,
+  acao: Acao,
+  { efeito, xp }: { efeito: Item['efeito']; xp: number },
+  agora: number,
+) {
   for (const n of Object.keys(HORAS_ATE_ZERO) as Necessidade[]) {
     const valor = caiuAte(n, f.necessidades[n], agora) + (efeito?.[n] ?? 0);
     f.necessidades[n] = { valor: Math.min(100, Math.max(0, valor)), em: agora };
   }
 
-  const antes = nivel(f.xp);
-  f.xp += ACOES[acao].xp;
   f.ultimas[acao] = agora;
   f.ultimo = { uid, acao, em: agora };
 
-  contarDia(tx, doc, diaEm(fusoValido(doc.get('fuso')), agora));
-  return { casalId: ref.id, nome: f.nome, nivel: nivel(f.xp), subiu: nivel(f.xp) > antes };
+  contarDia(tx, casal.doc, diaDo(casal, agora));
+  return { casalId: casal.ref.id, nome: f.nome, xp, ...crescer(f, casal, tx, xp) };
 }
 
 /** Um dia cuidado a mais, no máximo um por dia do casal. O total só sobe. */
@@ -114,13 +133,13 @@ function contarDia(tx: Transaction, casal: DocumentSnapshot, hoje: string) {
   });
 }
 
-type Feito = ReturnType<typeof registrar> & { aprendeu?: Truque | null };
+type Feito = { casalId: string; nome: string; nivel: number; subiu: boolean; premio: number; aprendeu?: Truque | null };
 
 /** Conta para o outro que ele subiu de nível ou aprendeu um truque. */
 export async function contar(r: Feito, uid: string, avisar: Avisar) {
   if (!r.subiu && !r.aprendeu) return;
   const titulo = r.aprendeu ? `${r.nome} aprendeu um truque` : `${r.nome} subiu de nível`;
-  const texto = [r.aprendeu?.nome, r.subiu ? `Nível ${r.nivel}` : null].filter(Boolean).join('. ');
+  const texto = [r.aprendeu?.nome, r.subiu ? `Nível ${r.nivel}: ${r.premio} ossinhos para cada` : null].filter(Boolean).join('. ');
   // O cuidado já está gravado: push que falha não pode virar erro na tela.
   await avisar(r.casalId, uid, () => ({ tipo: 'filhote', titulo, texto, tela: 'casa' })).catch((e) =>
     console.warn('aviso do filhote', e),
@@ -140,9 +159,10 @@ export async function cuidar(
   const mudar = (f: Filhote, casal: Casal, tx: Transaction) => {
     repetido = false;
     const ultima = f.ultimas[pedido.acao];
-    // Truque novo se treina quantas vezes quiser; só repetir o que ele já sabe tem espera.
-    const treinando = pedido.acao === 'truque' && (f.truques[pedido.truque.id] ?? 0) < VEZES_PARA_APRENDER;
+    // Truque novo não espera; só repetir o que ele já sabe.
+    const treinando = pedido.acao === 'truque' && (f.truques[pedido.truque.id] ?? 0) < pedido.truque.vezes;
     if (!treinando && ultima !== undefined && agora < ultima + regra.esperaMin * 60_000) throw new ErroDeRegra<Motivo>('muito-cedo');
+    if (pedido.acao === 'truque' && f.nivel < pedido.truque.nivel) throw new ErroDeRegra<Motivo>('nivel-baixo');
 
     let efeito: Item['efeito'] = regra.efeito;
     let aprendeu: Truque | null = null;
@@ -159,21 +179,26 @@ export async function cuidar(
       }
       efeito = pedido.comida.efeito;
     }
-    if (pedido.acao === 'truque') {
+
+    // Depois das vezes do dia ele brinca igual e fica feliz igual, só não rende.
+    const rende = treinando
+      ? aindaRende(f, casal, eu.uid, 'treino', TREINOS_POR_DIA, agora)
+      : aindaRende(f, casal, eu.uid, pedido.acao, regra.porDia, agora);
+    if (pedido.acao === 'truque' && (rende || !treinando)) {
       const { truque } = pedido;
-      if (nivel(f.xp) < truque.nivel) throw new ErroDeRegra<Motivo>('nivel-baixo');
       const vezes = (f.truques[truque.id] ?? 0) + 1;
       f.truques[truque.id] = vezes;
-      if (vezes === VEZES_PARA_APRENDER) aprendeu = truque;
+      if (vezes === truque.vezes) aprendeu = truque;
     }
-
-    if (regra.ossinhos) mexerOssinhos(tx, casal.doc, eu.uid, regra.ossinhos);
-    return { ...registrar(f, casal, tx, eu.uid, pedido.acao, efeito, agora), aprendeu };
+    const ossinhos = rende ? regra.ossinhos : 0;
+    if (ossinhos) mexerOssinhos(tx, casal.doc, eu.uid, ossinhos);
+    return { ...registrar(f, casal, tx, eu.uid, pedido.acao, { efeito, xp: rende ? regra.xp : 0 }, agora), ossinhos, aprendeu };
   };
   const r = await comFilhote(db, eu.uid, mudar, id);
 
   if (!repetido) await contar(r, eu.uid, avisar);
-  return { xp: regra.xp, ossinhos: regra.ossinhos, subiu: r.subiu, aprendeu: r.aprendeu !== null };
+  const { xp, ossinhos, subiu, nivel, premio, ganhou } = r;
+  return { xp, ossinhos, subiu, aprendeu: r.aprendeu !== null, nivel, premio, ganhou };
 }
 
 export async function comprar(db: Firestore, eu: Pessoa, item: Item, id?: string) {
@@ -183,6 +208,7 @@ export async function comprar(db: Firestore, eu: Pessoa, item: Item, id?: string
       f.mochila[item.id] = (f.mochila[item.id] ?? 0) + 1;
     } else {
       if (f.tem.includes(item.id)) throw new ErroDeRegra<Motivo>('ja-tem');
+      if (item.premio || f.nivel < (item.nivel ?? 1)) throw new ErroDeRegra<Motivo>('nivel-baixo');
       f.tem.push(item.id);
     }
     mexerOssinhos(tx, doc, eu.uid, -item.preco);
@@ -202,10 +228,26 @@ export async function vestir(db: Firestore, eu: Pessoa, lugar: Lugar, item: Item
   });
 }
 
+/** As peças prontas de um lugar do ninho, na ordem em que o contrato as conta. */
+const pecasEm = (f: Filhote, lugar?: string) =>
+  PECAS.filter((p) => p.lugar === lugar && f.pecas?.includes(p.id)).map((p) => p.id);
+
+/** As do lugar onde ele mora. Num cenário da loja, nenhuma. */
+export const pecasDaCasa = (f: Filhote) => pecasEm(f, f.mora);
+
 export async function morarEm(db: Firestore, eu: Pessoa, cenario: string) {
   await comFilhote(db, eu.uid, (f) => {
     if (!f.tem.includes(cenario)) throw new ErroDeRegra<Motivo>('nao-tem');
     f.cenario = cenario;
+    delete f.mora;
+  });
+}
+
+/** Um lugar do ninho não se compra: basta já ter uma peça nele. */
+export async function morarNoNinho(db: Firestore, eu: Pessoa, lugar: string) {
+  await comFilhote(db, eu.uid, (f) => {
+    if (!pecasEm(f, lugar).length) throw new ErroDeRegra<Motivo>('nao-tem');
+    f.mora = lugar;
   });
 }
 

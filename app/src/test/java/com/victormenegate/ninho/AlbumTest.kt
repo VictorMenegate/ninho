@@ -12,14 +12,15 @@ import com.victormenegate.ninho.album.figurinhas
 import com.victormenegate.ninho.album.marcosQueFaltam
 import com.victormenegate.ninho.album.novas
 import com.victormenegate.ninho.album.semRepetir
+import com.victormenegate.ninho.filhote.Acao
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Tesouro
+import com.victormenegate.ninho.filhote.brincar.METAS
 import com.victormenegate.ninho.nuvem.DiasCuidados
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +37,8 @@ class AlbumTest {
     private val agora = 1_800_000_000_000L
     private val recem = Filhote(nome = "Golden", nasceu = agora, xp = 0, necessidades = emptyMap())
 
-    private fun fatos(f: Filhote = recem, dias: Int = 0, marcos: Map<Marco, Int> = emptyMap()) = Fatos(f, dias, agora, marcos)
+    private fun fatos(f: Filhote = recem, dias: Int = 0, marcos: Map<Marco, Int> = emptyMap(), estrelas: Map<String, Int> = emptyMap()) =
+        Fatos(f, dias, agora, marcos, estrelas)
     private fun coladas(f: Fatos) = coladas(todas, f, emptySet())
     private fun uma(id: String) = todas.first { it.id == id }
 
@@ -54,16 +56,19 @@ class AlbumTest {
     }
 
     @Test fun `truque cola quando ele aprende e sabe-tudo quando aprende todos`() {
-        val vezes = contrato.vezesParaAprender
-        val quase = fatos(recem.copy(truques = mapOf("sentar" to vezes, "pata" to vezes - 1)))
+        val quase = fatos(recem.copy(truques = mapOf("sentar" to 5, "pata" to 4)))
         assertEquals(setOf("truque-sentar"), coladas(quase))
-        assertEquals(vezes - 1, uma("truque-pata").quanto(quase))
+        assertEquals(4, uma("truque-pata").quanto(quase))
         assertEquals(1, uma("sabe-tudo").quanto(quase))
-        assertTrue("sabe-tudo" in coladas(fatos(recem.copy(truques = contrato.truques.associate { it.id to vezes + 3 }))))
+        assertEquals(9, uma("treinador").quanto(quase))
+        // Ele já valia quando os truques eram cinco, e continua valendo por esses.
+        val cinco = coladas(fatos(recem.copy(truques = contrato.truques.take(5).associate { it.id to it.vezes + 3 })))
+        assertTrue("sabe-tudo" in cinco && "mestre" !in cinco)
+        assertTrue("mestre" in coladas(fatos(recem.copy(truques = contrato.truques.associate { it.id to it.vezes }))))
     }
 
     @Test fun `nivel e tempo de vida`() {
-        val nivel8 = recem.copy(xp = 7 * contrato.xpPorNivel)
+        val nivel8 = recem.copy(nivel = 8)
         assertEquals(setOf("nivel-3", "nivel-5", "nivel-8"), coladas(fatos(nivel8)))
         val dia = 86_400_000L
         assertEquals(29, uma("um-mes").quanto(fatos(recem.copy(nasceu = agora - 29 * dia - 5))))
@@ -73,7 +78,43 @@ class AlbumTest {
     @Test fun `os dias cuidados colam as de 3, 7 e 30, com os ids de sempre`() {
         assertEquals(setOf("sequencia-3", "sequencia-7"), coladas(fatos(dias = 9)))
         assertEquals(9, uma("sequencia-30").quanto(fatos(dias = 9)))
-        assertEquals(setOf("sequencia-3", "sequencia-7", "sequencia-30"), coladas(fatos(dias = 30)))
+        assertEquals(setOf("sequencia-3", "sequencia-7", "sequencia-14", "sequencia-30"), coladas(fatos(dias = 30)))
+    }
+
+    @Test fun `todo jogo com recorde tem a figurinha das tres estrelas`() {
+        for (jogo in METAS.keys) assertEquals(jogo, setOf("estrelas-$jogo") + if (jogo == "show") setOf("show") else emptySet(), coladas(fatos(estrelas = mapOf(jogo to 3))))
+        val quase = fatos(estrelas = METAS.keys.associateWith { 3 } + ("cabo" to 1))
+        assertEquals(1, uma("estrelas-cabo").quanto(quase))
+        assertEquals(28, uma("campeao").quanto(quase))
+        assertTrue("todo-jogo" in coladas(quase) && "campeao" !in coladas(quase))
+        assertTrue("campeao" in coladas(fatos(estrelas = METAS.keys.associateWith { 3 })))
+    }
+
+    @Test fun `fazer de tudo pede as catorze coisas`() {
+        val todas = Acao.entries.associate { it.id to 1L }
+        assertEquals(Acao.entries.size - 1, uma("de-tudo").quanto(fatos(recem.copy(ultimas = todas - "danca"))))
+        assertTrue("de-tudo" in coladas(fatos(recem.copy(ultimas = todas))))
+        // O baú fica no achado do dia, e não nas últimas.
+        assertTrue("de-tudo" in coladas(fatos(recem.copy(ultimas = todas - "tesouro", tesouro = Tesouro("2026-12-23", "ana", 8, null)))))
+    }
+
+    @Test fun `o ninho conta peca, lugar completo e o que foi dos dois`() {
+        val jardim = contrato.ninho.first()
+        val uma = recem.copy(pecas = setOf("casinha"), vaquinhas = mapOf("casinha" to mapOf("ana" to 10, "beto" to 0), "banco" to mapOf("ana" to 1, "beto" to 1)))
+        // A que ainda está juntando não vale, mesmo que seja dos dois.
+        assertEquals(setOf("peca"), coladas(fatos(uma)))
+        assertEquals(setOf("peca", "a-dois"), coladas(fatos(uma.copy(vaquinhas = mapOf("casinha" to mapOf("ana" to 4, "beto" to 6))))))
+        val completo = recem.copy(pecas = jardim.pecas.map { it.id }.toSet(), mora = "jardim")
+        assertEquals(setOf("peca", "mora", "ninho-jardim"), coladas(fatos(completo)))
+        assertEquals(6, uma("pecas-12").quanto(fatos(completo)))
+        val tudo = coladas(fatos(recem.copy(pecas = contrato.ninho.flatMap { l -> l.pecas.map { it.id } }.toSet())))
+        assertEquals(todas.filter { it.grupo == Grupo.NINHO }.map { it.id }.toSet() - "a-dois" - "mora", tudo)
+    }
+
+    @Test fun `as de muitas vezes contam o que o banco disser`() {
+        val muitas = coladas(fatos(marcos = mapOf(Marco.DESENHO to 12, Marco.VALE to 5, Marco.PROGRAMA to 30)))
+        assertEquals(setOf("desenho", "desenho-10", "vale", "vale-5", "programa", "programa-10", "programa-30"), muitas)
+        assertEquals(12, uma("desenho-50").quanto(fatos(marcos = mapOf(Marco.DESENHO to 12))))
     }
 
     /** O total nasce no primeiro cuidado: antes disso o app já parte da maior sequência, e ninguém vê o zero. */
@@ -134,6 +175,9 @@ class AlbumTest {
         Caderno(contexto, "a").apply { ganhar(setOf("comer", "vale")); ver("comer"); contarHumores(setOf("feliz")); contarHumores(setOf("triste")) }
         val outra = Caderno(contexto, "a")
         assertEquals(setOf("feliz", "triste"), outra.humores)
+        assertEquals(2, outra.marcos[Marco.HUMORES])
+        outra.contar(mapOf(Marco.DESENHO to 7))
+        assertEquals(mapOf(Marco.DESENHO to 7, Marco.HUMORES to 2), Caderno(contexto, "a").marcos.filterValues { it > 0 })
         assertEquals(setOf("comer", "vale"), outra.ganhas)
         assertEquals(setOf("comer"), outra.vistas)
         assertEquals(emptySet<String>(), Caderno(contexto, "b").ganhas)
@@ -141,10 +185,12 @@ class AlbumTest {
 
     @Test fun `toda figura existe`() {
         val estrela = figuraDe(contexto, "obj_estrela")
-        for (f in todas) when (val a = f.arte) {
-            is Arte.Objeto -> if (a.figura != "obj_estrela") assertNotEquals(a.figura, estrela, figuraDe(contexto, a.figura))
-            is Arte.Lugarzinho -> assertNotEquals(a.cenario, estrela, figuraDe(contexto, "cenario_" + a.cenario))
-            is Arte.Pose -> assertFalse(a.segurando != null && figuraDe(contexto, "obj_" + a.segurando) == estrela)
+        fun existe(a: Arte): Unit = when (a) {
+            is Arte.Objeto -> if (a.figura != "obj_estrela") assertNotEquals(a.figura, estrela, figuraDe(contexto, a.figura)) else Unit
+            is Arte.Lugarzinho -> assertNotEquals(a.lar.nome, estrela, figuraDe(contexto, a.lar.fundo))
+            is Arte.Pose -> for (nome in a.vestindo.values + listOfNotNull(a.segurando)) assertNotEquals(nome, estrela, figuraDe(contexto, "obj_" + nome.replace('-', '_')))
+            is Arte.Estrelada -> existe(a.arte)
         }
+        for (f in todas) existe(f.arte)
     }
 }

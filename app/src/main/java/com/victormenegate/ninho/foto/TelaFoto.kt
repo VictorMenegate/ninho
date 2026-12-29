@@ -91,6 +91,7 @@ import com.victormenegate.ninho.filhote.arte.NO_CHAO
 import com.victormenegate.ninho.filhote.arte.retratoDoFilhote
 import com.victormenegate.ninho.filhote.brincar.DedoDaDica
 import com.victormenegate.ninho.filhote.brincar.lembrarPrimeiraVez
+import com.victormenegate.ninho.filhote.ninho.imagemDo
 import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.mandar.TopoDeMandar
 import com.victormenegate.ninho.nuvem.Sessao
@@ -111,7 +112,6 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.coberto
-import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.granulado
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
@@ -183,7 +183,7 @@ fun FotoConteudo(
 
     // Sem legenda, o nome dele. O enquadre entra só na hora de tirar: aqui, cada movimento do dedo refaria a tela.
     val cena = Cena(
-        filhote.cenario, filhote.vestindo, pose, Enquadre(), moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
+        filhote.lar, filhote.vestindo, pose, Enquadre(), moldura, legenda.trim().ifEmpty { filhote.nome }, hoje, s.minhaCor, s.corDoOutro,
     )
     suspend fun tirar(id: String = UUID.randomUUID().toString()) {
         val nova = cena.copy(enquadre = enquadre)
@@ -289,7 +289,7 @@ private fun Visor(
     val densidade = LocalDensity.current
     val largura = min(maxWidth, maxHeight * LARGURA / ALTURA)
     val k = with(densidade) { largura.toPx() } / LARGURA
-    val fundo = imagem(figura("cenario_" + cena.cenario))
+    val fundo = imagemDo(cena.lar)
     val letra = remember { letra(contexto) }
     val mexer by rememberUpdatedState(aoMexer)
     val tocar by rememberUpdatedState(aoTocarNele)

@@ -1,7 +1,7 @@
 import { setTimeout as esperar } from 'node:timers/promises';
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { HORAS_ATE_ZERO, type Filhote, type Necessidade } from './contrato.ts';
-import { caiuAte, type Avisar } from './filhote.ts';
+import { caiuAte, pecasDaCasa, type Avisar } from './filhote.ts';
 
 /**
  * O que o widget mostra dele. A cara muda em 30 e em 60, e abaixo de 30 o balão pede a necessidade mais baixa.
@@ -13,7 +13,7 @@ function aparencia(f: Filhote, agora: number) {
   const pior = Math.min(...quanto);
   const pede = pior < 30 ? quanto.indexOf(pior) : null;
   const { cabeca, rosto, pescoco } = f.vestindo;
-  return JSON.stringify([f.nome, f.cenario, cabeca, rosto, pescoco, faixas, pede, f.tesouro?.dia]);
+  return JSON.stringify([f.nome, f.mora ?? f.cenario, pecasDaCasa(f), cabeca, rosto, pescoco, faixas, pede, f.tesouro?.dia]);
 }
 
 /**

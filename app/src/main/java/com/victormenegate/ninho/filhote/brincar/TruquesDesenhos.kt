@@ -2,26 +2,24 @@ package com.victormenegate.ninho.filhote.brincar
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,14 +27,23 @@ import androidx.compose.ui.unit.Dp
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.paleta
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** As [cheias] em amarelo; a que acabou de chegar dá um pulo. */
+/** Quantas estrelas ele junta em cada truque, precise de quantos treinos precisar. */
+internal const val ESTRELAS = 5
+
 @Composable
-internal fun Estrelas(cheias: Int, total: Int, lado: Dp, apagada: Color = paleta.macio) {
+internal fun Estrelas(cheias: Int, total: Int, lado: Dp, apagada: Color = paleta.macio) =
+    Estrelas(cheias.toFloat(), total, lado, "$cheias de $total estrelas", apagada)
+
+/** As [cheias] em amarelo, a última até onde der; a que acabou de ganhar luz dá um pulo. */
+@Composable
+internal fun Estrelas(cheias: Float, total: Int, lado: Dp, descricao: String, apagada: Color = paleta.macio) {
     val pulo = remember { Animatable(1f) }
-    var antes by remember { mutableIntStateOf(cheias) }
+    var antes by remember { mutableFloatStateOf(cheias) }
+    val daVez = ceil(cheias).toInt() - 1
     LaunchedEffect(cheias) {
         if (cheias > antes) {
             pulo.snapTo(1.9f)
@@ -44,16 +51,22 @@ internal fun Estrelas(cheias: Int, total: Int, lado: Dp, apagada: Color = paleta
         }
         antes = cheias
     }
-    Row(Modifier.semantics { contentDescription = "$cheias de $total estrelas" }) {
+    Row(Modifier.semantics { contentDescription = descricao }) {
         repeat(total) { i ->
             Spacer(
                 Modifier.size(lado)
                     .graphicsLayer {
-                        val escala = if (i == cheias - 1) pulo.value else 1f
+                        val escala = if (i == daVez) pulo.value else 1f
                         scaleX = escala
                         scaleY = escala
                     }
-                    .drawBehind { estrela(center, size.width * .4f, if (i < cheias) Mel.face else apagada) },
+                    .drawBehind {
+                        val raio = size.width * .4f
+                        val luz = (cheias - i).coerceIn(0f, 1f)
+                        if (luz < 1) estrela(center, raio, apagada)
+                        // Enche de baixo para cima, como um copo.
+                        if (luz > 0) clipRect(top = center.y + raio * 1.15f - raio * 2.3f * luz) { estrela(center, raio, Mel.face) }
+                    },
             )
         }
     }
@@ -73,16 +86,6 @@ internal fun DrawScope.estrela(meio: Offset, raio: Float, cor: Color) {
     // O contorno arredonda as pontas.
     drawPath(caminho, cor, style = Stroke(raio * .3f, join = StrokeJoin.Round))
     drawPath(caminho, cor)
-}
-
-@Composable
-internal fun Cadeado(cor: Color, lado: Dp) = Canvas(Modifier.size(lado)) {
-    val l = size.width
-    drawArc(cor, 180f, 180f, false, Offset(l * .3f, l * .12f), Size(l * .4f, l * .46f), style = Stroke(l * .11f))
-    drawRect(cor, Offset(l * .245f, l * .34f), Size(l * .11f, l * .14f))
-    drawRect(cor, Offset(l * .645f, l * .34f), Size(l * .11f, l * .14f))
-    drawRoundRect(cor, Offset(l * .16f, l * .44f), Size(l * .68f, l * .46f), CornerRadius(l * .14f))
-    drawCircle(Color.White, l * .075f, Offset(l * .5f, l * .64f))
 }
 
 /** Onde a mão está em [ms] da lição, nas medidas do quadro. */

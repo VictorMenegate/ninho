@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Rect
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.withTranslation
 import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import kotlin.math.PI
@@ -42,6 +44,7 @@ enum class Animacao(val id: String) {
     DESCANSAR("descansar"), OFEGAR("ofegar"), SAPATEAR("sapatear"),
     CHAMAR("chamar"), CARETA("careta"), DANCAR("dancar"), PASSO_E("passo-e"), PASSO_D("passo-d"), PASSO_ALTO("passo-alto"),
     FESTA("festa"), VITORIA("vitoria"), DESFILAR("desfilar"), BEIJO("beijo"), CHEGADA("chegada"),
+    REVERENCIA("reverencia"), TOCA("toca"), BAILAR("bailar"), PASSARELA("passarela"),
 }
 
 /** Numa tela de 120 quadros por segundo ele se mexe a 60, que já é liso e gasta metade da bateria. */
@@ -270,6 +273,26 @@ fun retratoDoFilhote(
     desenharFilhote(contexto, tela, animacao, vestindo, lado.toFloat(), t, segurando, sombra)
 }
 
+/**
+ * Só o desenho dele, com [lado] sendo o do quadro inteiro. Deitado ele ocupa um terço do quadro; de pé ou pulando, a orelha e o
+ * rabo passam dele, e aqui não são cortados.
+ */
+fun recorteDoFilhote(
+    contexto: Context, animacao: Animacao, vestindo: Map<Lugar, String>, lado: Int, t: Float = 0f, segurando: String? = null,
+): Bitmap {
+    val folga = lado / 4
+    val inteiro = Bitmap.createBitmap(lado + 2 * folga, lado + 2 * folga, Bitmap.Config.ARGB_8888)
+    Canvas(inteiro).withTranslation(folga.toFloat(), folga.toFloat()) { desenharFilhote(contexto, this, animacao, vestindo, lado.toFloat(), t, segurando) }
+    val linha = IntArray(inteiro.width)
+    val area = Rect()
+    for (y in 0 until inteiro.height) {
+        inteiro.getPixels(linha, 0, linha.size, 0, y, linha.size, 1)
+        val esquerda = linha.indexOfFirst { it ushr 24 > 16 }
+        if (esquerda >= 0) area.union(esquerda, y, linha.indexOfLast { it ushr 24 > 16 } + 1, y + 1)
+    }
+    return Bitmap.createBitmap(inteiro, area.left, area.top, area.width(), area.height())
+}
+
 private fun Pose.montar(cena: Encenacao, t: Float, olhar: Offset) {
     repousar()
     cena.posar(this, t)
@@ -304,13 +327,23 @@ private val NA_CABECA = mapOf(
     "festa" to Caimento(361f, 14f, 156f),
     "gorro" to Caimento(361f, 34f, 262f),
     "coroa" to Caimento(361f, 40f, 170f),
+    "bone" to Caimento(361f, 46f, 280f),
+    "palha" to Caimento(361f, 44f, 340f),
+    "coroa-flores" to Caimento(361f, 82f, 272f),
+    "orelhinhas" to Caimento(361f, 10f, 240f),
+    "pirata" to Caimento(361f, 50f, 326f),
+    "cartola" to Caimento(361f, 32f, 278f, 4f),
+    "aureola" to Caimento(361f, 10f, 240f),
+    "coroa-real" to Caimento(361f, 8f, 236f),
     "oculos" to Caimento(361f, 172f, 200f),
+    "oculos-coracao" to Caimento(361f, 172f, 230f),
+    "oculos-estrela" to Caimento(361f, 172f, 236f),
 )
 
-private val ALTOS = setOf("festa", "gorro", "coroa")
+private val ALTOS = setOf("festa", "gorro", "coroa", "bone", "palha", "coroa-flores", "orelhinhas", "pirata", "cartola", "aureola", "coroa-real")
 
 /** O que só se vê de frente: a volta da gravata some no pelo da nuca. */
-private val SO_DE_FRENTE = setOf("oculos", "gravata")
+private val SO_DE_FRENTE = setOf("oculos", "oculos-coracao", "oculos-estrela", "gravata")
 private const val MEIO_DA_CABECA = 361f
 
 /** Onde o [retratoDoFilhote] começa, em fração do quadro: com chapéu alto ele o ocupa inteiro. */
@@ -330,10 +363,16 @@ private val NO_PESCOCO = mapOf(
 private val LENCO_NO_RASTRO = Caimento(384f, 446f, 226f, 104f)
 
 /**
- * De costas ou farejando só se vê a volta do pescoço: a ponta do lenço e a do cachecol caem no peito. Até que altura da
+ * De costas ou farejando só se vê a volta do pescoço: a ponta do lenço, o sino e a medalha caem no peito. Até que altura da
  * imagem vai a volta, nos lados e no meio.
  */
-private val VOLTA = mapOf("bandana-azul" to (.22f to .345f), "bandana-roxa" to (.22f to .345f), "cachecol" to (.45f to .53f))
+private val VOLTA = mapOf(
+    "bandana-azul" to (.22f to .345f), "bandana-roxa" to (.22f to .345f), "cachecol" to (.45f to .53f),
+    "sininho" to (.33f to .42f), "medalha" to (.3f to .42f),
+)
+
+/** O que pende do pescoço: deitado, passaria do chão. */
+private val PENDURADOS = setOf("cachecol", "sininho", "medalha")
 
 private fun soAVolta(item: String, imagem: Bitmap): Path? {
     val (lados, meio) = VOLTA[item] ?: return null
@@ -368,7 +407,8 @@ private fun roupasDe(contexto: Context, corpo: Corpo, vestindo: Map<Lugar, Strin
         val imagem = imagemDe(contexto, item)
         if (lugar == Lugar.PESCOCO) {
             val c = if (corpo == Corpo.RASTRO && item.startsWith("bandana")) LENCO_NO_RASTRO else NO_PESCOCO.getValue(corpo)
-            with(c) { add(RoupaPosta(imagem, "tronco", x, y, largura, graus, if (semPeito) soAVolta(item, imagem) else null)) }
+            val sobe = if (corpo == Corpo.DEITADO && item in PENDURADOS) 44 else 0
+            with(c) { add(RoupaPosta(imagem, "tronco", x, y - sobe, largura, graus, if (semPeito) soAVolta(item, imagem) else null)) }
             continue
         }
         val c = NA_CABECA[item] ?: Caimento(366f, 70f, 180f)

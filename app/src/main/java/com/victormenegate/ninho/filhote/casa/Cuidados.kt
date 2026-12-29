@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -63,6 +62,7 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.brincar.estrela
 import com.victormenegate.ninho.filhote.brincar.lembrarEstrelas
+import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -154,19 +154,21 @@ internal fun Anel(n: Necessidade, valor: Int, modifier: Modifier = Modifier) {
     ) { Image(pintura(n.figura), null, Modifier.fillMaxSize(.6f)) }
 }
 
-/** Brincar é o botão da tela; a loja fica de lado, menor. */
+/** Brincar é o botão da tela; a loja e o ninho, onde os ossinhos viram coisa, ficam dos lados, menores. */
 @Composable
-fun LinhaDeAcoes(aoBrincar: () -> Unit, aoAbrirLoja: () -> Unit, modifier: Modifier = Modifier) = Row(
+fun LinhaDeAcoes(aoBrincar: () -> Unit, aoAbrirLoja: () -> Unit, aoAbrirNinho: () -> Unit, modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().height(IntrinsicSize.Max),
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
     BotaoFigura(R.drawable.obj_sacola, "Loja", aoAbrirLoja, Modifier.weight(1f), figuraDp = 36.dp)
-    Tecla(aoBrincar, Modifier.weight(2.8f).fillMaxHeight(), altura = 8.dp) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(44.dp))
-            Text("Brincar", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+    Tecla(aoBrincar, Modifier.weight(2.2f).fillMaxHeight(), altura = 8.dp) {
+        Row(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Image(pintura(R.drawable.obj_bolinha), null, Modifier.size(40.dp))
+            val letra = MaterialTheme.typography.headlineSmall
+            Text("Brincar", style = letra, autoSize = TextAutoSize.StepBased(12.sp, letra.fontSize), maxLines = 1, softWrap = false)
         }
     }
+    BotaoFigura(R.drawable.obj_casinha, "Ninho", aoAbrirNinho, Modifier.weight(1f), figuraDp = 36.dp)
 }
 
 /** [jogos] são os nomes dos recordes dela: a dança tem dois, e o banho, nenhum. */
@@ -190,29 +192,30 @@ private val BRINCADEIRAS = listOf(
 private val AS_QUE_PAGAM = BRINCADEIRAS.filter { it.acao != Acao.TRUQUE } + Brincadeira(Rota.BANHO, "Banho", R.drawable.obj_esponja, Acao.BANHO)
 
 /**
- * O que vai na folha do Brincar: o tesouro, que é um por dia, e as outras embaixo. [temTesouro] é se o de hoje ainda está
- * enterrado; [paraGanhar] mostra as que dão ossinho.
+ * O que vai na folha do Brincar: o tesouro, que é um por dia para os dois, e as outras embaixo, que rendem uma vez por dia para
+ * cada um. [paraGanhar] mostra só as que dão ossinho.
  */
 @Composable
 fun Brincadeiras(
+    s: Sessao.Juntos,
     filhote: Filhote,
     contrato: Contrato,
     agora: Long,
-    temTesouro: Boolean = true,
     paraGanhar: Boolean = false,
     abrir: (Rota) -> Unit,
 ) = BoxWithConstraints {
     // Em tela baixa as quatro linhas cabem sem rolar.
     val figura = if (maxHeight < 560.dp) 50.dp else 66.dp
     val estrelas = lembrarEstrelas()
+    val hoje = s.diaEm(agora)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CartaoDoTesouro(temTesouro, figura) { abrir(TESOURO.rota) }
+        CartaoDoTesouro(filhote.temTesouro(hoje), figura) { abrir(TESOURO.rota) }
         for (linha in (if (paraGanhar) AS_QUE_PAGAM else BRINCADEIRAS).chunked(3)) Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             for (b in linha) CartaoDeBrincar(
-                b, filhote, contrato, agora, figura,
+                b, filhote, contrato, rende = filhote.sobram(b.acao, s.uid, contrato, hoje) > 0, figura,
                 // Quem veio buscar ossinho quer saber dele, e não do recorde.
                 estrelas = if (paraGanhar) null else b.jogos.maxOf(estrelas),
                 Modifier.weight(1f).fillMaxHeight(),
@@ -244,7 +247,7 @@ private fun CartaoDoTesouro(temTesouro: Boolean, figura: Dp, aoTocar: () -> Unit
 }
 
 @Composable
-private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, agora: Long, figura: Dp, estrelas: Int?, modifier: Modifier, aoTocar: () -> Unit) =
+private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato, rende: Boolean, figura: Dp, estrelas: Int?, modifier: Modifier, aoTocar: () -> Unit) =
     Tecla(aoTocar, modifier.semantics { contentDescription = b.nome }, Tom(paleta.fundo, paleta.macio, paleta.tinta)) {
         Column(
             Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -259,11 +262,10 @@ private fun CartaoDeBrincar(b: Brincadeira, filhote: Filhote, contrato: Contrato
             }
             val letra = MaterialTheme.typography.labelMedium
             Text(b.nome, style = letra, autoSize = TextAutoSize.StepBased(9.sp, letra.fontSize), maxLines = 1, softWrap = false)
-            val falta = filhote.esperaMs(b.acao, contrato, agora)
             when {
-                b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count { filhote.sabe(it.id, contrato) }} de ${contrato.truques.size}")
-                // Dá para brincar já; quem espera é o prêmio, por isso o ossinho fica, apagado.
-                falta > 0 -> Rodape(minutos(falta), R.drawable.obj_ossinho, .4f)
+                b.acao == Acao.TRUQUE -> Rodape("${contrato.truques.count(filhote::sabe)} de ${contrato.truques.size}")
+                // Dá para brincar já; o prêmio é que só volta amanhã.
+                !rende -> Rodape("Amanhã", apagado = true)
                 else -> Rodape("+${contrato.acoes.getValue(b.acao).ossinhos}", R.drawable.obj_ossinho)
             }
         }
@@ -281,11 +283,11 @@ private fun EstrelasEmPe(ganhas: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Rodape(texto: String, figura: Int? = null, forca: Float = 1f) = Row(
+private fun Rodape(texto: String, figura: Int? = null, apagado: Boolean = false) = Row(
     Modifier.padding(top = 2.dp).clip(CircleShape).background(Color.White).padding(horizontal = 10.dp, vertical = 3.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (figura != null) Image(pintura(figura), null, Modifier.size(20.dp).alpha(forca))
-    Text(texto, style = MaterialTheme.typography.labelMedium, color = if (forca < 1f) paleta.tintaFraca else paleta.tinta)
+    if (figura != null) Image(pintura(figura), null, Modifier.size(20.dp))
+    Text(texto, style = MaterialTheme.typography.labelMedium, color = if (apagado) paleta.tintaFraca else paleta.tinta, maxLines = 1)
 }

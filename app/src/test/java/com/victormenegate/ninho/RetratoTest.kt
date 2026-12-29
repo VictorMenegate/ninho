@@ -11,6 +11,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.humor.Humor
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.widget.MAIOR_LADO
@@ -51,6 +52,12 @@ class RetratoTest {
     @Test fun guardaELeIgual() = runBlocking {
         Retrato.guardar(contexto, retrato)
         assertEquals(retrato, Retrato.ler(contexto))
+    }
+
+    @Test fun `morando no ninho, a copia leva as pecas de la`() = runBlocking {
+        val ele = retrato.filhote.copy(mora = "jardim", pecas = setOf("casinha", "patinhos"))
+        Retrato.guardar(contexto, retrato.copy(filhote = ele))
+        assertEquals(Lar("praia", "jardim", setOf("casinha")), Retrato.ler(contexto)!!.filhote.lar)
     }
 
     @Test fun limpaESobeAVersao() = runBlocking {
@@ -96,7 +103,7 @@ class RetratoTest {
 
     @Test fun cenaCabeNoLimite() {
         for ((w, h) in listOf(110f to 110f, 360f to 500f, 500f to 180f)) {
-            val b = cena(contexto, "sala", Animacao.FELIZ, emptyMap(), w, h, 34f, 62f)
+            val b = cena(contexto, Lar("sala"), Animacao.FELIZ, emptyMap(), w, h, 34f, 62f)
             assertTrue(maxOf(b.width, b.height) <= MAIOR_LADO)
         }
     }

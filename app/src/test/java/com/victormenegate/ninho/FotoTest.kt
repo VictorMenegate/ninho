@@ -13,6 +13,7 @@ import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
 import com.victormenegate.ninho.filhote.arte.encenar
+import com.victormenegate.ninho.filhote.ninho.Lar
 import com.victormenegate.ninho.foto.Cena
 import com.victormenegate.ninho.foto.Enquadre
 import com.victormenegate.ninho.foto.FORMATO
@@ -51,13 +52,23 @@ class FotoTest {
     @Test fun `a foto descrita chega igual no outro celular`() {
         val roupas = mapOf(Lugar.CABECA to "gorro", Lugar.ROSTO to "oculos")
         for (p in PoseDaFoto.entries) for (m in Moldura.entries) {
-            val foto = Cena("praia", roupas, p, Enquadre(.4f, .9f, 1.5f), m, "Nosso bebê", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
+            val foto = Cena(Lar("praia"), roupas, p, Enquadre(.4f, .9f, 1.5f), m, "Nosso bebê", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
             assertEquals(foto, cenaDe(foto.paraMandar(), Paleta.ROXO, Paleta.AZUL))
         }
     }
 
+    /** O cenário da loja vai junto: é nele que o app de antes, que não conhece o ninho, revela a mesma foto. */
+    @Test fun `a foto tirada no ninho leva o lugar com as pecas que havia la`() {
+        val noNinho = Cena(Lar("praia", "jardim", setOf("casinha", "horta")), emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Oi", LocalDate.of(2026, 12, 23), Paleta.ROXO, Paleta.AZUL)
+        val dados = noNinho.paraMandar()
+        assertEquals("praia", dados["cenario"])
+        assertEquals(noNinho, cenaDe(dados, Paleta.ROXO, Paleta.AZUL))
+        val estranho = cenaDe(dados + ("mora" to "vulcao"), Paleta.ROXO, Paleta.AZUL)!!
+        assertEquals("praia", estranho.lar.nome)
+    }
+
     @Test fun `de uma versao mais nova, a pose que este app nao conhece nao quebra nada`() {
-        val foto = Cena("sala", emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Oi", LocalDate.of(2026, 12, 23), Paleta.AZUL, Paleta.ROXO).paraMandar()
+        val foto = Cena(Lar("sala"), emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Oi", LocalDate.of(2026, 12, 23), Paleta.AZUL, Paleta.ROXO).paraMandar()
         val estranhos = mapOf("pose" to "VOANDO", "moldura" to "FLORES", "dia" to "ontem", "cenario" to 7, "legenda" to 7, "x" to "a", "zoom" to null)
         for (estranho in estranhos) assertNull(estranho.key, cenaDe(foto + estranho.toPair(), Paleta.AZUL, Paleta.ROXO))
     }
@@ -141,7 +152,7 @@ class FotoTest {
     }
 
     private val cena = Cena(
-        "sala", emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Golden", LocalDate.of(2026, 12, 23), Paleta.AZUL, Paleta.ROXO,
+        Lar("sala"), emptyMap(), sentado, Enquadre(), Moldura.BRANCA, "Golden", LocalDate.of(2026, 12, 23), Paleta.AZUL, Paleta.ROXO,
     )
 
     @Test fun `a foto sai do tamanho certo, com moldura, cena e ele`() {

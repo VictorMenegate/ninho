@@ -62,9 +62,10 @@ fun Tecla(
     ligado: Boolean = true,
     /** Fica afundada: aba ou opção escolhida. */
     presa: Boolean = false,
+    /** De quem quer saber enquanto o dedo está nela. */
+    toque: MutableInteractionSource = remember { MutableInteractionSource() },
     conteudo: @Composable BoxScope.() -> Unit,
 ) {
-    val toque = remember { MutableInteractionSource() }
     val apertada by toque.collectIsPressedAsState()
     val tremor = LocalHapticFeedback.current
     val desce by animateDpAsState(

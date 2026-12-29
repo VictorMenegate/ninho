@@ -73,12 +73,20 @@ describe('recados', () => {
     expect((await recados()).docs[0]!.data()).toMatchObject({ autor: 'ana', texto: '', foto });
   });
 
+  it('a foto tirada no ninho leva o lugar e as peças que havia lá', () => {
+    const noNinho = { ...foto, mora: 'jardim', pecas: ['casinha', 'horta'] };
+    expect(fotoDe(noNinho)).toEqual(noNinho);
+  });
+
   it('da foto só passa o que o app sabe revelar', () => {
     expect(fotoDe(undefined)).toBeNull();
     expect(fotoDe({ ...foto, vestindo: undefined, sobra: 'x' })).toEqual({ ...foto, vestindo: {} });
     const ruins: Record<string, unknown>[] = [
       { cenario: 'vulcao' },
       { cenario: 'gorro' },
+      { mora: 'jardim' },
+      { mora: 'jardim', pecas: ['patinhos'] },
+      { mora: 'vulcao', pecas: [] },
       { vestindo: { cabeca: 'gravata' } },
       { vestindo: { mao: 'gorro' } },
       { legenda: '' },

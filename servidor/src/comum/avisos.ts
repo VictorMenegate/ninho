@@ -15,7 +15,7 @@ export type Aviso =
   /** Com o `id` o aparelho sabe se a notificação presa já conta isto. */
   | { tipo: 'pedido' | 'vale'; id: string; titulo: string; texto: string; tela: Tela };
 
-export type Tela = 'casa' | 'humor' | 'pedidos' | 'loja' | 'nosso';
+export type Tela = 'casa' | 'humor' | 'pedidos' | 'loja' | 'nosso' | 'ninho';
 
 /** `null` não avisa. O fuso é o do casal, para saber que dia é para os dois. */
 type Montar = (deNome: string, fuso: string) => Aviso | null;

@@ -2,7 +2,6 @@ package com.victormenegate.ninho.foto
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -19,8 +18,8 @@ import androidx.core.graphics.withTranslation
 import com.victormenegate.ninho.R
 import com.victormenegate.ninho.filhote.arte.CHAO
 import com.victormenegate.ninho.filhote.arte.desenharFilhote
+import com.victormenegate.ninho.filhote.ninho.abrirLar
 import com.victormenegate.ninho.tela.Paleta
-import com.victormenegate.ninho.tela.pecas.figuraDe
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -40,14 +39,7 @@ private const val CANTO = 30f
 
 /** A foto pronta, com moldura e legenda, na [largura] em pixels em que ela vai aparecer. */
 fun revelar(contexto: Context, cena: Cena, largura: Int = LARGURA): Bitmap {
-    val fundo = BitmapFactory.decodeResource(
-        contexto.resources,
-        figuraDe(contexto, "cenario_" + cena.cenario),
-        BitmapFactory.Options().apply {
-            inScaled = false
-            if (largura <= LARGURA / 2) inSampleSize = 2
-        },
-    )
+    val fundo = abrirLar(contexto, cena.lar, if (largura <= LARGURA / 2) 2 else 1)
     return createBitmap(largura, largura * ALTURA / LARGURA).also { foto ->
         Canvas(foto).apply {
             scale(largura / LARGURA.toFloat(), largura / LARGURA.toFloat())
