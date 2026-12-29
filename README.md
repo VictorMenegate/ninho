@@ -8,14 +8,15 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore e FCM), ser
 
 ## O que faz
 
-- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, cresce de nível e nunca morre. Quando ninguém mexe com ele, ele se vira: boceja, se coça, espia um barulho, corre atrás do rabo. Ele não fala: o que quer aparece em figuras. Se o dia passa sem ninguém cuidar, ele chama uma vez, no começo da noite.
+- **Filhote**: os dois cuidam do mesmo. Dar comida na boca, dar banho com espuma e chuveiro, pôr para dormir, fazer carinho. Ele sente fome, sono e saudade com o passar das horas, e nunca morre. São cinquenta níveis, e cada um traz alguma coisa: um truque, uma roupa, um lugar ou ossinhos. Quando ninguém mexe com ele, ele se vira: boceja, se coça, espia um barulho, corre atrás do rabo. Ele não fala: o que quer aparece em figuras. Se o dia passa sem ninguém cuidar, ele chama uma vez, no começo da noite.
 - **Casa**: ele no meio da tela, e em volta só o que tem motivo para aparecer. O que ele precisa surge na hora em que precisa, no máximo duas coisas de cada vez, e todo cuidado continua a dois toques, na ficha que abre pelo nível. Os recados e novidades vêm num balão por vez. São onze cenários, cada um com um movimento discreto: pétalas, folhas, fogueira, roda-gigante.
 - **Festas**: na semana do Carnaval, Páscoa, Dia dos Namorados, São João, Dia das Crianças, Halloween, Natal e Ano-Novo, a casa ganha varal, um enfeite ao lado dele e algo no ar, e luzinhas correm pela barra de abas. O aniversário do namoro também enfeita. E ele comemora: dança quando sobe de nível, pula de vitória no fim de um jogo, se exibe com roupa nova e entra correndo quando alguém volta.
-- **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, chuva de petiscos, copinhos, bolhas de sabão e dança no ritmo da música, com três estrelas para buscar e o recorde de cada um. E truques, ensinados por gestos, com um show de memória para quem já sabe dois.
+- **Brincar**: bolinha, cabo de guerra, esconde-esconde no jardim, passeio com pulos e poças, chuva de petiscos, copinhos, bolhas de sabão e dança no ritmo da música, com três estrelas para buscar e o recorde de cada um. Dá para jogar quantas vezes quiser, mas cada brincadeira rende ossinho uma vez por dia. E doze truques, ensinados por gestos, com um show de memória para quem já sabe dois.
+- **Ninho**: o lugar que os dois constroem, de um quintal vazio a um balão sob as estrelas. São 24 peças em quatro lugares, e cada uma é uma vaquinha: os dois vão pondo ossinhos até ela ficar pronta. Ele pode morar em qualquer um dos lugares, com tudo o que já está lá. Completar leva meses.
 - **Tesouro do dia**: ele fareja, desenterra umas coisas que não eram o tesouro, e você cava. Um só para os dois, sorteado no servidor, e quem chega depois vê quem achou e o quê.
-- **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
+- **Álbum**: 105 figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
 - **Mandar**: desenho, recado ou foto, numa aba só, e trocar de um para outro não perde o que estava no meio. O desenho vai para o widget do outro na hora. O recado, o filhote entrega na boca. A foto é uma polaroide dele, com pose, moldura e legenda, que também dá para guardar na galeria ou mandar por outro app.
-- **Pedidos**: um pede, o outro faz e os ossinhos caem: no pequeno, na hora; nos maiores, quando quem pediu confirma. O que é de sempre volta sozinho, todo dia ou toda semana, e quem deixou passar um dia não acumula. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, que abre a lista.
+- **Pedidos**: um pede, o outro faz e os ossinhos caem: no pequeno, na hora; nos maiores, quando quem pediu confirma. O que é de sempre volta sozinho, todo dia ou toda semana, e quem deixou passar um dia não acumula. Eles compram comida, roupas e cenários para o filhote, peças do ninho ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, que abre a lista.
 - **Nosso**: humor do dia dos dois, contado com um toque, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos. Na dúvida, “Escolhe pra gente”: ele fareja e volta com um dos planos na boca, sem repetir até acabarem. Um programa feito por dia rende ossinhos para os dois.
 - **Mercado**: a lista de compras dos dois. Escreveu, confirmou, entrou, e o teclado continua aberto. Tocar risca e manda para o carrinho, na cor de quem pegou.
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
@@ -26,6 +27,8 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore e FCM), ser
 ![Esconde-esconde, passeio, cabo de guerra, chuva de petiscos e dança](docs/brincar.webp)
 
 ![Pedidos, nosso, mercado, sorteio do programa e loja](docs/casal.webp)
+
+![Pondo ossinhos no jardim, o jardim pronto, o lago, a pracinha e a noite](docs/ninho.webp)
 
 ![Widgets](docs/widgets.webp)
 
@@ -58,9 +61,11 @@ Para pôr no ar com o seu próprio Firebase e o seu servidor, veja [docs/instala
 
 **O que é mole vai atrás.** Orelhas, rabo, focinho e língua são pesos presos por mola: a animação move a cabeça e o tronco, e o balanço sai da conta. Quando ele muda de posição, o desenho que sai e o que entra se encontram no mesmo quadro, com o meio da cabeça no mesmo ponto e uma piscada na hora da troca. Um teste mede quanto ela pula.
 
-**Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
+**Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos, truques, níveis e as peças do ninho.
 
-**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido, fazer um programa a dois e trocar um vale passam pelo servidor, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. No pedido que se repete, a mesma transação que paga abre o próximo, então não há como pagar sem abrir nem abrir dois. O que não vale ponto (datas, humor, afazeres, mercado, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+**Ossinho só muda no servidor.** Cuidar, comprar, pôr na vaquinha, confirmar um pedido, fazer um programa a dois e trocar um vale passam pelo servidor, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. No pedido que se repete, a mesma transação que paga abre o próximo, então não há como pagar sem abrir nem abrir dois. O que não vale ponto (datas, humor, afazeres, mercado, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+
+**O tamanho do jogo é uma conta com teste.** `ritmo.test.ts` joga centenas de dias em milissegundos, com um casal que faz tudo e outro que aparece um pouco por dia, a partir dos mesmos números que o servidor usa. Se alguém mexe num preço e o jogo acaba cedo, a primeira peça sai do primeiro dia ou sobram níveis sem novidade, o teste acusa.
 
 **Um servidor sem porta.** O app nunca chama o servidor. Ele deixa a chamada num documento do Firestore, e um processo em Node, que só escuta essa fila, escreve a resposta no mesmo lugar. Não há endereço, certificado nem porta aberta para cuidar, qualquer máquina com internet serve, e o que chega enquanto ele reinicia continua lá. Chamada com mais de quinze segundos é largada, porque quem pediu já viu o erro. Uma conexão também pode morrer calada, e o Firestore leva quase um minuto para notar: com 4 segundos sem resposta, o app fecha o soquete ele mesmo, a conexão se refaz na hora e a chamada chega. E o projeto inteiro cabe no plano gratuito do Firebase, sem cartão.
 
@@ -87,6 +92,7 @@ app/                     o app, um pacote por assunto
   filhote/arte           boneco, poses e encenações
   filhote/casa           a tela principal
   filhote/brincar        cuidados e brincadeiras; a física e os gestos são funções puras
+  filhote/ninho          os lugares e as peças que os dois juntam
   album                  as figurinhas do casal
   mandar                 a aba que junta os pacotes desenho, recados e foto
   widget, aviso          o que chega na tela inicial e na gaveta do outro
