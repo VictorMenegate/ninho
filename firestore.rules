@@ -26,12 +26,15 @@ service cloud.firestore {
     }
 
     match /casais/{casal} {
+      // Com `fim`, os dois se separaram: o ninho fica guardado, mas nenhum deles entra.
+      function aberto(c) {
+        return request.auth != null && request.auth.uid in c.membros && !('fim' in c);
+      }
       function souDoCasal() {
-        return request.auth != null
-          && request.auth.uid in get(/databases/$(database)/documents/casais/$(casal)).data.membros;
+        return aberto(get(/databases/$(database)/documents/casais/$(casal)).data);
       }
 
-      allow get: if request.auth != null && request.auth.uid in resource.data.membros;
+      allow get: if aberto(resource.data);
 
       // O que mexe em ossinhos ou no filhote passa pelo servidor; o app só lê.
       match /filhote/{doc} { allow read: if souDoCasal(); }

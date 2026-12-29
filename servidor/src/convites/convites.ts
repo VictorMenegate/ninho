@@ -3,6 +3,7 @@ import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from 'fi
 import { meuCasal, type Pessoa } from '../comum/chamada.ts';
 import { fusoValido } from '../comum/dias.ts';
 import { ErroDeRegra } from '../comum/erros.ts';
+import { aindaGuardado } from '../contas/contas.ts';
 import { novoFilhote } from '../filhote/contrato.ts';
 
 export const VALIDADE_MS = 24 * 60 * 60_000;
@@ -77,23 +78,30 @@ export async function aceitarConvite(db: Firestore, eu: ComNome, codigo: string,
     const o = await tx.get(outro);
     if (o.get('casalId')) return { motivo: 'codigo-invalido' };
 
-    const casal = db.collection('casais').doc();
     const ultimo = u!.get('convite') as string | undefined;
     const meuConvite = ultimo ? await tx.get(db.doc(`convites/${ultimo}`)) : undefined;
-    tx.create(casal, {
-      membros: [dono, eu.uid],
-      nomes: { [dono]: c!.get('nome'), [eu.uid]: eu.nome },
-      // Quem convida começa azul; os dois trocam nos ajustes.
-      cores: { [dono]: 'azul', [eu.uid]: 'roxo' },
-      ossinhos: { [dono]: 0, [eu.uid]: 0 },
-      cuidados: { total: 0, ultimoDia: null },
-      sequencia: { dias: 0, ultimoDia: null },
-      fuso: fusoValido(fuso),
-      criadoEm: FieldValue.serverTimestamp(),
-    });
-    tx.create(casal.collection('filhote').doc('atual'), novoFilhote(agora));
-    tx.set(outro, { casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
-    tx.set(meu, { nome: eu.nome, casalId: casal.id, convite: FieldValue.delete() }, { merge: true });
+    const antes = u!.get('antes.casal') as string | undefined;
+    const guardado = antes && antes === o.get('antes.casal') ? await tx.get(db.doc(`casais/${antes}`)) : undefined;
+    const nomes = { [dono]: c!.get('nome'), [eu.uid]: eu.nome };
+    const casal = aindaGuardado(guardado, agora) ? guardado.ref : db.collection('casais').doc();
+    if (casal.id === guardado?.id) tx.update(casal, { nomes, fim: FieldValue.delete() });
+    else {
+      tx.create(casal, {
+        membros: [dono, eu.uid],
+        nomes,
+        // Quem convida começa azul; os dois trocam nos ajustes.
+        cores: { [dono]: 'azul', [eu.uid]: 'roxo' },
+        ossinhos: { [dono]: 0, [eu.uid]: 0 },
+        cuidados: { total: 0, ultimoDia: null },
+        sequencia: { dias: 0, ultimoDia: null },
+        fuso: fusoValido(fuso),
+        criadoEm: FieldValue.serverTimestamp(),
+      });
+      tx.create(casal.collection('filhote').doc('atual'), novoFilhote(agora));
+    }
+    const juntos = { casalId: casal.id, convite: FieldValue.delete(), antes: FieldValue.delete() };
+    tx.set(outro, juntos, { merge: true });
+    tx.set(meu, { nome: eu.nome, ...juntos }, { merge: true });
     tx.delete(convite);
     // Vencido, o código pode já ser de outra pessoa.
     if (meuConvite?.get('dono') === eu.uid) tx.delete(meuConvite!.ref);

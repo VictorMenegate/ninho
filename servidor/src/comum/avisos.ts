@@ -1,6 +1,6 @@
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getMessaging, type AndroidConfig, type BatchResponse, type FidMulticastMessage } from 'firebase-admin/messaging';
-import { ateMeiaNoite, fusoValido } from './dias.ts';
+import { ateMeiaNoite, FUSO_PADRAO, fusoValido } from './dias.ts';
 
 export type Enviar = (m: FidMulticastMessage) => Promise<BatchResponse>;
 
@@ -13,7 +13,8 @@ export type Aviso =
   | { tipo: 'retrato' }
   | { tipo: 'humor' | 'recado' | 'filhote' | 'programa'; titulo: string; texto?: string; tela: Tela }
   /** Com o `id` o aparelho sabe se a notificação presa já conta isto. */
-  | { tipo: 'pedido' | 'vale'; id: string; titulo: string; texto: string; tela: Tela };
+  | { tipo: 'pedido' | 'vale'; id: string; titulo: string; texto: string; tela: Tela }
+  | { tipo: 'denuncia'; titulo: string; texto: string };
 
 export type Tela = 'casa' | 'humor' | 'pedidos' | 'loja' | 'nosso' | 'ninho';
 
@@ -46,13 +47,13 @@ export async function avisarOutro(
 
   const para = (casal.get('membros') as string[] | undefined)?.find((m) => m !== autor);
   if (!para) return 0;
+  return mandar(db, enviar, para, { ...aviso, casalId, para, deNome }, entrega(aviso, fuso, agora));
+}
+
+async function mandar(db: Firestore, enviar: Enviar, para: string, data: Record<string, string>, android: AndroidConfig) {
   const aparelhos = await db.collection(`usuarios/${para}/aparelhos`).get();
   if (aparelhos.empty) return 0;
-  const r = await enviar({
-    fids: aparelhos.docs.map((d) => d.id),
-    data: { ...aviso, casalId, para, deNome },
-    android: entrega(aviso, fuso, agora),
-  });
+  const r = await enviar({ fids: aparelhos.docs.map((d) => d.id), data, android });
 
   await Promise.all(
     r.responses.map((x, i) =>
@@ -62,6 +63,17 @@ export async function avisarOutro(
   return r.successCount;
 }
 
+const enviar: Enviar = (m) => getMessaging().sendEachForMulticast(m);
+
 /** O mesmo, com o banco e o FCM de verdade. */
 export const avisar = (casalId: string, autor: string, montar: Montar) =>
-  avisarOutro(getFirestore(), (m) => getMessaging().sendEachForMulticast(m), casalId, autor, montar);
+  avisarOutro(getFirestore(), enviar, casalId, autor, montar);
+
+/** Para quem cuida do Ninho, que é um usuário como os outros. Sem `DONO` no ambiente, só o registro conta. */
+export async function avisarDono(titulo: string, texto: string) {
+  console.warn(titulo, texto);
+  const para = process.env.DONO;
+  if (!para) return;
+  const aviso: Aviso = { tipo: 'denuncia', titulo, texto };
+  await mandar(getFirestore(), enviar, para, { ...aviso, para }, entrega(aviso, FUSO_PADRAO, Date.now()));
+}

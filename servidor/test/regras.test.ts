@@ -47,6 +47,22 @@ describe('regras', () => {
     }
   });
 
+  it('separados, nem os dois entram mais no ninho', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await updateDoc(doc(c.firestore(), 'casais/c'), { fim: serverTimestamp() });
+      await setDoc(doc(c.firestore(), 'casais/c/mercado/x'), { texto: 'Leite', pegoPor: null, autor: 'ana', em: serverTimestamp() });
+      await setDoc(doc(c.firestore(), 'denuncias/x'), { de: 'ana', contra: 'beto' });
+    });
+    for (const db of [como('ana'), como('beto')]) {
+      await assertFails(getDoc(doc(db, 'casais/c')));
+      await assertFails(getDocs(collection(db, 'casais/c/desenhos')));
+      for (const caminho of [...SO_DO_SERVIDOR, 'casais/c/mercado/x', 'denuncias/x']) await assertFails(getDoc(doc(db, caminho)));
+      await assertFails(deleteDoc(doc(db, 'casais/c/mercado/x')));
+    }
+    await assertFails(addDoc(collection(como('ana'), 'casais/c/desenhos'), desenho('ana')));
+    await assertFails(deleteDoc(doc(como('ana'), 'casais/c/desenhos/d')));
+  });
+
   it('ninguém se coloca num casal nem lê convite', async () => {
     await assertFails(setDoc(doc(como('caio'), 'usuarios/caio'), { casalId: 'c' }));
     await assertFails(updateDoc(doc(como('ana'), 'casais/c'), { membros: ['ana', 'caio'] }));
