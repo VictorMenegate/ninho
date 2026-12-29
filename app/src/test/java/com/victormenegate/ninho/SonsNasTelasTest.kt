@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -29,6 +30,8 @@ import com.victormenegate.ninho.filhote.brincar.CaboConteudo
 import com.victormenegate.ninho.filhote.brincar.Camadas
 import com.victormenegate.ninho.filhote.brincar.ComerConteudo
 import com.victormenegate.ninho.filhote.brincar.PasseioConteudo
+import com.victormenegate.ninho.filhote.brincar.Show
+import com.victormenegate.ninho.filhote.brincar.ShowConteudo
 import com.victormenegate.ninho.filhote.brincar.TruquesConteudo
 import com.victormenegate.ninho.filhote.casa.CasaConteudo
 import com.victormenegate.ninho.nosso.NossoConteudo
@@ -313,6 +316,26 @@ class SonsNasTelasTest : Fotos() {
         assertTrue(estrelas[1].tom > estrelas[0].tom)
         assertEquals(1, sons.count { it == Som.MORDIDA })
         assertEquals(1, sons.count { it == Som.PREMIO })
+    }
+
+    @Test fun `no show cada acerto soa, o latido e o dele, e o erro soa uma vez`() {
+        val sabe = filhote.copy(truques = mapOf("sentar" to 5, "latir" to 5))
+        val pedido = Show(1, listOf("sentar", "latir"), rodada = 1, pedido = listOf("latir", "sentar"), resta = 30f)
+        montar { ShowConteudo(ana, sabe, Contrato.de(LocalContext.current), agora, {}, { nada }, inicio = pedido) }
+        passar(600)
+        fun fazer(truque: String) {
+            val acoes = no("Fazer um gesto em Golden").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            tela.runOnUiThread { acoes.first { it.label == truque }.action() }
+            passar(400)
+        }
+        fazer("Fala")
+        assertEquals(listOf(Som.LATIDO), sons)
+        fazer("Fala")
+        assertEquals("trocado não late", listOf(Som.LATIDO, Som.NAO), sons)
+        fazer("Senta")
+        assertEquals("a inteira soma a estrela", listOf(Som.CERTO, Som.ESTRELA), sons.drop(2))
+        passar(800)
+        assertEquals("e o próximo pedido chega", Som.PULO, sons.last())
     }
 
     @Test fun `confirmar e premio, e o que o outro fez chega calado`() {

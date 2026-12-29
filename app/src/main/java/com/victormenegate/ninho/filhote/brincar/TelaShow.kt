@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -86,6 +86,8 @@ import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.tomSubindo
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
@@ -123,6 +125,7 @@ internal fun ShowConteudo(
     cuidar: suspend (String) -> Premio,
     modifier: Modifier = Modifier,
     recorde: Recorde = remember { Recorde(0) {} },
+    poses: Map<String, ImageBitmap> = lembrarPoses(filhote, contrato),
     inicio: Show = remember { Show(Random.nextInt(100_000), filhote.sabidos(contrato)) },
 ) {
     var jogo by remember { mutableStateOf(inicio) }
@@ -145,7 +148,6 @@ internal fun ShowConteudo(
             PontosNoTempo(patio, R.drawable.obj_estrela, pontos, parado = { jogo.vez == VezDoShow.TROCANDO }) { jogo.resta / SHOW_S }
         },
     ) { patio ->
-        val contexto = LocalContext.current
         val densidade = LocalDensity.current
         val tremor = LocalHapticFeedback.current
         val tela = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -153,7 +155,6 @@ internal fun ShowConteudo(
         // Em tela baixa ele desce, para o chapéu não encostar nos cartões.
         val peDele = if (maxHeight < 700.dp) .84f else .77f
         val palco = remember(tela) { Palco(tela.ponto(.5f, peDele) - Offset(cao / 2, cao * CHAO), cao) }
-        val poses = remember(filhote.vestindo) { posesDe(contexto, inicio.sabidos, filhote.vestindo) }
         val petisco = pintura(R.drawable.obj_biscoito)
         val coracao = pintura(R.drawable.obj_coracao)
         val flor = pintura(R.drawable.obj_flor)
@@ -200,6 +201,8 @@ internal fun ShowConteudo(
             if (novo.virou && !antes.virou) Sons.tocar(Som.TOQUE)
             if (novo.vez == VezDoShow.FIM && antes.vez != VezDoShow.FIM) {
                 bateu = recorde.bater(novo.pontos)
+                // O truque que o fim cortou não volta na partida seguinte.
+                faz = Animacao.PARADO
                 anuncios.calar()
                 Sons.tocar(if (bateu) Som.NIVEL else Som.CERTO)
                 patio.atras.chuva(tela, petisco, coracao, flor)
@@ -222,10 +225,10 @@ internal fun ShowConteudo(
             }
             atuar(animacaoDo(id, dePe = false))
             anuncios.calar()
-            Sons.tocar(if (id == "latir") Som.LATIDO else Som.CERTO, .85f + .07f * novo.feitos, .7f)
+            if (id == "latir") Sons.tocar(Som.LATIDO, volume = .8f) else Sons.tocar(Som.CERTO, tomSubindo(novo.feitos - 1, novo.pedido.size), .7f)
             tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
             if (novo.vez != VezDoShow.TROCANDO) return
-            Sons.tocar(Som.ESTRELA, .85f + .05f * novo.limpas.coerceAtMost(MAIOR_BONUS), .6f)
+            Sons.tocar(Som.ESTRELA, tomSubindo(novo.limpas, MAIOR_BONUS + 1), .6f)
             tremor.performHapticFeedback(HapticFeedbackType.Confirm)
             patio.atras.explosao(cabeca, cao * .22f, coracao, estrela)
             patio.soltas.numero(palco.naTela(.84f, .3f), medidor.measure("+${novo.ganhou}", letrona), tinta)
@@ -261,7 +264,8 @@ internal fun ShowConteudo(
         val rodada by remember { derivedStateOf { jogo.rodada } }
         val folga = if (pedido.size > 4) 6.dp else 8.dp
         val largura = minOf(if (maxHeight < 700.dp) CARTAO_BAIXO else 100.dp, (maxWidth - 20.dp - folga * (pedido.size - 1)) / pedido.size)
-        Row(
+        val sumiram by remember { derivedStateOf { saem > .98f } }
+        if (!sumiram) Row(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = ALTO_DOS_CARTOES).graphicsLayer {
                 // Saem quando a sequência acaba, para a próxima entrar, e de vez no fim.
                 val troca = if (jogo.vez == VezDoShow.TROCANDO) ((jogo.tempo - TROCA_S + SOME_S) / SOME_S).coerceIn(0f, 1f) else 0f
@@ -279,7 +283,8 @@ internal fun ShowConteudo(
                     val aberto by remember { derivedStateOf { jogo.aberto(i) } }
                     val feito by remember { derivedStateOf { i < jogo.feitos } }
                     val daVez by remember { derivedStateOf { i == jogo.feitos } }
-                    CartaoDoPedido(truques.first { it.id == id }.nome, id, poses.getValue(id), fas[i], i, aberto, feito, daVez, largura)
+                    val erros by remember { derivedStateOf { if (i == jogo.feitos) jogo.tropecos else 0 } }
+                    CartaoDoPedido(truques.first { it.id == id }.nome, id, poses.getValue(id), fas[i], i, aberto, feito, daVez, erros, largura)
                 }
             }
         }
@@ -313,10 +318,13 @@ private fun corDo(truque: String) = when (truque) {
     else -> Color(0xFFC6EDD2)
 }
 
-/** O que alguém da plateia pede, com quem o segura espiando por cima. Feito, ele pula; de costas, só mostra a patinha. */
+/**
+ * O que alguém da plateia pede, com quem o segura espiando por cima. Feito, ele pula; de costas, só mostra a patinha; a cada
+ * um dos [erros], balança para dizer que é este.
+ */
 @Composable
 private fun CartaoDoPedido(
-    nome: String, truque: String, pose: ImageBitmap, quem: Painter, i: Int, aberto: Boolean, feito: Boolean, daVez: Boolean, largura: Dp,
+    nome: String, truque: String, pose: ImageBitmap, quem: Painter, i: Int, aberto: Boolean, feito: Boolean, daVez: Boolean, erros: Int, largura: Dp,
 ) {
     val entra = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -331,8 +339,15 @@ private fun CartaoDoPedido(
         pulo.animateTo(1f, tween(110))
         pulo.animateTo(0f, spring(dampingRatio = .35f, stiffness = 420f))
     }
+    val chama = remember { Animatable(1f) }
+    LaunchedEffect(erros) {
+        if (erros == 0) return@LaunchedEffect
+        chama.snapTo(0f)
+        chama.animateTo(1f, tween(500, easing = LinearEasing))
+    }
     Box(
         Modifier.size(largura, (largura * PROPORCAO).coerceAtLeast(70.dp)).graphicsLayer {
+            rotationZ = 8 * sin(chama.value * 6 * PI).toFloat() * (1 - chama.value)
             translationY = -24.dp.toPx() * (1 - entra.value) - 12.dp.toPx() * pulo.value
             alpha = entra.value.coerceIn(0f, 1f)
             scaleX = cresce

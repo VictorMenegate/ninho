@@ -304,13 +304,18 @@ class TruquesFotos : Fotos() {
 
     @Test fun `no fim a plateia comemora e o premio vem uma vez so`() {
         quemSabeTudo()
-        jogar("show-fim", pedindo("rolar", "sentar", "latir", "pata").copy(pontos = 132, resta = .3f), recorde = 90, depoisMs = 1_900)
+        jogar("show-fim-antes", pedindo("rolar", "sentar", "latir", "pata").copy(pontos = 131, resta = .5f), recorde = 90, depoisMs = 200)
+        fazer("Rola")
+        assertEquals(Animacao.ROLAR, ele())
+        denovo("show-fim", 1_900)
         denovo("show-fim-estrelas", 1_300)
         tela.onNodeWithContentDescription("3 de 3 estrelas").assertExists()
+        tela.onNode(hasStateDescription("Agora")).assertDoesNotExist()
         tela.onNodeWithText("Recorde! 132").assertExists()
         assertEquals(listOf("sentar"), premios)
         tela.onNodeWithText("De novo").performClick()
         denovo("show-de-novo", 900)
+        assertEquals("o truque que o fim cortou não volta", Animacao.PARADO, ele())
         assertEquals(listOf("sentar"), premios)
         tela.onNodeWithText("Recorde! 132").assertDoesNotExist()
     }

@@ -1,7 +1,6 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import android.animation.ValueAnimator
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -126,14 +125,16 @@ internal fun TruquesEShow(
 ) {
     // `null` é antes do primeiro show.
     var noShow by remember { mutableStateOf<Boolean?>(null) }
+    // Uma vez para os dois: desenhá-las de novo engasgaria a passagem.
+    val poses = lembrarPoses(filhote, contrato)
     BackHandler(noShow == true) { noShow = false }
     AnimatedContent(
         noShow == true,
         transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .8f, stiffness = 700f), .97f)) togetherWith fadeOut(tween(90)) },
         label = "show",
     ) { comecou ->
-        if (comecou) ShowConteudo(s, filhote, contrato, agora, { noShow = false }, cuidar, recorde = recorde)
-        else TruquesConteudo(filhote, contrato, cuidar, voltar, recordeDoShow = recorde.valor, veioDoShow = noShow == false) { noShow = true }
+        if (comecou) ShowConteudo(s, filhote, contrato, agora, { noShow = false }, cuidar, recorde = recorde, poses = poses)
+        else TruquesConteudo(filhote, contrato, cuidar, voltar, poses = poses, recordeDoShow = recorde.valor, veioDoShow = noShow == false) { noShow = true }
     }
 }
 
@@ -169,6 +170,7 @@ fun TruquesConteudo(
     cuidar: suspend (String) -> Premio,
     voltar: () -> Unit,
     relogio: () -> Long = System::currentTimeMillis,
+    poses: Map<String, ImageBitmap> = lembrarPoses(filhote, contrato),
     recordeDoShow: Int = 0,
     veioDoShow: Boolean = false,
     aoComecar: (() -> Unit)? = null,
@@ -315,7 +317,7 @@ fun TruquesConteudo(
             }
         },
         embaixo = {
-            Fichas(filhote, contrato, escolhido, ::liberado, ::recusar, ::escolher)
+            Fichas(filhote, contrato, poses, escolhido, ::liberado, ::recusar, ::escolher)
         },
         meio = { palco ->
             FilhoteNoPalco(
@@ -410,13 +412,12 @@ private fun Filhote.estrelas(t: Truque, contrato: Contrato) = (truques[t.id] ?: 
 /** Os truques, cada um com ele na pose, e o show, que só abre quando ele tem o que mostrar. */
 @Composable
 private fun Fichas(
-    filhote: Filhote, contrato: Contrato, escolhido: String?, liberado: (Truque) -> Boolean, recusar: (String) -> Unit, escolher: (String?) -> Unit,
+    filhote: Filhote, contrato: Contrato, poses: Map<String, ImageBitmap>, escolhido: String?,
+    liberado: (Truque) -> Boolean, recusar: (String) -> Unit, escolher: (String?) -> Unit,
 ) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(paleta.fundo).navigationBarsPadding().padding(10.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    val contexto = LocalContext.current
-    val poses = remember(filhote.vestindo) { posesDe(contexto, contrato.truques.map { it.id }, filhote.vestindo) }
     // `null` é o show, a sexta ficha.
     for (linha in (contrato.truques + null).chunked(3)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in linha) {
@@ -432,10 +433,16 @@ private fun Fichas(
     }
 }
 
-/** Ele em cada um dos [truques], recortado. */
-internal fun posesDe(contexto: Context, truques: List<String>, vestindo: Map<Lugar, String>): Map<String, ImageBitmap> = truques.associateWith {
-    val (animacao, instante) = poseDo(it)
-    retratoDoFilhote(contexto, animacao, vestindo, 240, instante).semSobra().asImageBitmap()
+/** Ele fazendo cada truque, vestido como está. */
+@Composable
+internal fun lembrarPoses(filhote: Filhote, contrato: Contrato): Map<String, ImageBitmap> {
+    val contexto = LocalContext.current
+    return remember(filhote.vestindo) {
+        contrato.truques.associate { t ->
+            val (animacao, instante) = poseDo(t.id)
+            t.id to retratoDoFilhote(contexto, animacao, filhote.vestindo, 240, instante).semSobra().asImageBitmap()
+        }
+    }
 }
 
 /** Só o desenho: deitado ele ocupa um terço do quadro, e na ficha viraria um borrãozinho. */
