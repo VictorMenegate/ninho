@@ -21,7 +21,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore e FCM), ser
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.
 
-![Dar comida, banho, ensinar um truque, tesouro do dia e álbum](docs/cuidar.webp)
+![Dar comida, banho, show de truques, tesouro do dia e álbum](docs/cuidar.webp)
 
 ![Esconde-esconde, passeio, cabo de guerra, chuva de petiscos e dança](docs/brincar.webp)
 
