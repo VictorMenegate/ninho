@@ -17,11 +17,13 @@ export function diaEm(fuso: string, agora: number): string {
   );
 }
 
-export function diaAnterior(dia: string): string {
+export function somarDias(dia: string, quantos: number): string {
   const d = new Date(`${dia}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
+  d.setUTCDate(d.getUTCDate() + quantos);
   return d.toISOString().slice(0, 10);
 }
+
+export const diaAnterior = (dia: string) => somarDias(dia, -1);
 
 /** Quanto falta, em ms, para o dia virar no fuso do casal. */
 export function ateMeiaNoite(fuso: string, agora: number): number {

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -25,22 +26,34 @@ import com.victormenegate.ninho.pedidos.Estado
 import com.victormenegate.ninho.pedidos.Guardado
 import com.victormenegate.ninho.pedidos.Pedido
 import com.victormenegate.ninho.pedidos.PedidosConteudo
+import com.victormenegate.ninho.pedidos.Repete
 import com.victormenegate.ninho.pedidos.Tamanho
 import com.victormenegate.ninho.pedidos.Uso
+import com.victormenegate.ninho.pedidos.emLinhas
 import com.victormenegate.ninho.pedidos.ganhosDesde
 import com.victormenegate.ninho.pedidos.juntar
 import com.victormenegate.ninho.pedidos.paraVoce
 import com.victormenegate.ninho.pedidos.soOssinhos
 import com.victormenegate.ninho.tela.TemaNinho
 import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.json.JSONObject
 
+private val HOJE = LocalDate.of(2026, 12, 23)
+
 class PedidosTest : Fotos() {
     private val naFolha = hasAnyAncestor(isDialog())
     private fun passar(ms: Long = 900) = tela.mainClock.advanceTimeBy(ms)
+    /** O toque numa pastilha só chega à tela depois de um quadro. */
+    private fun tocar(no: SemanticsNodeInteraction) {
+        no.performClick()
+        tela.mainClock.advanceTimeByFrame()
+        tela.waitForIdle()
+        passar()
+    }
     private fun abrirOPedido(texto: String) {
         tela.onNodeWithText("Pedir").performClick()
         passar()
@@ -51,7 +64,7 @@ class PedidosTest : Fotos() {
     @Test fun `sem internet o pedido escrito continua na folha e o id nao muda`() {
         val ids = mutableListOf<String>()
         var temRede = false
-        val acoes = Acoes(pedir = { id, _, _ -> ids += id; if (!temRede) throw IOException() })
+        val acoes = Acoes(pedir = { id, _, _, _ -> ids += id; if (!temRede) throw IOException() })
         foto("pedidos-base") { PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), acoes) }
         abrirOPedido("Trazer flores")
         tela.onNode(naFolha and hasText("Pedir")).performClick()
@@ -97,7 +110,7 @@ class PedidosTest : Fotos() {
 
     @Test fun `ideia da tela abre a folha pronta, com o tamanho dela`() {
         val pedidos = mutableListOf<String>()
-        val acoes = Acoes(pedir = { _, titulo, tamanho -> pedidos += "$titulo ${tamanho.ossinhos}" })
+        val acoes = Acoes(pedir = { _, titulo, tamanho, _ -> pedidos += "$titulo ${tamanho.ossinhos}" })
         foto("pedidos-base") { PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), acoes) }
         tela.onNodeWithText("Comprar pão").performClick()
         repeat(4) { passar(); tela.waitForIdle() }
@@ -125,10 +138,86 @@ class PedidosTest : Fotos() {
             Pedido("1", "beto", "ana", "Bolo", 10), Pedido("2", "ana", "beto", "Louça", 10, Estado.FEITO),
             Pedido("3", "ana", "beto", "Pão", 5), Pedido("4", "beto", "ana", "Café", 5, Estado.CONFIRMADO),
         )
-        val daAna = paraVoce("ana", pedidos, guardados)
+        val daAna = paraVoce("ana", pedidos, guardados, HOJE)
         assertEquals(listOf("COBRADO"), daAna.cumprir.map { it.id })
         assertEquals(3, daAna.quantos)
-        assertEquals(1, paraVoce("beto", pedidos, guardados).quantos)
+        assertEquals(1, paraVoce("beto", pedidos, guardados, HOJE).quantos)
+    }
+
+    @Test fun `o proximo de um que se repete nao chama ninguem antes do dia dele`() {
+        fun regar(valeDe: LocalDate) = listOf(Pedido("1", "beto", "ana", "Regar", 5, repete = Repete.DIA, valeDe = valeDe))
+        fun paraAna(valeDe: LocalDate) = paraVoce("ana", regar(valeDe), emptyList(), HOJE).emLinhas().map { it.titulo }
+        assertEquals(emptyList<String>(), paraAna(HOJE.plusDays(1)))
+        assertEquals(listOf("Regar"), paraAna(HOJE))
+        assertEquals("quem se atrasou continua com ele", listOf("Regar"), paraAna(HOJE.minusDays(3)))
+    }
+
+    @Test fun `antes do dia ele fica em Depois, sem Fiz, e no dia volta para a lista`() {
+        val louca = Pedido("1", "beto", "ana", "Lavar a louça", 5, repete = Repete.DIA, valeDe = HOJE.plusDays(1))
+        val carro = Pedido("2", "ana", "beto", "Lavar o carro", 20, repete = Repete.SEMANA, valeDe = HOJE.plusDays(7))
+        var hoje by mutableStateOf(HOJE)
+        foto("pedidos-base") { PedidosConteudo(Fotos.ana, listOf(carro, louca), emptyList(), emptyList(), Acoes(), hoje = hoje) }
+        tela.onNodeWithText("Tudo em dia!").assertExists()
+        tela.onNodeWithText("Depois").assertExists()
+        tela.onNodeWithText("Volta amanhã").assertExists()
+        tela.onNodeWithText("Volta quarta").assertExists()
+        tela.onNodeWithText("Fiz!").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Desistir de Lavar o carro").assertDoesNotExist()
+
+        tela.runOnIdle { hoje = HOJE.plusDays(1) }
+        tela.waitForIdle()
+        passar()
+        tela.onNodeWithText("Fiz!").assertExists()
+        tela.onNodeWithText("Depois").assertExists()
+        tela.onNodeWithText("Volta amanhã").assertDoesNotExist()
+    }
+
+    @Test fun `quem pede escolhe se volta, e sem escolher e uma vez so`() {
+        val pedidos = mutableListOf<Pair<String, Repete?>>()
+        foto("pedidos-base") {
+            PedidosConteudo(Fotos.ana, emptyList(), emptyList(), emptyList(), Acoes(pedir = { _, titulo, _, repete -> pedidos += titulo to repete }))
+        }
+        abrirOPedido("Trazer flores")
+        tela.onNode(naFolha and hasText("Uma vez")).assertIsSelected()
+        tela.onNode(naFolha and hasText("Pedir")).performClick()
+        passar()
+        abrirOPedido("Regar")
+        tela.onNode(naFolha and hasText("Toda semana")).performClick()
+        passar()
+        tela.onNode(naFolha and hasText("Pedir")).performClick()
+        passar()
+        assertEquals(listOf("Trazer flores" to null, "Regar" to Repete.SEMANA), pedidos)
+    }
+
+    @Test fun `quem faz tambem para, e a tela pergunta antes`() {
+        val parou = mutableListOf<String>()
+        val regar = Pedido("p", "beto", "ana", "Regar", 5, repete = Repete.DIA, valeDe = HOJE)
+        foto("pedidos-base") { PedidosConteudo(Fotos.ana, listOf(regar), emptyList(), emptyList(), Acoes(parar = { parou += it }), hoje = HOJE) }
+        tocar(tela.onNodeWithContentDescription("Todo dia. Parar de repetir Regar"))
+        tocar(tela.onNode(naFolha and hasText("Agora não")))
+        assertEquals(emptyList<String>(), parou)
+
+        tocar(tela.onNodeWithContentDescription("Todo dia. Parar de repetir Regar"))
+        repeat(4) { passar(); tela.waitForIdle() }
+        tela.onNode(isDialog()).captureRoboImage("build/fotos/pedidos-parar.png")
+        tocar(tela.onNode(naFolha and hasText("Parar")))
+        assertEquals(listOf("p"), parou)
+        tela.onNodeWithText("Não volta mais").assertExists()
+    }
+
+    @Test fun `desistir de um que se repete diz que e de vez`() {
+        val meus = listOf(
+            Pedido("p", "ana", "beto", "Regar", 5, repete = Repete.DIA, valeDe = HOJE), Pedido("q", "ana", "beto", "Bolo", 5),
+        )
+        foto("pedidos-base") { PedidosConteudo(Fotos.ana, meus, emptyList(), emptyList(), Acoes(), hoje = HOJE) }
+        tela.onNodeWithContentDescription("Desistir de Regar").performClick()
+        passar()
+        tela.onNode(naFolha and hasText("Desistir de vez?")).assertExists()
+        tela.onNode(naFolha and hasText("Agora não")).performClick()
+        passar()
+        tela.onNodeWithContentDescription("Desistir de Bolo").performClick()
+        passar()
+        tela.onNode(naFolha and hasText("Desistir desse pedido?")).assertExists()
     }
 
     @Test fun `so faz festa o que eu fiz e ainda nao vi`() {

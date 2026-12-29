@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -12,11 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.pedidos.Acoes
 import com.victormenegate.ninho.pedidos.Estado
@@ -25,15 +28,19 @@ import com.victormenegate.ninho.pedidos.NovoPedido
 import com.victormenegate.ninho.pedidos.NovoVale
 import com.victormenegate.ninho.pedidos.Pedido
 import com.victormenegate.ninho.pedidos.PedidosConteudo
+import com.victormenegate.ninho.pedidos.Repete
 import com.victormenegate.ninho.pedidos.Uso
 import com.victormenegate.ninho.pedidos.Vale
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.BarraDeBaixo
 import com.victormenegate.ninho.tela.pecas.ConteudoDaFolha
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
+
+private val HOJE = LocalDate.of(2026, 12, 23)
 
 class PedidosFotos : Fotos() {
     private val feitas = mutableListOf<String>()
@@ -66,7 +73,7 @@ class PedidosFotos : Fotos() {
     @Composable
     private fun Tela(s: Sessao.Juntos, p: List<Pedido> = pedidos, v: List<Vale> = vales, g: List<Guardado> = guardados) =
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) { PedidosConteudo(s, p, v, g, acoes) }
+            Box(Modifier.weight(1f)) { PedidosConteudo(s, p, v, g, acoes, hoje = HOJE) }
             BarraDeBaixo(Rota.PEDIDOS, {})
         }
 
@@ -165,7 +172,34 @@ class PedidosFotos : Fotos() {
             Box(Modifier.background(Color.White)) { conteudo() }
         }
 
-    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido(ana, "", lembrarTarefa()) { _, _, _ -> } } } }
+    @Test fun novoPedido() = foto("pedidos-novo") { Folha { ConteudoDaFolha("Pedir a Beto") { NovoPedido(ana, "", lembrarTarefa()) { _, _, _, _ -> } } } }
+
+    @Composable
+    private fun LetraGrande(conteudo: @Composable () -> Unit) =
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f), conteudo)
+
+    /** Um que se repete em cada lugar da lista, e os próximos deles à parte. */
+    private val repetidos = listOf(
+        Pedido("1", "beto", "ana", "Molhar as plantas", 5, repete = Repete.DIA, valeDe = HOJE.minusDays(2)),
+        Pedido("2", "ana", "beto", "Lavar o carro", 20, Estado.FEITO, repete = Repete.SEMANA, valeDe = HOJE),
+        Pedido("3", "ana", "beto", "Passar no mercado e trazer tudo da lista que está na geladeira", 20, repete = Repete.SEMANA, valeDe = HOJE),
+        Pedido("4", "beto", "ana", "Lavar a louça", 5, repete = Repete.DIA, valeDe = HOJE.plusDays(1)),
+        Pedido("5", "ana", "beto", "Levar o lixo reciclável até o ponto de coleta do bairro", 10, repete = Repete.SEMANA, valeDe = HOJE.plusDays(5)),
+    )
+
+    @Config(qualifiers = "w390dp-h1160dp-xhdpi")
+    @Test fun repetidos() = foto("pedidos-repetidos") { Tela(ana, repetidos, emptyList(), emptyList()) }
+
+    @Config(qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun repetidosLetraGrande() = foto("pedidos-repetidos-letra-grande", Paleta.ROXO) { LetraGrande { Tela(beto, repetidos, emptyList(), emptyList()) } }
+
+    /** Feito o de hoje, só o de amanhã resta: a tela está em dia. */
+    @Test fun soDepois() = foto("pedidos-so-depois") { Tela(ana, repetidos.takeLast(2), emptyList(), emptyList()) }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun novoPedidoBaixo() = foto("pedidos-novo-baixo", Paleta.ROXO) {
+        LetraGrande { Folha { ConteudoDaFolha("Pedir a Ana") { NovoPedido(beto, "Comprar pão", lembrarTarefa()) { _, _, _, _ -> } } } }
+    }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     @Test fun novoVale() = foto("vales-novo-baixo", Paleta.ROXO) { Folha { ConteudoDaFolha("Criar vale") { NovoVale("", lembrarTarefa()) { _, _ -> } } } }

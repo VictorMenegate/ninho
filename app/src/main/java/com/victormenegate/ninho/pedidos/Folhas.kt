@@ -72,14 +72,21 @@ private fun Sugestoes(opcoes: List<String>, atual: String, escolher: (String) ->
 }
 
 /** [ideia] é o título com que a folha já abre. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ColumnScope.NovoPedido(s: Sessao.Juntos, ideia: String, tarefa: Tarefa, pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit) {
+fun ColumnScope.NovoPedido(
+    s: Sessao.Juntos,
+    ideia: String,
+    tarefa: Tarefa,
+    pedir: (id: String, titulo: String, tamanho: Tamanho, repete: Repete?) -> Unit,
+) {
     var titulo by rememberSaveable { mutableStateOf(ideia) }
     // `null` até a pessoa escolher: enquanto isso vale o tamanho da sugestão.
     var escolhido by rememberSaveable { mutableStateOf<Tamanho?>(null) }
     val tamanho = escolhido ?: PEDIDOS_PRONTOS.firstOrNull { it.titulo == titulo }?.tamanho ?: Tamanho.MEDIO
+    var repete by rememberSaveable { mutableStateOf<Repete?>(null) }
     // Um id por rascunho: tentar de novo depois de uma resposta perdida não pede em dobro.
-    val id = rememberSaveable(titulo, tamanho) { UUID.randomUUID().toString() }
+    val id = rememberSaveable(titulo, tamanho, repete) { UUID.randomUUID().toString() }
     Miolo {
         Campo(titulo, { titulo = it }, "O que você quer?", maximo = 60)
         Sugestoes(PEDIDOS_PRONTOS.map { it.titulo }, titulo) { titulo = it }
@@ -110,8 +117,11 @@ fun ColumnScope.NovoPedido(s: Sessao.Juntos, ideia: String, tarefa: Tarefa, pedi
             if (tamanho == Tamanho.PEQUENO) "Fez, ganhou." else "Você confirma antes.",
             Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca,
         )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (r in listOf(null) + Repete.entries) Escolha(r?.nome ?: "Uma vez", r == repete, { repete = r })
+        }
     }
-    BotaoDaFolha("Pedir", tarefa, ligado = titulo.isNotBlank()) { pedir(id, titulo.trim(), tamanho) }
+    BotaoDaFolha("Pedir", tarefa, ligado = titulo.isNotBlank()) { pedir(id, titulo.trim(), tamanho, repete) }
 }
 
 @Composable

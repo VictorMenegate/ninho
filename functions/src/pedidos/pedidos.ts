@@ -1,6 +1,14 @@
-import { FieldValue, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+  type Transaction,
+} from 'firebase-admin/firestore';
 import type { Aviso } from '../comum/avisos.js';
 import { meuCasal, type Pessoa } from '../comum/chamada.js';
+import { diaEm, fusoValido, somarDias } from '../comum/dias.js';
 import { ErroDeRegra } from '../comum/erros.js';
 import { mexerOssinhos } from '../comum/ossinhos.js';
 import contrato from '../contrato/filhote.json' with { type: 'json' };
@@ -9,7 +17,11 @@ import type { Avisar } from '../filhote/filhote.js';
 export const TAMANHOS = contrato.pedidos;
 export type Tamanho = keyof typeof TAMANHOS;
 
-export type Motivo = 'nao-tem' | 'nao-e-seu' | 'ja-foi' | 'ja-tem';
+/** De quantos em quantos dias o pedido volta, e como isso aparece no aviso. */
+export const REPETICOES = { dia: { passo: 1, nome: 'todo dia' }, semana: { passo: 7, nome: 'toda semana' } };
+export type Repete = keyof typeof REPETICOES;
+
+export type Motivo = 'nao-tem' | 'nao-e-seu' | 'ja-foi' | 'ja-tem' | 'ainda-nao';
 
 type Casal = Awaited<ReturnType<typeof meuCasal>>;
 type Recado =
@@ -44,43 +56,76 @@ async function ler(tx: Transaction, ref: DocumentReference) {
   return doc;
 }
 
-/** Sorteado pelo aparelho, uma vez por rascunho: repetir a chamada que ficou sem resposta não pede de novo. */
-export const criarPedido = (db: Firestore, eu: Pessoa, id: string, titulo: string, tamanho: Tamanho, avisar: Avisar) =>
-  passo(db, eu, id, avisar, async ({ ref, outro }, tx) => {
+/** O dia do casal, que é o que vale para os dois celulares. */
+const diaDo = (casal: DocumentSnapshot, em: number) => diaEm(fusoValido(casal.get('fuso')), em);
+
+interface NovoPedido {
+  de: string;
+  para: string;
+  titulo: string;
+  ossinhos: number;
+  repete: Repete | null;
+  /** Se repete, o dia a partir do qual dá para fazer. */
+  valeDe: string | null;
+}
+
+const abrir = (tx: Transaction, onde: DocumentReference, pedido: NovoPedido) =>
+  tx.create(onde, { ...pedido, estado: 'aberto', em: FieldValue.serverTimestamp(), feitoEm: null, confirmadoEm: null });
+
+/**
+ * Paga quem fez e, se o pedido se repete, abre o próximo na mesma transação: nem dois pagamentos, nem dois próximos.
+ * Ele cai no primeiro dia da repetição depois do dia [feitoEm]: quem se atrasou não deve os que passaram.
+ */
+function pagar(tx: Transaction, casal: DocumentSnapshot, pedido: DocumentSnapshot, feitoEm: number) {
+  const { de, para, titulo, ossinhos, repete, valeDe } = pedido.data() as NovoPedido;
+  mexerOssinhos(tx, casal, para, ossinhos);
+  if (!repete || !valeDe) return;
+  const feito = diaDo(casal, feitoEm);
+  let dia = valeDe;
+  do dia = somarDias(dia, REPETICOES[repete].passo);
+  while (dia <= feito);
+  abrir(tx, pedido.ref.parent.doc(), { de, para, titulo, ossinhos, repete, valeDe: dia });
+}
+
+/** O [id] é sorteado pelo aparelho, uma vez por rascunho: repetir a chamada que ficou sem resposta não pede de novo. */
+export const criarPedido = (
+  db: Firestore,
+  eu: Pessoa,
+  id: string,
+  titulo: string,
+  tamanho: Tamanho,
+  avisar: Avisar,
+  repete: Repete | null = null,
+  agora = Date.now(),
+) =>
+  passo(db, eu, id, avisar, async ({ ref, doc, outro }, tx) => {
     const novo = ref.collection('pedidos').doc(id);
     const jaFoi = await tx.get(novo);
     if (jaFoi.exists) {
       if (jaFoi.get('de') !== eu.uid) throw erro('ja-foi');
       return null;
     }
-    tx.create(novo, {
-      de: eu.uid,
-      para: outro,
-      titulo,
-      ossinhos: TAMANHOS[tamanho],
-      estado: 'aberto',
-      em: FieldValue.serverTimestamp(),
-      feitoEm: null,
-      confirmadoEm: null,
-    });
-    return { tipo: 'pedido', titulo: (nome) => `${nome} pediu uma coisa`, texto: titulo };
+    const valeDe = repete && diaDo(doc, agora);
+    abrir(tx, novo, { de: eu.uid, para: outro, titulo, ossinhos: TAMANHOS[tamanho], repete, valeDe });
+    const texto = repete ? `${titulo}, ${REPETICOES[repete].nome}` : titulo;
+    return { tipo: 'pedido', titulo: (nome) => `${nome} pediu uma coisa`, texto };
   });
 
 /** O pequeno paga aqui mesmo. Nos outros, quem pediu confere antes. */
-export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar) =>
+export const fazerPedido = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar, agora = Date.now()) =>
   passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
     const p = await ler(tx, ref.collection('pedidos').doc(id));
     if (p.get('para') !== eu.uid) throw erro('nao-e-seu');
     if (p.get('estado') !== 'aberto') throw erro('ja-foi');
+    if (p.get('valeDe') > diaDo(doc, agora)) throw erro('ainda-nao');
     const texto = p.get('titulo') as string;
-    const ossinhos = p.get('ossinhos') as number;
-    const agora = FieldValue.serverTimestamp();
-    if (ossinhos === TAMANHOS.pequeno) {
-      mexerOssinhos(tx, doc, eu.uid, ossinhos);
-      tx.update(p.ref, { estado: 'confirmado', feitoEm: agora, confirmadoEm: agora });
+    const feitoEm = Timestamp.fromMillis(agora);
+    if (p.get('ossinhos') === TAMANHOS.pequeno) {
+      pagar(tx, doc, p, agora);
+      tx.update(p.ref, { estado: 'confirmado', feitoEm, confirmadoEm: FieldValue.serverTimestamp() });
       return { tipo: 'pedido', titulo: (nome) => `${nome} fez!`, texto };
     }
-    tx.update(p.ref, { estado: 'feito', feitoEm: agora });
+    tx.update(p.ref, { estado: 'feito', feitoEm });
     return { tipo: 'pedido', titulo: (nome) => `${nome} fez! Confira`, texto };
   });
 
@@ -95,10 +140,19 @@ export const confirmarPedido = (db: Firestore, eu: Pessoa, id: string, ok: boole
       tx.update(p.ref, { estado: 'aberto' });
       return { tipo: 'pedido', titulo: (nome) => `${nome} disse: ainda não`, texto };
     }
-    const ossinhos = p.get('ossinhos') as number;
-    mexerOssinhos(tx, doc, p.get('para'), ossinhos);
+    pagar(tx, doc, p, p.get('feitoEm').toMillis());
     tx.update(p.ref, { estado: 'confirmado', confirmadoEm: FieldValue.serverTimestamp() });
-    return { tipo: 'pedido', titulo: () => `Você ganhou ${ossinhos} ossinhos`, texto };
+    return { tipo: 'pedido', titulo: () => `Você ganhou ${p.get('ossinhos')} ossinhos`, texto };
+  });
+
+/** Qualquer um dos dois para. O que já vale continua de pé, sem próximo; o que ainda ia valer some. */
+export const pararRepeticao = (db: Firestore, eu: Pessoa, id: string, avisar: Avisar, agora = Date.now()) =>
+  passo(db, eu, id, avisar, async ({ ref, doc }, tx) => {
+    const p = await ler(tx, ref.collection('pedidos').doc(id));
+    if (!p.get('repete') || p.get('estado') === 'confirmado') throw erro('ja-foi');
+    if (p.get('valeDe') > diaDo(doc, agora)) tx.delete(p.ref);
+    else tx.update(p.ref, { repete: null });
+    return { tipo: 'retrato' };
   });
 
 /** Só quem pediu desiste, e só enquanto o outro não disse que fez. O celular do outro se acerta calado. */

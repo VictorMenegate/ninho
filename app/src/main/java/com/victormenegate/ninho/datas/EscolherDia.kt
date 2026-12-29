@@ -22,6 +22,9 @@ fun LocalDate.porExtenso(hoje: LocalDate? = null): String =
 /** "25 dez" */
 fun LocalDate.curto(): String = format(DateTimeFormatter.ofPattern("d MMM", BR)).removeSuffix(".")
 
+/** "segunda", sem o "feira". */
+fun LocalDate.diaDaSemana(): String = format(DateTimeFormatter.ofPattern("EEEE", BR)).substringBefore('-')
+
 private const val MS_POR_DIA = 86_400_000L
 
 /** Sem [inicial], abre no mês de agora com nada marcado. */

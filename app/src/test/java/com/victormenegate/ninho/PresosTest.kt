@@ -33,6 +33,7 @@ import com.victormenegate.ninho.pedidos.emLinhas
 import com.victormenegate.ninho.pedidos.paraVoce
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.widget.Retrato
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -235,7 +236,7 @@ class PresosTest {
                 Pedido("p", "beto", "ana", "Pão", 5), Pedido("v", "beto", "ana", "Bolo", 5, devolvido = true),
                 Pedido("c", "ana", "beto", "Louça", 5, Estado.FEITO), Pedido("d", "ana", "beto", "Café", 5),
             ),
-            listOf(Guardado("g", "v", "ana", "beto", "Massagem", 30, Uso.COBRADO)),
+            listOf(Guardado("g", "v", "ana", "beto", "Massagem", 30, Uso.COBRADO)), LocalDate.of(2026, 12, 23),
         ).emLinhas()
         assertEquals(listOf("Vale: Massagem", "Conferir: Louça", "Fazer: Pão", "De novo: Bolo"), linhasDosPresos(linhas))
     }

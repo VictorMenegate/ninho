@@ -33,18 +33,19 @@ fun TelaPedidos(s: Sessao.Juntos, nav: Navegador) {
     var vistoAte by remember(s.uid) { mutableLongStateOf(notas.getLong(s.uid, System.currentTimeMillis() - UM_DIA_MS)) }
 
     val acoes = remember(s.casalId) {
-        suspend fun chamar(nome: String, vararg dados: Pair<String, Any>) {
+        suspend fun chamar(nome: String, vararg dados: Pair<String, Any?>) {
             Nuvem.chamar(nome, mapOf(*dados))
             // Quem resolveu e já guardou o celular não ouve mais o banco, e a notificação presa ficaria com o que passou.
             if (!MainActivity.naFrente) buscarAssimQueDer(contexto)
         }
         Acoes(
-            pedir = { id, titulo, tamanho ->
-                chamar("criarPedido", "id" to id, "titulo" to titulo, "tamanho" to tamanho.id)
+            pedir = { id, titulo, tamanho, repete ->
+                chamar("criarPedido", "id" to id, "titulo" to titulo, "tamanho" to tamanho.id, "repete" to repete?.id)
             },
             fazer = { chamar("fazerPedido", "pedido" to it) },
             confirmar = { id, ok -> chamar("confirmarPedido", "pedido" to id, "ok" to ok) },
             apagar = { chamar("apagarPedido", "pedido" to it) },
+            parar = { chamar("pararRepeticao", "pedido" to it) },
             oferecer = { titulo, preco ->
                 Nuvem.semEsperar(
                     "oferecendo vale",

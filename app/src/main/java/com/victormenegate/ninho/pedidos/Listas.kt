@@ -23,6 +23,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.pintura
+import java.time.LocalDate
 
 /** O que os botões dos cartões fazem. O [estado] é o de cada um enquanto o servidor responde. */
 internal class NosCartoes(
@@ -42,15 +43,18 @@ internal fun LazyListScope.listaDePedidos(
     s: Sessao.Juntos,
     pedidos: List<Pedido>,
     paraVoce: ParaVoce,
+    hoje: LocalDate,
     ganhei: List<Pedido>,
     ondeGanhei: Modifier,
     dobras: MutableState<Set<String>>,
     mao: NosCartoes,
 ) {
-    val comOutro = pedidos.filter {
+    val (depois, agora) = pedidos.partition { it.ficaParaDepois(hoje) }
+    val comOutro = agora.filter {
         (it.de == s.uid && it.estado == Estado.ABERTO) || (it.para == s.uid && it.estado == Estado.FEITO)
     }
-    val ocupado = paraVoce.quantos * 2 + comOutro.size
+    val parar = { p: Pedido -> mao.abrir(Assunto.PARAR, p.id) }
+    val ocupado = paraVoce.quantos * 2 + comOutro.size + depois.size
 
     if (ganhei.isNotEmpty()) item(key = "ganhei") { Ganhei(ganhei, s, ondeGanhei) }
     if (paraVoce.quantos > 0) titulo("Para você")
@@ -63,25 +67,28 @@ internal fun LazyListScope.listaDePedidos(
         }
     }
     items(paraVoce.conferir, key = { it.id }) { p ->
-        Conferir(p, s, mao.estado(p.id), { de -> mao.confirmar(p, de) }) { mao.devolver(p) }
+        Conferir(p, s, mao.estado(p.id), { de -> mao.confirmar(p, de) }, { mao.devolver(p) }) { parar(p) }
     }
     items(paraVoce.fazer, key = { it.id }) { p ->
         Fazer(
             "${s.outroNome} pediu", p.titulo, s.corDoOutro, mao.estado(p.id), { mao.fazer(p) },
             nota = "Quase! Falta um tiquinho.".takeIf { p.devolvido },
+            volta = { Volta(p) { parar(p) } },
         ) { Ganho(p.ossinhos) }
     }
 
     if (comOutro.isNotEmpty()) titulo("Com ${s.outroNome}")
     items(comOutro, key = { it.id }) { p ->
-        Esperando(p, s, if (p.de == s.uid) ({ mao.abrir(Assunto.DESISTIR, p.id) }) else null)
+        Esperando(p, s, if (p.de == s.uid) ({ mao.abrir(Assunto.DESISTIR, p.id) }) else null) { parar(p) }
     }
+    if (depois.isNotEmpty()) titulo("Depois")
+    items(depois.sortedBy { it.valeDe }, key = { it.id }) { p -> Depois(p, s, hoje) { parar(p) } }
     if (ocupado <= POUCOS) {
         titulo("Que tal pedir?")
         val ideias = PEDIDOS_PRONTOS.filter { i ->
             i.figura != null && pedidos.none { it.titulo == i.titulo && it.estado != Estado.CONFIRMADO }
         }
-        items(ideias.take(if (comOutro.isEmpty()) 3 else 2), key = { it.titulo }) {
+        items(ideias.take(if (comOutro.isEmpty() && depois.isEmpty()) 3 else 2), key = { it.titulo }) {
             IdeiaDePedido(it, s) { mao.abrir(Assunto.PEDIR, it.titulo) }
         }
     }

@@ -113,13 +113,14 @@ import kotlinx.coroutines.withContext
 @Composable
 fun TelaLoja(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
     val pedidos by aoVivo<List<Pedido>?>(s, "pedidos", null) { pedidosDe(s) }
+    val hoje = lembrarHoje(s)
     LojaConteudo(
-        s, ele, contrato, lembrarAgora(), lembrarHoje(s),
+        s, ele, contrato, lembrarAgora(), hoje,
         comprar = CuidadorDaNuvem::comprar, vestir = CuidadorDaNuvem::vestir, morar = CuidadorDaNuvem::morarEm,
         // Quem veio de dar comida volta para lá, em vez de empilhar outra.
         abrir = { if (nav.pilha.getOrNull(nav.pilha.size - 2) == it) nav.voltar() else nav.abrir(it) },
         aoVoltar = nav::voltar,
-        pedido = paraVoce(s.uid, pedidos.orEmpty(), emptyList()).fazer.maxByOrNull { it.ossinhos },
+        pedido = paraVoce(s.uid, pedidos.orEmpty(), emptyList(), hoje).fazer.maxByOrNull { it.ossinhos },
         inicio = Prova(item = nav.item),
     )
 }

@@ -11,6 +11,8 @@ import {
   criarPedido,
   cumprirVale,
   fazerPedido,
+  pararRepeticao,
+  type Repete,
   type Tamanho,
   usarVale,
 } from '../src/pedidos/pedidos.js';
@@ -151,6 +153,144 @@ describe('pedidos', () => {
   });
 });
 
+describe('pedido que se repete', () => {
+  // 28/12/2026 é uma segunda. As horas são as do casal, três atrás das do servidor.
+  const em = (dia: string, hora = '12:00') => Date.parse(`${dia}T${hora}:00-03:00`);
+  const segunda = em('2026-12-28');
+  const pedir = async (tamanho: Tamanho, repete: Repete, agora = segunda) => {
+    await casal();
+    await criarPedido(db, ana, 'p', 'Molhar as plantas', tamanho, avisar, repete, agora);
+  };
+  const lista = async () => (await colecao('pedidos')).sort((a, b) => (a.get('valeDe') < b.get('valeDe') ? -1 : 1));
+  const abertos = async () => (await lista()).filter((p) => p.get('estado') === 'aberto');
+  const dias = async () => (await lista()).map((p) => [p.get('estado'), p.get('valeDe')]);
+
+  it('feito, o de todo dia volta amanhã para os mesmos dois, e antes disso ninguém o faz', async () => {
+    await pedir('pequeno', 'dia');
+    expect(await dias()).toEqual([['aberto', '2026-12-28']]);
+    expect(avisos.at(-1)![1]).toMatchObject({ titulo: 'Ana pediu uma coisa', texto: 'Molhar as plantas, todo dia' });
+
+    await fazerPedido(db, beto, 'p', avisar, segunda);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-29']]);
+    const [amanha] = await abertos();
+    expect(amanha!.data()).toMatchObject({
+      de: 'ana',
+      para: 'beto',
+      titulo: 'Molhar as plantas',
+      ossinhos: 5,
+      repete: 'dia',
+      feitoEm: null,
+      confirmadoEm: null,
+    });
+
+    await expect(fazerPedido(db, beto, amanha!.id, avisar, em('2026-12-28', '23:59'))).rejects.toThrow('ainda-nao');
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+    await fazerPedido(db, beto, amanha!.id, avisar, em('2026-12-29', '00:00'));
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+    expect((await dias()).at(-1)).toEqual(['aberto', '2026-12-30']);
+  });
+
+  it('o dia é o do casal, e não o do servidor', async () => {
+    // Já é dia 29 em Londres.
+    const deNoite = em('2026-12-28', '22:30');
+    await pedir('pequeno', 'dia', deNoite);
+    await fazerPedido(db, beto, 'p', avisar, deNoite);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-29']]);
+  });
+
+  it('quem se atrasou não deve os dias que passaram', async () => {
+    await pedir('pequeno', 'dia');
+    await fazerPedido(db, beto, 'p', avisar, em('2026-12-31'));
+    expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2027-01-01']]);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+  });
+
+  it('o de toda semana continua no mesmo dia da semana', async () => {
+    await pedir('pequeno', 'semana');
+    expect(avisos.at(-1)![1]).toMatchObject({ texto: 'Molhar as plantas, toda semana' });
+    await fazerPedido(db, beto, 'p', avisar, segunda);
+    expect((await dias()).at(-1)).toEqual(['aberto', '2027-01-04']);
+    // Na quarta, a próxima segunda. Duas segundas depois, a que ainda vem.
+    await fazerPedido(db, beto, (await abertos())[0]!.id, avisar, em('2027-01-06'));
+    expect((await dias()).at(-1)).toEqual(['aberto', '2027-01-11']);
+    await fazerPedido(db, beto, (await abertos())[0]!.id, avisar, em('2027-01-25'));
+    expect((await dias()).at(-1)).toEqual(['aberto', '2027-02-01']);
+  });
+
+  it('o que alguém confere só volta depois de conferido, contando do dia em que foi feito', async () => {
+    await pedir('medio', 'dia');
+    await fazerPedido(db, beto, 'p', avisar, segunda);
+    await confirmarPedido(db, ana, 'p', false, avisar);
+    expect(await dias()).toEqual([['aberto', '2026-12-28']]);
+    await fazerPedido(db, beto, 'p', avisar, em('2026-12-29'));
+    expect(await colecao('pedidos')).toHaveLength(1);
+
+    // Conferido dias depois, o de amanhã já pode ser feito.
+    await confirmarPedido(db, ana, 'p', true, avisar);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-30']]);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 10 });
+  });
+
+  it('a chamada dupla não paga nem cria dois', async () => {
+    await pedir('pequeno', 'dia');
+    const fez = await Promise.allSettled([1, 2].map(() => fazerPedido(db, beto, 'p', avisar, segunda)));
+    expect(fez.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28'], ['aberto', '2026-12-29']]);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+
+    await criarPedido(db, ana, 'g', 'Lavar o carro', 'grande', avisar, 'semana', segunda);
+    await fazerPedido(db, beto, 'g', avisar, segunda);
+    const conferiu = await Promise.allSettled([1, 2].map(() => confirmarPedido(db, ana, 'g', true, avisar)));
+    expect(conferiu.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((await abertos()).map((p) => p.get('titulo')).sort()).toEqual(['Lavar o carro', 'Molhar as plantas']);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 25 });
+  });
+
+  it('qualquer um dos dois para: o de agora fica, sem próximo', async () => {
+    await pedir('pequeno', 'dia');
+    await expect(pararRepeticao(db, caio, 'p', avisar, segunda)).rejects.toThrow('sem-casal');
+    await pararRepeticao(db, beto, 'p', avisar, segunda);
+    expect(avisos.at(-1)).toEqual(['beto', { tipo: 'retrato' }]);
+    await expect(pararRepeticao(db, ana, 'p', avisar, segunda)).rejects.toThrow('ja-foi');
+    await fazerPedido(db, beto, 'p', avisar, segunda);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28']]);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+  });
+
+  it('parado antes do dia, o próximo some; parado enquanto alguém confere, não vem outro', async () => {
+    await pedir('medio', 'dia');
+    await fazerPedido(db, beto, 'p', avisar, segunda);
+    await pararRepeticao(db, ana, 'p', avisar, segunda);
+    await confirmarPedido(db, ana, 'p', true, avisar);
+    expect(await dias()).toEqual([['confirmado', '2026-12-28']]);
+
+    await criarPedido(db, ana, 'q', 'Pão', 'pequeno', avisar, 'dia', segunda);
+    await fazerPedido(db, beto, 'q', avisar, segunda);
+    const [amanha] = await abertos();
+    await expect(pararRepeticao(db, beto, 'q', avisar, segunda)).rejects.toThrow('ja-foi');
+    await pararRepeticao(db, beto, amanha!.id, avisar, segunda);
+    expect(await abertos()).toHaveLength(0);
+    await expect(pararRepeticao(db, beto, amanha!.id, avisar, segunda)).rejects.toThrow('nao-tem');
+  });
+
+  it('desistir de um que se repete encerra os dois', async () => {
+    await pedir('pequeno', 'dia');
+    await apagarPedido(db, ana, 'p', avisar);
+    expect(await colecao('pedidos')).toHaveLength(0);
+  });
+
+  it('o pedido de antes desta versão é feito e pago como sempre', async () => {
+    await casal();
+    await db.doc('casais/c/pedidos/velho').set({
+      de: 'ana', para: 'beto', titulo: 'Bolo', ossinhos: 5, estado: 'aberto', em: new Date(), feitoEm: null, confirmadoEm: null,
+    });
+    await expect(pararRepeticao(db, beto, 'velho', avisar)).rejects.toThrow('ja-foi');
+    await fazerPedido(db, beto, 'velho', avisar);
+    expect(await colecao('pedidos')).toHaveLength(1);
+    expect(await ossinhos()).toEqual({ ana: 0, beto: 5 });
+  });
+});
+
 describe('vales', () => {
   /** A consulta que o app faz para não perder um vale pendente atrás de cem mais novos. */
   const pendentes = async () => {
@@ -228,6 +368,9 @@ describe('entrada', () => {
       ['criarPedido', { id: 'p', titulo: 'a'.repeat(61), tamanho: 'medio' }],
       ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'enorme' }],
       ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'toString' }],
+      ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'medio', repete: 'mes' }],
+      ['criarPedido', { id: 'p', titulo: 'Oi', tamanho: 'medio', repete: 'toString' }],
+      ['pararRepeticao', {}],
       ['fazerPedido', { pedido: 'a/b' }],
       ['confirmarPedido', { pedido: 'x' }],
       ['apagarPedido', {}],

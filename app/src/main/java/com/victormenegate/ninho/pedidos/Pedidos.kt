@@ -4,8 +4,10 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
+import com.victormenegate.ninho.humor.hoje
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -13,6 +15,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 enum class Estado { ABERTO, FEITO, CONFIRMADO }
+
+/** De quanto em quanto tempo o pedido volta. Quem pede e quem faz são sempre os mesmos. */
+enum class Repete(val id: String, val nome: String) { DIA("dia", "Todo dia"), SEMANA("semana", "Toda semana") }
 
 /** [de] pediu, [para] faz. Aberto com [devolvido] é o que voltou com um "ainda não". */
 data class Pedido(
@@ -24,7 +29,13 @@ data class Pedido(
     val estado: Estado = Estado.ABERTO,
     val devolvido: Boolean = false,
     val confirmadoEm: Long = 0,
+    val repete: Repete? = null,
+    /** Se repete, o dia a partir do qual dá para fazer. */
+    val valeDe: LocalDate? = null,
 )
+
+/** O próximo de um que se repete, antes do dia dele: aparece à parte e não chama ninguém. */
+fun Pedido.ficaParaDepois(hoje: LocalDate) = estado == Estado.ABERTO && valeDe != null && valeDe > hoje
 
 /** O que [de] oferece para a outra pessoa comprar. */
 data class Vale(val id: String, val de: String, val titulo: String, val preco: Int)
@@ -58,10 +69,10 @@ data class ParaVoce(val cumprir: List<Guardado>, val conferir: List<Pedido>, val
     val quantos get() = cumprir.size + conferir.size + fazer.size
 }
 
-fun paraVoce(uid: String, pedidos: List<Pedido>, guardados: List<Guardado>) = ParaVoce(
+fun paraVoce(uid: String, pedidos: List<Pedido>, guardados: List<Guardado>, hoje: LocalDate) = ParaVoce(
     cumprir = guardados.filter { it.de == uid && it.uso == Uso.COBRADO },
     conferir = pedidos.filter { it.de == uid && it.estado == Estado.FEITO },
-    fazer = pedidos.filter { it.para == uid && it.estado == Estado.ABERTO },
+    fazer = pedidos.filter { it.para == uid && it.estado == Estado.ABERTO && !it.ficaParaDepois(hoje) },
 )
 
 /** O que espera por mim fora da tela de pedidos: o número na aba e as linhas da notificação presa. */
@@ -75,14 +86,14 @@ fun ParaVoce.emLinhas(): List<Espera> =
         conferir.map { Espera(it.id, Espera.Tipo.CONFERIR, it.titulo) } +
         fazer.map { Espera(it.id, if (it.devolvido) Espera.Tipo.REFAZER else Espera.Tipo.FAZER, it.titulo) }
 
-fun oQueEspera(s: Sessao.Juntos): Flow<List<Espera>> =
-    combine(pedidosDe(s), guardadosDe(s)) { p, g -> paraVoce(s.uid, p, g).emLinhas() }.distinctUntilChanged()
+fun oQueEspera(s: Sessao.Juntos, hoje: LocalDate): Flow<List<Espera>> =
+    combine(pedidosDe(s), guardadosDe(s)) { p, g -> paraVoce(s.uid, p, g, hoje).emLinhas() }.distinctUntilChanged()
 
 /** O mesmo, lido uma vez, para quando não há tela aberta. Só do servidor: sem ele, a leitura viria vazia e sem erro. */
 suspend fun oQueEsperaAgora(s: Sessao.Juntos): List<Espera> {
     suspend fun <T> ler(colecao: String, pendente: Filter, ler: (DocumentSnapshot) -> T?): List<T> =
         Nuvem.noCasal(s, colecao).where(pendente).get(Source.SERVER).await().documents.sortedByDescending { it.em }.mapNotNull(ler)
-    return paraVoce(s.uid, ler("pedidos", PEDIDO_PENDENTE, ::lerPedido), ler("guardados", VALE_PENDENTE, ::lerGuardado)).emLinhas()
+    return paraVoce(s.uid, ler("pedidos", PEDIDO_PENDENTE, ::lerPedido), ler("guardados", VALE_PENDENTE, ::lerGuardado), hoje(s)).emLinhas()
 }
 
 /** O que eu fiz e foi pago depois de [vistoAte]: ainda não teve festa. */
@@ -119,6 +130,8 @@ private fun lerPedido(d: DocumentSnapshot): Pedido? {
         estado ?: return null,
         devolvido = estado == Estado.ABERTO && d.get("feitoEm") != null,
         confirmadoEm = d.getTimestamp("confirmadoEm")?.toDate()?.time ?: 0,
+        repete = Repete.entries.firstOrNull { it.id == d.getString("repete") },
+        valeDe = d.getString("valeDe")?.let(LocalDate::parse),
     )
 }
 

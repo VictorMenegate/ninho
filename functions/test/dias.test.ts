@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ateMeiaNoite, diaAnterior, diaEm, fusoValido } from '../src/comum/dias.js';
+import { ateMeiaNoite, diaAnterior, diaEm, fusoValido, somarDias } from '../src/comum/dias.js';
 
 describe('dias', () => {
   it('usa o fuso do casal, não o do servidor', () => {
@@ -18,6 +18,11 @@ describe('dias', () => {
   it('volta um dia por cima de mês, ano e bissexto', () => {
     expect(diaAnterior('2027-01-01')).toBe('2026-12-31');
     expect(diaAnterior('2028-03-01')).toBe('2028-02-29');
+  });
+
+  it('soma dias por cima de mês, ano e bissexto', () => {
+    expect(somarDias('2026-12-28', 7)).toBe('2027-01-04');
+    expect(somarDias('2028-02-28', 1)).toBe('2028-02-29');
   });
 
   it('troca fuso inventado pelo padrão', () => {

@@ -59,6 +59,7 @@ import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.contar
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
+import com.victormenegate.ninho.humor.lembrarHoje
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
@@ -75,14 +76,16 @@ import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.lembrarTarefa
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.io.Serializable
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 /** O que a tela manda fazer. As que falam com o servidor lançam `FalhaDeRegra`. */
 class Acoes(
-    val pedir: suspend (id: String, titulo: String, tamanho: Tamanho) -> Unit = { _, _, _ -> },
+    val pedir: suspend (id: String, titulo: String, tamanho: Tamanho, repete: Repete?) -> Unit = { _, _, _, _ -> },
     val fazer: suspend (pedido: String) -> Unit = {},
     val confirmar: suspend (pedido: String, ok: Boolean) -> Unit = { _, _ -> },
     val apagar: suspend (pedido: String) -> Unit = {},
+    val parar: suspend (pedido: String) -> Unit = {},
     val oferecer: (titulo: String, preco: Int) -> Unit = { _, _ -> },
     val tirarVale: (vale: String) -> Unit = {},
     val comprar: suspend (vale: String) -> Unit = {},
@@ -95,7 +98,7 @@ private enum class Parte(val nome: String, val figura: Int) {
     VALES("Vales", R.drawable.obj_presente),
 }
 
-internal enum class Assunto { PEDIR, DESISTIR, OFERECER, TIRAR, TROCAR, USAR }
+internal enum class Assunto { PEDIR, DESISTIR, PARAR, OFERECER, TIRAR, TROCAR, USAR }
 
 /**
  * A folha aberta por cima da tela, uma de cada vez. [sobre] é o id de que a pergunta fala, ou o título
@@ -114,6 +117,7 @@ fun PedidosConteudo(
     vistoAte: Long = Long.MAX_VALUE,
     aoVerGanhos: (Long) -> Unit = {},
     abrirLoja: () -> Unit = {},
+    hoje: LocalDate = lembrarHoje(s),
 ) {
     var parte by rememberSaveable { mutableStateOf(Parte.PEDIDOS) }
     var aberta by rememberSaveable { mutableStateOf<Aberta?>(null) }
@@ -166,6 +170,7 @@ fun PedidosConteudo(
                 "ja-foi" -> "Esse já foi."
                 "ja-tem" -> "Você já tem um guardado."
                 "nao-tem" -> "Esse sumiu."
+                "ainda-nao" -> "Ainda não é o dia."
                 else -> null
             }
         },
@@ -193,7 +198,7 @@ fun PedidosConteudo(
         }
     }
 
-    val paraVoce = paraVoce(s.uid, pedidos, guardados)
+    val paraVoce = paraVoce(s.uid, pedidos, guardados, hoje)
     val mao = NosCartoes(
         estado = { id -> if (!tarefa.ocupada) Botao.LIGADO else if (tocado == id) Botao.ESPERANDO else Botao.PARADO },
         fazer = { p ->
@@ -251,7 +256,7 @@ fun PedidosConteudo(
                     ) {
                         if (qual == Parte.VALES) listaDeVales(s, vales, guardados, dobras, ::abrir)
                         else listaDePedidos(
-                            s, pedidos, paraVoce, ganhei,
+                            s, pedidos, paraVoce, hoje, ganhei,
                             Modifier.onGloballyPositioned { cartaoDoGanho[0] = it.boundsInRoot().center }, dobras, mao,
                         )
                     }
@@ -291,17 +296,23 @@ fun PedidosConteudo(
     }
 
     FolhaAberta(
-        aberta ?: return, s, vales, guardados, tarefa,
+        aberta ?: return, s, pedidos, vales, guardados, tarefa,
         fechar = { aberta = null; tarefa.erro = null },
-        pedir = { id, titulo, tamanho ->
+        pedir = { id, titulo, tamanho, repete ->
             naFolha {
-                acoes.pedir(id, titulo, tamanho)
+                acoes.pedir(id, titulo, tamanho, repete)
                 tremor.performHapticFeedback(HapticFeedbackType.Confirm)
                 Sons.tocar(Som.ENVIO)
                 aviso = "Pedido enviado"
             }
         },
         desistir = { naFolha { acoes.apagar(it) } },
+        parar = {
+            naFolha {
+                acoes.parar(it)
+                aviso = "Não volta mais"
+            }
+        },
         oferecer = { titulo, preco -> naFolha { acoes.oferecer(titulo, preco) } },
         tirar = { naFolha { acoes.tirarVale(it) } },
         trocar = { v ->
@@ -327,12 +338,14 @@ fun PedidosConteudo(
 private fun FolhaAberta(
     folha: Aberta,
     s: Sessao.Juntos,
+    pedidos: List<Pedido>,
     vales: List<Vale>,
     guardados: List<Guardado>,
     tarefa: Tarefa,
     fechar: () -> Unit,
-    pedir: (id: String, titulo: String, tamanho: Tamanho) -> Unit,
+    pedir: (id: String, titulo: String, tamanho: Tamanho, repete: Repete?) -> Unit,
     desistir: (pedido: String) -> Unit,
+    parar: (pedido: String) -> Unit,
     oferecer: (titulo: String, preco: Int) -> Unit,
     tirar: (vale: String) -> Unit,
     trocar: (Vale) -> Unit,
@@ -344,7 +357,11 @@ private fun FolhaAberta(
 
     when (folha.assunto) {
         Assunto.PEDIR -> FolhaDeBaixo(fechar, "Pedir a ${s.outroNome}") { NovoPedido(s, folha.sobre, tarefa, pedir) }
-        Assunto.DESISTIR -> Perguntar("Desistir desse pedido?", "Desistir", Coral) { desistir(folha.sobre) }
+        Assunto.DESISTIR -> {
+            val volta = pedidos.any { it.id == folha.sobre && it.repete != null }
+            Perguntar(if (volta) "Desistir de vez?" else "Desistir desse pedido?", "Desistir", Coral) { desistir(folha.sobre) }
+        }
+        Assunto.PARAR -> Perguntar("Parar de repetir?", "Parar", Coral) { parar(folha.sobre) }
         Assunto.OFERECER -> FolhaDeBaixo(fechar, "Criar vale") { NovoVale(folha.sobre, tarefa, oferecer) }
         Assunto.TIRAR -> Perguntar("Tirar esse vale?", "Tirar", Coral) { tirar(folha.sobre) }
         // O vale pode sumir com a pergunta aberta: a outra pessoa tirou.
