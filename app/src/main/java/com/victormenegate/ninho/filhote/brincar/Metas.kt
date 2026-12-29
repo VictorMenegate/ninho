@@ -16,4 +16,5 @@ internal val METAS: Map<String, Metas> = mapOf(
     "cabo" to Metas(0, 28, 44),
     "esconde" to Metas(0, 48, 68),
     "passeio" to Metas(0, 62, 75),
+    "show" to Metas(8, 45, 110),
 )
