@@ -17,6 +17,8 @@ function cair(e: unknown): never {
   process.exit(1);
 }
 
+// Sem acesso ao banco, cai aqui, antes de dizer que atende.
+await parada(db);
 atender(db, { ...funcoes }, cair);
 filhotes.on('mudou', (ref, antes, depois) => {
   acertarWidget(ref, antes, depois, avisar).catch((e) => console.warn('widget do filhote', e));
