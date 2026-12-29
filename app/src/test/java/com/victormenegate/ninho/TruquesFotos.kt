@@ -330,6 +330,14 @@ class TruquesFotos : Fotos() {
         tela.onNode(hasText("Ossinho.*".toRegex())).assertDoesNotExist()
     }
 
+    /** Com a hora do celular errada, só o servidor sabe que ainda é cedo. */
+    @Test fun `nem quando e o servidor que diz que e cedo`() {
+        quemSabeTudo()
+        jogar("show-cedo", pedindo("pata").copy(pontos = 50, resta = .3f), depoisMs = 2_500) { throw FalhaDeRegra("muito-cedo") }
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
+    }
+
     @Test fun `sem internet da para pegar o premio depois`() {
         quemSabeTudo()
         var caiu = true
