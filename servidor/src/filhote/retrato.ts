@@ -31,7 +31,7 @@ export async function acertarWidget(
   const mudou = aparencia(depois, agora);
   if (!depois.mexeu || mudou === aparencia(antes, agora)) return;
   await esperar(sossegoMs);
-  const ultimo = (await ref.get()).data() as Filhote;
-  if (aparencia(ultimo, agora) !== mudou) return;
+  const ultimo = (await ref.get()).data() as Filhote | undefined;
+  if (!ultimo || aparencia(ultimo, agora) !== mudou) return;
   await avisar(ref.parent.parent!.id, depois.mexeu, () => ({ tipo: 'retrato' }));
 }
