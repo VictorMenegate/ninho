@@ -37,6 +37,9 @@ private val OPCOES = listOf(
 /** As telas da aba Mandar. Cada uma segue com a sua rota: avisos, widgets e atalhos a pedem pelo nome. */
 val MANDAR: Set<Rota> = OPCOES.map { it.first }.toSet()
 
+/** A partir de quantas vezes mais larga que alta a janela põe a folha e os botões lado a lado. */
+const val LARGA = 1.2f
+
 /** O alto das três, no mesmo lugar em todas: ao trocar, só o miolo muda. */
 @Composable
 fun TopoDeMandar(atual: Rota, trocar: (Rota) -> Unit, aoVoltar: () -> Unit, modifier: Modifier = Modifier) = Row(

@@ -279,7 +279,7 @@ private fun ColumnScope.Mandar(
     )
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
         val lado = min(min(maxWidth, maxHeight - 40.dp), 320.dp).coerceAtLeast(0.dp)
-        Box(Modifier.padding(top = 40.dp).size(lado)) {
+        if (lado >= PEQUENO_DEMAIS) Box(Modifier.padding(top = 40.dp).size(lado)) {
             FilhoteAToa(Modifier.fillMaxSize())
             if (codigo != null) Espera(Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = (-34).dp))
         }
@@ -332,7 +332,7 @@ private fun Escolha(texto: String, figura: Int, tom: Tom, aoTocar: () -> Unit) =
 /** Seis caixas, em dois grupos de três: é assim que se dita um código. */
 @Composable
 private fun Caixinhas(texto: String, comCursor: Boolean) = Row(
-    Modifier.fillMaxWidth().widthIn(max = 420.dp),
+    Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 420.dp).fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     repeat(6) { i ->

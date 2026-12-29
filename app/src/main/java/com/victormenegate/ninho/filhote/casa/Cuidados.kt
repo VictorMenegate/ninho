@@ -89,9 +89,13 @@ fun Filhote.pede(contrato: Contrato, agora: Long): List<Necessidade> =
 
 /** Os medidores do que ele pede, o mais urgente em cima e chamando. Cada lugar é reservado: nada se mexe quando um enche. */
 @Composable
-fun Medidores(pede: List<Necessidade>, quanto: Map<Necessidade, Int>, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier, lado: Dp = 78.dp) =
+fun Medidores(
+    pede: List<Necessidade>, quanto: Map<Necessidade, Int>, aoTocar: (Necessidade) -> Unit, modifier: Modifier = Modifier, lado: Dp = 78.dp,
+    /** Numa janela em que não cabem dois. */
+    soUm: Boolean = false,
+) =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(NA_CASA) { i ->
+        repeat(if (soUm) 1 else NA_CASA) { i ->
             AnimatedContent(
                 pede.getOrNull(i), Modifier.size(width = lado + 2.dp, height = alturaDoMedidor(lado)),
                 transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .5f, stiffness = 500f), .7f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(160), .7f)) using null },

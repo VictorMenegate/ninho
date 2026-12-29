@@ -2,6 +2,9 @@ package com.victormenegate.ninho
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -28,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        virarOuNao()
         // O app é sempre claro: o automático poria hora e bateria brancas no papel com o celular no modo escuro.
         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT).let { enableEdgeToEdge(it, it) }
         Sons.preparar(this)
@@ -35,6 +39,19 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Default) { aquecer(applicationContext) }
         if (savedInstanceState == null) pedida = rotaDe(intent)
         setContent { App(pedida) { pedida = null } }
+    }
+
+    /** Dobrar, abrir ou dividir a tela não recria nada: quem redesenha é o Compose, e o que estava no meio continua. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        virarOuNao()
+    }
+
+    /** Celular fica em pé. Numa tela grande o app gira junto: preso em pé, o Android o mostraria entre duas tarjas. */
+    private fun virarOuNao() {
+        // A medida do aparelho, e não a da janela, que com as tarjas já vem encolhida.
+        val grande = Resources.getSystem().configuration.smallestScreenWidthDp >= TELA_GRANDE
+        requestedOrientation = if (grande) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -76,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TELA = "tela"
+        private const val TELA_GRANDE = 600
 
         @Volatile var naFrente = false
             private set

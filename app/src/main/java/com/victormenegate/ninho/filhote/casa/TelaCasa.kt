@@ -297,6 +297,8 @@ fun CasaConteudo(
     val fundo = maxHeight - alturaDeBaixo
     val vao = fundo - PISO - alturaDoTopo
     val baixa = vao < 430.dp
+    // Na janela dividida só cabe ele e o que não tem outro caminho: a foto e o calendário também estão nas abas.
+    val minima = vao < 240.dp
     // Com altura, a parede guarda uma linha para a legenda.
     val barbante = alturaDoTopo + if (vao >= 460.dp) 38.dp else 10.dp
     val apertado = vao < 520.dp || maxWidth < 380.dp
@@ -331,10 +333,10 @@ fun CasaConteudo(
         // Acima do rabo dele, que senão taparia a cara da abóbora e da fogueira.
         EnfeiteNoChao(epoca, enfeite, Modifier.offset(maxWidth * .14f - enfeite / 2, pe - cheio * .1f - enfeite))
     }
-    Pendurado(barbante, peca, 2_900, Modifier.align(Alignment.TopStart).padding(start = if (apertado) 14.dp else 18.dp)) {
+    if (!minima) Pendurado(barbante, peca, 2_900, Modifier.align(Alignment.TopStart).padding(start = if (apertado) 14.dp else 18.dp)) {
         PortaRetrato(desenho, s.outroNome, s.corDoOutro, { abrir(if (desenho == null) Rota.DESENHAR else Rota.DESENHOS) })
     }
-    Pendurado(barbante, peca, 3_500, Modifier.align(Alignment.TopEnd).padding(end = if (apertado) 14.dp else 18.dp)) {
+    if (!minima) Pendurado(barbante, peca, 3_500, Modifier.align(Alignment.TopEnd).padding(end = if (apertado) 14.dp else 18.dp)) {
         Calendario(data, hoje, { abrir(Rota.NOSSO) }, apertado = apertado)
     }
 
@@ -396,7 +398,7 @@ fun CasaConteudo(
     )
     Medidores(
         pede, quanto, { atender(it) },
-        Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = alturaDeBaixo + livro).then(deDia), medidor,
+        Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = alturaDeBaixo + livro).then(deDia), medidor, soUm = minima,
     )
 
     AnimatedContent(

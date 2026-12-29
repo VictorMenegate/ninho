@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -80,6 +81,7 @@ import com.victormenegate.ninho.filhote.arte.chamarOlhar
 import com.victormenegate.ninho.filhote.arte.donoDoOlhar
 import com.victormenegate.ninho.filhote.arte.lembrarOlhar
 import com.victormenegate.ninho.filhote.filhoteAoVivo
+import com.victormenegate.ninho.mandar.LARGA
 import com.victormenegate.ninho.mandar.TopoDeMandar
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Nuvem
@@ -202,13 +204,15 @@ private fun Prancheta(
     Column(Modifier.fillMaxSize().chamarOlhar(olhar).safeDrawingPadding()) {
         TopoDeMandar(Rota.DESENHAR, trocar, aoVoltar)
         BoxWithConstraints(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
+            // Numa janela mais larga que alta os botões vão para o lado: embaixo deles não sobraria folha.
+            val deitada = maxWidth > maxHeight * LARGA
             // A linha dele, o botão e os vãos somam 158. O que a folha quadrada não usa engorda os botões, até sobrar para ele.
-            val sobra = maxHeight - maxWidth - 158.dp
-            val folgada = sobra >= 160.dp
+            val sobra = maxHeight - (if (deitada) 0.dp else maxWidth) - 158.dp
+            val folgada = sobra >= if (deitada) 192.dp else 160.dp
             val linha = if (folgada) (sobra / 4).coerceIn(48.dp, 70.dp) else 58.dp
-            val dele = 82.dp + (sobra - linha * if (folgada) 4 else 2).coerceIn(0.dp, 60.dp)
+            val dele = if (deitada) 96.dp else 82.dp + (sobra - linha * if (folgada) 4 else 2).coerceIn(0.dp, 60.dp)
 
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val alto = @Composable {
                 Row(
                     Modifier.fillMaxWidth().height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -220,8 +224,9 @@ private fun Prancheta(
                     BotaoRedondo(R.drawable.ic_desfazer, "Desfazer", r::desfazer, ligado = r.podeDesfazer)
                     BotaoRedondo(R.drawable.ic_lixo, "Limpar", r::limpar, ligado = r.tracos.isNotEmpty())
                 }
-
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            }
+            val folha = @Composable { modifier: Modifier ->
+                BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.size(min(maxWidth, maxHeight)), Alignment.Center) {
                         FolhaViva(
                             r,
@@ -244,15 +249,28 @@ private fun Prancheta(
                         )
                     }
                 }
-
+            }
+            val embaixo = @Composable {
                 Cores(r, s, minha, escolhendoPapel, folgada, linha) { escolhendoPapel = false }
                 Ferramentas(r, Color(r.cor ?: minha), escolhendoPapel, folgada, linha) { escolhendoPapel = !escolhendoPapel }
 
-                r.erro?.let { Text(it, Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.error) }
+                r.erro?.let { Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
                 BotaoGordo(
                     "Mandar pra ${s.outroNome}", aoMandar, Modifier.fillMaxWidth(), Mel, R.drawable.ic_mandar,
                     ligado = r.tracos.isNotEmpty(),
                 )
+            }
+
+            if (deitada) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                folha(Modifier.weight(3f).fillMaxHeight().padding(top = dele * CHAO - 5.dp))
+                Column(Modifier.weight(2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                    alto()
+                    embaixo()
+                }
+            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                alto()
+                folha(Modifier.weight(1f).fillMaxWidth())
+                embaixo()
             }
         }
     }

@@ -132,11 +132,13 @@ fun DesenhosConteudo(
     LaunchedEffect(destaque?.id, vez) { if (chegou && destaque != null) aberto = destaque.id }
 
     val grande = desenhos?.firstOrNull { it.id == aberto }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Numa tela aberta a folha não pode ocupar a largura toda: ela tem que caber na altura.
+        val maior = maxHeight * .55f
         Column(Modifier.fillMaxSize().coberto(grande != null).statusBarsPadding()) {
             Cabecalho("Desenhos", Modifier.padding(horizontal = 16.dp), aoVoltar)
             LazyVerticalGrid(
-                GridCells.Fixed(2),
+                GridCells.Adaptive(130.dp),
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -150,7 +152,9 @@ fun DesenhosConteudo(
                     }
                 }
                 if (destaque != null) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Foto(s, destaque, -1.5f, Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { aberto = destaque.id }
+                    Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
+                        Foto(s, destaque, -1.5f, Modifier.widthIn(max = maior).padding(horizontal = 8.dp, vertical = 4.dp)) { aberto = destaque.id }
+                    }
                 }
                 // Depois do desenho que chegou: preparar o celular nunca vem antes dele.
                 if (semWidget) item(span = { GridItemSpan(maxLineSpan) }) {

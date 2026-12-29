@@ -84,6 +84,10 @@ class CasaDiasFotos : Fotos() {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) { Casa(beto, cheio, tudo = true) }
     }
 
+    /** Metade de um celular aberto: ele, o que ele mais precisa e os botões. */
+    @Config(qualifiers = "w852dp-h420dp-hdpi")
+    @Test fun dividida() = foto("dia-cheio-dividida") { Casa(ana, cheio, tudo = true) }
+
     @Test fun lugares() {
         val lojas = listOf("quintal", "praia", "neve", "estrelas", "cerejeiras", "outono", "parque", "lua", "arraial", "quarto")
         var lugar by mutableStateOf(lojas.first())

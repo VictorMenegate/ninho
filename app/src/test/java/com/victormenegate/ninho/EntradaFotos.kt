@@ -134,6 +134,8 @@ class EntradaFotos : Fotos() {
     ) = foto(nome, s.minhaCor, depoisMs = 1_200) { DesenhosConteudo(s, desenhos, true, avisos, {}, {}, {}, {}, {}, agora, aberto, chegou) }
 
     @Test fun mural() = mural("desenhos", ana, desenhos)
+    @Config(qualifiers = "pt-rBR-w852dp-h883dp-hdpi")
+    @Test fun muralAberto() = mural("desenhos-aberto", ana, desenhos)
     @Test fun muralVazio() = mural("desenhos-vazio", beto, emptyList(), Avisos.DESLIGADOS)
     @Test fun grande() {
         mural("desenho-grande", ana, desenhos, aberto = "2")

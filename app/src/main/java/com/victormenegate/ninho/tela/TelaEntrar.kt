@@ -63,6 +63,9 @@ import com.victormenegate.ninho.tela.pecas.granulado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** Menor que isto, no espaço que sobrou, ele vira uma mancha: melhor não aparecer. */
+internal val PEQUENO_DEMAIS = 80.dp
+
 @Composable
 fun TelaEntrar() {
     RelogioClaro()
@@ -125,7 +128,7 @@ fun EntrarConteudo(
     Text("Só de vocês dois", style = MaterialTheme.typography.titleMedium, color = Color.White)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), Alignment.Center) {
         val roda = min(maxWidth * .9f, maxHeight)
-        Box(Modifier.size(roda).clip(CircleShape).background(Creme).granulado(), Alignment.Center) {
+        if (roda >= PEQUENO_DEMAIS) Box(Modifier.size(roda).clip(CircleShape).background(Creme).granulado(), Alignment.Center) {
             var vez by remember { mutableIntStateOf(0) }
             FilhoteAnimado(Animacao.FELIZ, Modifier.size(roda * .88f), vez = vez) { vez++ }
         }

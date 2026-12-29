@@ -141,6 +141,15 @@ class AlbumFotos : Fotos() {
         assertEquals(listOf(Rota.TRUQUES), abertas)
     }
 
+    @Config(qualifiers = "w900dp-h675dp-hdpi")
+    @Test fun aberto() {
+        vistas = coladas(todas, fatos, emptySet())
+        foto("album-aberto") { Album() }
+        tocar("Dá a pata, colada")
+        esperarRecorte()
+        denovo("album-aberto-costas", 900)
+    }
+
     /** A nova cola na frente da pessoa e só então conta como vista. */
     @Test fun colando() {
         vistas = coladas(todas, fatos, emptySet()) - "passeio" - "casa-praia"

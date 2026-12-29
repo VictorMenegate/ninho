@@ -132,7 +132,9 @@ fun TelaAlbum(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato 
     AlbumConteudo(album.todas, album.fatos, caderno.ganhas, caderno.vistas, recortes, caderno::ver, nav::abrir, nav::voltar)
 }
 
-private const val COLUNAS = 3
+/** Três num celular; numa tela aberta cabem mais, do mesmo tamanho. */
+internal fun colunasDoAlbum(largura: Dp) = (largura / 130.dp).toInt().coerceAtLeast(3)
+
 private val INCLINACOES = listOf(-5f, 3f, -2f, 6f, -4f, 2f, 5f)
 private fun inclinacao(i: Int) = INCLINACOES[i % INCLINACOES.size]
 
@@ -153,7 +155,8 @@ fun AlbumConteudo(
     abrir: (Rota) -> Unit,
     aoVoltar: () -> Unit,
     modifier: Modifier = Modifier,
-) = Box(modifier.fillMaxSize()) {
+) = BoxWithConstraints(modifier.fillMaxSize()) {
+    val colunas = colunasDoAlbum(maxWidth)
     val densidade = LocalDensity.current
     val tremor = LocalHapticFeedback.current
     val particulas = remember { Particulas() }
@@ -217,7 +220,7 @@ fun AlbumConteudo(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             for (grupo in Grupo.entries.take(montadas)) Pagina(
-                grupo, todas.filter { it.grupo == grupo }, primeira = todas.indexOfFirst { it.grupo == grupo },
+                grupo, colunas, todas.filter { it.grupo == grupo }, primeira = todas.indexOfFirst { it.grupo == grupo },
                 naParede = vistas intersect ganhas, naMao = aberta?.id, recortes,
                 vaga = { f -> Modifier.bringIntoViewRequester(traz.getValue(f.id)).onGloballyPositioned { vagas[f.id] = Rect(it.positionInRoot(), it.size.toSize()) } },
             ) { aberta = it }
@@ -235,7 +238,7 @@ fun AlbumConteudo(
                     // Primeiro ela aparece grande acima da vaga; depois desce de uma vez.
                     val chega = (t / .35f).coerceAtMost(1f)
                     val cai = ((t - .35f) / .65f).coerceAtLeast(0f)
-                    val fim = vaga.width * NA_VAGA / size.width
+                    val fim = vaga.minDimension * NA_VAGA / size.width
                     val e = lerp(1f, fim, cai) * lerp(.9f, 1f, chega)
                     alpha = (chega * 2).coerceAtMost(1f)
                     scaleX = e
@@ -262,7 +265,7 @@ fun AlbumConteudo(
 
 private val LADO_NO_AR = 190.dp
 
-/** O lado da figurinha colada, em larguras da vaga. */
+/** O lado da figurinha colada, no menor lado da vaga. */
 private const val NA_VAGA = 1.06f
 
 /** Rola até a vaga, com folga em volta. Se a pessoa estiver rolando, o dedo dela manda. */
@@ -293,6 +296,7 @@ private fun Particulas.brilhar(estrela: Painter, onde: Offset, quantas: Int) {
 @Composable
 private fun Pagina(
     grupo: Grupo,
+    colunas: Int,
     figurinhas: List<Figurinha>,
     primeira: Int,
     naParede: Set<String>,
@@ -312,14 +316,14 @@ private fun Pagina(
         if (cheia) Etiqueta("Completo", cor = Mel.face, corDoTexto = Mel.texto, icone = R.drawable.ic_certo)
         else Etiqueta("$coladas de ${figurinhas.size}", cor = Color.White)
     }
-    for ((i, linha) in figurinhas.chunked(COLUNAS).withIndex()) Row(
+    for ((i, linha) in figurinhas.chunked(colunas).withIndex()) Row(
         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for ((j, f) in linha.withIndex()) Vaga(
-            f, f.id in naParede, inclinacao(primeira + i * COLUNAS + j), recortes,
+            f, f.id in naParede, inclinacao(primeira + i * colunas + j), recortes,
             Modifier.weight(1f).then(vaga(f)).alpha(if (f.id == naMao) 0f else 1f),
         ) { aoTocar(f) }
-        repeat(COLUNAS - linha.size) { Spacer(Modifier.weight(1f)) }
+        repeat(colunas - linha.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -348,17 +352,17 @@ private fun Vaga(f: Figurinha, colada: Boolean, inclina: Float, recortes: Recort
         contentAlignment = Alignment.Center,
     ) {
         val imagem = recortes.de(f, colada) ?: return@BoxWithConstraints
-        val largura = maxWidth
+        val lado = min(maxWidth, maxHeight)
         if (colada) {
             Image(
                 imagem, null,
-                Modifier.requiredSize(largura * NA_VAGA)
+                Modifier.requiredSize(lado * NA_VAGA)
                     .graphicsLayer { rotationZ = inclina; scaleX = batida.value; scaleY = batida.value }
                     .reluzir { brilho.value },
             )
         } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                imagem, null, Modifier.requiredSize(min(largura * .76f, 82.dp)),
+                imagem, null, Modifier.requiredSize(min(lado * .76f, 82.dp)),
                 colorFilter = ColorFilter.tint(lerp(paleta.macio, paleta.forte.quina, .3f)),
             )
             Text(
@@ -442,7 +446,7 @@ private fun Verso(
     Box(
         Modifier.align(Alignment.Center).graphicsLayer {
             val t = vira.value
-            val e = lerp(de.width / size.width, 1f, t)
+            val e = lerp(de.minDimension / size.width, 1f, t)
             scaleX = e
             scaleY = e
             val meio = lerp(de.center, centro, t)

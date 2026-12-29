@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +94,7 @@ import com.victormenegate.ninho.filhote.brincar.DedoDaDica
 import com.victormenegate.ninho.filhote.brincar.lembrarPrimeiraVez
 import com.victormenegate.ninho.filhote.ninho.imagemDo
 import com.victormenegate.ninho.humor.lembrarHoje
+import com.victormenegate.ninho.mandar.LARGA
 import com.victormenegate.ninho.mandar.TopoDeMandar
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.recados.CenaDaEntrega
@@ -196,51 +198,59 @@ fun FotoConteudo(
     // Com a foto pronta por cima, o leitor de tela só acha a foto.
     Column(Modifier.fillMaxSize().coberto(foto != null).statusBarsPadding().navigationBarsPadding()) {
         TopoDeMandar(Rota.FOTO, trocar, aoVoltar)
-        Column(
-            Modifier.weight(1f).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Visor(
-                cena, { enquadre }, Modifier.weight(1f),
-                aoMexer = { centro, arrasto, aumento ->
-                    enquadre = mexer(enquadre, centro, arrasto, aumento, pose, chapeu)
-                    aoAprender()
-                },
-                aoTocarNele = { posar(pose.outra()) },
-                aoTocarNaLegenda = { escrevendo = true },
-                ensinar = ensinar,
-            )
-            Poses(filhote.vestindo, pose, ::posar)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tecla(
-                    { moldura = moldura.outra(); Sons.tocar(Som.TOQUE) },
-                    Modifier.weight(1f).height(92.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Spacer(
-                            Modifier.size(32.dp, 40.dp).shadow(2.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(paleta.macio)
-                                .drawBehind { nasMedidasDaFoto { desenharMoldura(moldura, s.minhaCor, s.corDoOutro) } },
-                        )
-                        Text("Moldura", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
-                }
-                Tecla(
-                    {
-                        tarefa.fazer {
-                            tremor.performHapticFeedback(HapticFeedbackType.Confirm)
-                            Sons.tocar(Som.FOTO)
-                            escopo.launch {
-                                clarao.snapTo(1f)
-                                clarao.animateTo(0f, tween(520, delayMillis = 90))
-                            }
-                            tirar()
-                        }
+        BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 12.dp)) {
+            val visor = @Composable { modifier: Modifier ->
+                Visor(
+                    cena, { enquadre }, modifier,
+                    aoMexer = { centro, arrasto, aumento ->
+                        enquadre = mexer(enquadre, centro, arrasto, aumento, pose, chapeu)
+                        aoAprender()
                     },
-                    Modifier.size(100.dp, 102.dp).semantics { contentDescription = "Tirar foto" },
-                    forma = CircleShape, altura = 8.dp,
-                ) { Image(pintura(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
-                BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(92.dp), figuraDp = 40.dp)
+                    aoTocarNele = { posar(pose.outra()) },
+                    aoTocarNaLegenda = { escrevendo = true },
+                    ensinar = ensinar,
+                )
+            }
+            val embaixo = @Composable {
+                Poses(filhote.vestindo, pose, ::posar)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Tecla(
+                        { moldura = moldura.outra(); Sons.tocar(Som.TOQUE) },
+                        Modifier.weight(1f).height(92.dp).semantics { contentDescription = "Moldura ${moldura.nome}, trocar" }, Papel,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Spacer(
+                                Modifier.size(32.dp, 40.dp).shadow(2.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(paleta.macio)
+                                    .drawBehind { nasMedidasDaFoto { desenharMoldura(moldura, s.minhaCor, s.corDoOutro) } },
+                            )
+                            Text("Moldura", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        }
+                    }
+                    Tecla(
+                        {
+                            tarefa.fazer {
+                                tremor.performHapticFeedback(HapticFeedbackType.Confirm)
+                                Sons.tocar(Som.FOTO)
+                                escopo.launch {
+                                    clarao.snapTo(1f)
+                                    clarao.animateTo(0f, tween(520, delayMillis = 90))
+                                }
+                                tirar()
+                            }
+                        },
+                        Modifier.size(100.dp, 102.dp).semantics { contentDescription = "Tirar foto" },
+                        forma = CircleShape, altura = 8.dp,
+                    ) { Image(pintura(R.drawable.obj_camera), null, Modifier.size(62.dp)) }
+                    BotaoFigura(R.drawable.obj_lapis, "Legenda", { escrevendo = true }, Modifier.weight(1f).height(92.dp), figuraDp = 40.dp)
+                }
+            }
+
+            if (maxWidth > maxHeight * LARGA) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                visor(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) { embaixo() }
+            } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                visor(Modifier.weight(1f))
+                embaixo()
             }
         }
     }
