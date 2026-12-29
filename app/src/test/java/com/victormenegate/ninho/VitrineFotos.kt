@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -118,6 +119,18 @@ class VitrineFotos : Fotos() {
         Objeto(R.drawable.obj_cachecol, 150, 30, 372, 12f)
         Objeto(R.drawable.obj_carrossel, 176, 602, 346, 6f)
         Dele(Animacao.FELIZ, 600.dp, Modifier.align(Alignment.BottomCenter).offset(y = (-6).dp), segurando = "lapis")
+    }
+
+    /** A capa do perfil: quadrada. Na tela larga só aparece a faixa do meio; no celular o nome cobre a metade de baixo. */
+    @Config(sdk = [35], qualifiers = QUADRADO, application = Application::class)
+    @Test fun perfil() = foto("vitrine-perfil") {
+        Box(Modifier.fillMaxSize()) {
+            Image(painterResource(R.drawable.cenario_quintal), null, Modifier.align(Alignment.TopCenter).requiredSize(800.dp, 1_600.dp).offset(y = (-145).dp))
+            Image(
+                retratoDoFilhote(LocalContext.current, Animacao.FELIZ, emptyMap(), 1_200, sombra = true).asImageBitmap(), null,
+                Modifier.offset(x = 520.dp, y = 280.dp).size(215.dp),
+            )
+        }
     }
 
     /** O quadrado de cada recompensa da campanha: uma cor, raios de luz e ele. */
