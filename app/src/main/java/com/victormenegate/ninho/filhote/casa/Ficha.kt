@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.filhote.casa
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,7 @@ import com.victormenegate.ninho.filhote.Necessidade
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.Cartao
+import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
 
@@ -62,7 +66,12 @@ fun Ficha(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val valor = quanto.getValue(n)
-            Anel(n, valor, Modifier.fillMaxWidth().aspectRatio(1f).padding(3.dp).semantics { contentDescription = "${n.nome}, $valor de 100" })
+            Anel(
+                n, valor,
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape)
+                    .clickable(null, null, onClickLabel = cuidado) { Sons.noBotao { aoCuidar(n) } }
+                    .padding(3.dp).semantics { contentDescription = "${n.nome}, $valor de 100" },
+            )
             Tecla({ aoCuidar(n) }, Modifier.fillMaxWidth().height(52.dp), if (valor < POUCO) paleta.forte else calmo) {
                 val letra = MaterialTheme.typography.labelLarge
                 Text(cuidado, Modifier.padding(horizontal = 4.dp), style = letra, autoSize = TextAutoSize.StepBased(8.sp, letra.fontSize), maxLines = 1, softWrap = false)

@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -224,18 +226,20 @@ class CasaTest : Fotos() {
     @Test fun `na ficha cada medidor tem o seu cuidado, e os ajustes moram la`() {
         montar { Casa() }
         passar(600)
-        fun naFicha(botao: String) {
+        fun naFicha(onde: SemanticsMatcher) {
             tocar("Golden, nível 3")
             passar(900)
             tela.onNodeWithText("12 dias cuidados").assertExists()
-            tela.onNodeWithText(botao).performTouchInput { click() }
+            tela.onNode(onde).performTouchInput { click() }
             passar(600)
             tela.onNodeWithText("12 dias cuidados").assertDoesNotExist()
         }
+        fun naFicha(botao: String) = naFicha(hasText(botao))
         naFicha("Comer")
         naFicha("Banho")
+        naFicha(hasContentDescription("Limpeza", substring = true))
         naFicha("Ajustes")
-        assertEquals(listOf(Rota.COMER, Rota.BANHO, Rota.AJUSTES), abertas)
+        assertEquals(listOf(Rota.COMER, Rota.BANHO, Rota.BANHO, Rota.AJUSTES), abertas)
         naFicha("Carinho")
         tela.onNodeWithText("Passe o dedo nele").assertExists()
         assertEquals(emptyList<Acao>(), cuidados)
