@@ -204,7 +204,7 @@ class WidgetFotos {
     /** A figura de cada tipo de aviso. */
     @Test fun avisos() = tela(
         "avisos-figuras",
-        listOf("recado", "filhote", "humor", "pedido", LEMBRETES).map { selo(contexto, it, retrato(), if (it == LEMBRETES) Paleta.AZUL else Paleta.ROXO) },
+        listOf("recado", "filhote", "humor", "pedido", "programa", LEMBRETES).map { selo(contexto, it, retrato(), if (it == LEMBRETES) Paleta.AZUL else Paleta.ROXO) },
     )
 
     /** As imagens do seletor de widgets, no formato do app: quando mudarem, `cp app/build/fotos/previa_*.webp` para res/drawable-nodpi. */

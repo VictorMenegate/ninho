@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,9 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,9 +57,16 @@ import com.victormenegate.ninho.datas.apagarData
 import com.victormenegate.ninho.datas.datasDe
 import com.victormenegate.ninho.datas.porPerto
 import com.victormenegate.ninho.datas.salvarData
+import com.victormenegate.ninho.filhote.Contrato
+import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.casa.AlvoDaFesta
+import com.victormenegate.ninho.filhote.casa.CamadaDaFesta
 import com.victormenegate.ninho.filhote.casa.CamadaDe
+import com.victormenegate.ninho.filhote.casa.Festa
 import com.victormenegate.ninho.filhote.casa.Particulas
+import com.victormenegate.ninho.filhote.casa.alvoDaFesta
 import com.victormenegate.ninho.filhote.casa.desenharFigura
+import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.humor.HumorDoDia
 import com.victormenegate.ninho.humor.humores
 import com.victormenegate.ninho.humor.lembrarHoje
@@ -70,6 +82,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
+import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.lembrarApagando
@@ -134,6 +147,8 @@ fun NossoConteudo(
     val apagando = lembrarApagando<Apagado> { if (it.plano) aoApagarAfazer(it.id) else aoApagarData(it.id) }
     val coracoes = remember { Particulas() }
     var camada by remember { mutableStateOf(Offset.Zero) }
+    val festa = lembrarFesta()
+    var marquei by remember { mutableStateOf<Offset?>(null) }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { camada = it.positionInRoot() }) {
         Column(
@@ -164,18 +179,23 @@ fun NossoConteudo(
                 val coracao = pintura(R.drawable.obj_coracao)
                 FazerJuntos(
                     s, hoje, afazeres.filter { it.id != apagando.um?.id },
+                    rende = { RendeHoje(s, hoje, festa, marquei) },
                     aoNovo = { editando = Editando(plano = true) },
                     aoIdeia = aoSalvarAfazer,
                     aoSortear = aoSortear,
                     aoEditar = { editando = Editando(plano = true, it.id) },
                     aoMarcar = { id, feito, de ->
-                        if (feito) coracoes.festejar(coracao, de - camada)
+                        if (feito) {
+                            coracoes.festejar(coracao, de - camada)
+                            marquei = de
+                        }
                         aoMarcar(id, feito)
                     },
                 )
             }
         }
         CamadaDe(coracoes, Modifier.matchParentSize())
+        CamadaDaFesta(festa)
         if (apagando.um != null) BarraDeDesfazer(apagando::desfazer, Modifier.align(Alignment.BottomCenter))
     }
 
@@ -209,12 +229,35 @@ private fun Particulas.festejar(coracao: Painter, de: Offset) = repeat(9) { i ->
     }
 }
 
+/** Os ossinhos que o programa de hoje ainda rende. Quando o servidor paga, eles voam até aqui [de] onde eu marquei, e só então isto sai. */
 @Composable
-private fun Secao(titulo: String, descricaoDoMais: String, aoMais: () -> Unit) = Row(
+private fun RendeHoje(s: Sessao.Juntos, hoje: LocalDate, festa: Festa, de: Offset?) {
+    val contexto = LocalContext.current
+    val quanto = remember { Contrato.de(contexto).programa }
+    var visto by rememberSaveable { mutableStateOf(s.ultimoPrograma) }
+    LaunchedEffect(s.ultimoPrograma) {
+        if (s.ultimoPrograma != visto && s.ultimoPrograma == hoje) {
+            // Sem ter marcado aqui, quem marcou foi o outro.
+            festa.comemorar(Premio(0, quanto, subiu = false, aprendeu = false), 0, de ?: Offset.Unspecified, calada = de == null)
+            delay(2_000)
+        }
+        visto = s.ultimoPrograma
+    }
+    if (visto != hoje) Etiqueta(
+        "+$quanto",
+        Modifier.alvoDaFesta(festa, AlvoDaFesta.OSSINHOS).clearAndSetSemantics { contentDescription = "Um por dia rende $quanto ossinhos para cada" },
+        cor = Color.White, icone = R.drawable.obj_ossinho,
+    )
+}
+
+@Composable
+private fun Secao(titulo: String, descricaoDoMais: String, rende: @Composable () -> Unit = {}, aoMais: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(titulo, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+    rende()
     BotaoRedondo(R.drawable.ic_mais, descricaoDoMais, aoMais, lado = 52.dp)
 }
 
@@ -223,6 +266,7 @@ private fun FazerJuntos(
     s: Sessao.Juntos,
     hoje: LocalDate,
     todos: List<Afazer>,
+    rende: @Composable () -> Unit,
     aoNovo: () -> Unit,
     aoIdeia: (Afazer) -> Unit,
     aoSortear: () -> Unit,
@@ -245,7 +289,7 @@ private fun FazerJuntos(
 
     val ideias = @Composable { frase: String -> Comecar(frase, PLANOS.map { it.texto to it.tipo.figura }) { nome -> aoIdeia(PLANOS.first { it.texto == nome }) } }
 
-    Secao("Fazer juntos", "Novo plano", aoNovo)
+    Secao("Fazer juntos", "Novo plano", rende, aoNovo)
     if (abertos.map { it.copy(feito = false) }.sorteaveis(hoje).size >= 2) BotaoGordo("Escolhe pra gente", aoSortear, Modifier.fillMaxWidth(), Mel, R.drawable.obj_dado)
     for (um in abertos) key(um.id) {
         LinhaDoAfazer(s, um, hoje, { feito, de -> marcar(um.id, feito, de) }, { aoEditar(um) })

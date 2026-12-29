@@ -69,10 +69,15 @@ fun salvarAfazer(s: Sessao.Juntos, afazer: Afazer) {
     )
 }
 
-fun marcarAfazer(s: Sessao.Juntos, id: String, feito: Boolean) = Nuvem.semEsperar(
-    "marcando afazer",
-    Nuvem.noCasal(s, "afazeres").document(id).update(mapOf("feito" to feito, "feitoPor" to s.uid.takeIf { feito })),
-)
+/** Marcar vai com a notícia, que é por onde o servidor paga os dois. Desmarcar não tira o que já rendeu. */
+fun marcarAfazer(s: Sessao.Juntos, id: String, feito: Boolean) {
+    val onde = Nuvem.noCasal(s, "afazeres").document(id)
+    val campos = mapOf("feito" to feito, "feitoPor" to s.uid.takeIf { feito })
+    Nuvem.semEsperar(
+        "marcando afazer",
+        if (feito) Nuvem.avisando("programaFeito", mapOf("plano" to id)) { update(onde, campos) } else onde.update(campos),
+    )
+}
 
 fun apagarAfazer(s: Sessao.Juntos, id: String) =
     Nuvem.semEsperar("apagando afazer", Nuvem.noCasal(s, "afazeres").document(id).delete())

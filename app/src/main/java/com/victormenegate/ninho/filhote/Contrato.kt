@@ -73,6 +73,9 @@ class Contrato(json: JSONObject) {
     val xpPorNivel: Int = json.getInt("xpPorNivel")
     val barrigaCheia: Int = json.getInt("barrigaCheia")
 
+    /** Quanto um programa feito juntos rende para cada um. */
+    val programa: Int = json.getInt("programa")
+
     fun item(id: String): Item? = itens.firstOrNull { it.id == id }
 
     private fun efeito(o: JSONObject): Map<Necessidade, Int> {

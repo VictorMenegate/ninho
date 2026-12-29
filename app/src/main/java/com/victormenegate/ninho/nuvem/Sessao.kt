@@ -2,6 +2,7 @@ package com.victormenegate.ninho.nuvem
 
 import com.victormenegate.ninho.tela.Paleta
 import java.io.IOException
+import java.time.LocalDate
 
 sealed interface Sessao {
     data object Carregando : Sessao
@@ -19,6 +20,8 @@ sealed interface Sessao {
         val ossinhos: Int = 0,
         val ossinhosDoOutro: Int = 0,
         val cuidados: DiasCuidados = DiasCuidados(),
+        /** O último dia em que um programa feito juntos rendeu ossinhos: é um por dia. */
+        val ultimoPrograma: LocalDate? = null,
         val fuso: String = "America/Sao_Paulo",
     ) : Sessao {
         fun nomeDe(quem: String) = if (quem == uid) meuNome else outroNome

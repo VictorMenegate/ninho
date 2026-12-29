@@ -35,6 +35,7 @@ import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Ultimos
+import java.time.LocalDate
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -216,6 +217,7 @@ object Nuvem {
             ossinhos = ossinhos[uid]?.toInt() ?: 0,
             ossinhosDoOutro = ossinhos[outro]?.toInt() ?: 0,
             cuidados = DiasCuidados.de(casal.get("cuidados") as? Map<String, Any?>, casal.get("sequencia") as? Map<String, Any?>),
+            ultimoPrograma = casal.getString("ultimoPrograma")?.let(LocalDate::parse),
             fuso = casal.getString("fuso") ?: "America/Sao_Paulo",
         )
     }

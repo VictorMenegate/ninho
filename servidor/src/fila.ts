@@ -3,7 +3,7 @@ import { Timestamp, type Firestore, type QueryDocumentSnapshot } from 'firebase-
 import type { Funcao } from './comum/chamada.ts';
 import { ErroDeRegra } from './comum/erros.ts';
 
-/** O app espera isto e desiste. Chamada mais velha não se faz: quem pediu já viu o erro e pode ter pedido de novo. */
+/** O app desiste logo depois. Chamada mais velha não se faz: quem pediu já viu o erro e pode ter pedido de novo. */
 const VALE_MS = 15_000;
 /** O tempo de o aparelho ler a resposta antes de ela ser apagada. */
 const LEITURA_MS = 60_000;

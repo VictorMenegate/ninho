@@ -163,7 +163,7 @@ fun recolherAvisos(c: Context, rota: Rota) {
         Rota.RECADO -> listOf("recado")
         Rota.PEDIDOS -> listOf("pedido", "vale")
         Rota.HUMOR -> listOf("humor")
-        Rota.NOSSO -> listOf("humor", LEMBRETES)
+        Rota.NOSSO -> listOf("humor", LEMBRETES, "programa")
         Rota.DESENHOS, Rota.DESENHO -> listOf(DESENHOS)
         Rota.AJUSTES -> listOf(VERSOES)
         else -> return
@@ -231,6 +231,7 @@ internal fun selo(c: Context, tipo: String, retrato: Retrato?, cor: Paleta): Bit
     val figura = when (tipo) {
         "humor" -> retrato?.humorDeHoje(System.currentTimeMillis())?.figura ?: R.drawable.obj_coracao
         LEMBRETES -> R.drawable.obj_calendario
+        "programa" -> R.drawable.obj_ossinho
         "vale", VERSOES -> R.drawable.obj_presente
         else -> R.drawable.obj_lista
     }

@@ -152,6 +152,21 @@ class LojaFotos : Fotos() {
         assertEquals(listOf(Rota.PEDIDOS), abertas)
     }
 
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `o programa a dois fica na folha ate render`() {
+        var ela by mutableStateOf(ana)
+        foto("loja-ganhar-programa") {
+            Box(Modifier.background(Color.White)) {
+                ConteudoDaFolha("Ganhar mais") { GanharMais(ela, filhote, Contrato.de(LocalContext.current), agora, hoje, null) { abertas += it } }
+            }
+        }
+        tela.onNodeWithText("Fazer juntos").performClick()
+        assertEquals(listOf(Rota.NOSSO), abertas)
+        tela.runOnIdle { ela = ana.copy(ultimoPrograma = hoje) }
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithText("Fazer juntos").assertDoesNotExist()
+    }
+
     @Test fun `roupa comprada ja fica nele`() {
         foto("loja-roupa-comprada") { Loja(ana) }
         tocar("Roupas")

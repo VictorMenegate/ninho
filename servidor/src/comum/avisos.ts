@@ -11,7 +11,7 @@ export type Enviar = (m: FidMulticastMessage) => Promise<BatchResponse>;
 export type Aviso =
   | { tipo: 'desenho'; desenhoId: string }
   | { tipo: 'retrato' }
-  | { tipo: 'humor' | 'recado' | 'filhote'; titulo: string; texto?: string; tela: Tela }
+  | { tipo: 'humor' | 'recado' | 'filhote' | 'programa'; titulo: string; texto?: string; tela: Tela }
   /** Com o `id` o aparelho sabe se a notificação presa já conta isto. */
   | { tipo: 'pedido' | 'vale'; id: string; titulo: string; texto: string; tela: Tela };
 

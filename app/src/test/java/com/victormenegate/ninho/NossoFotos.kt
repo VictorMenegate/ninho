@@ -86,6 +86,40 @@ class NossoFotos : Fotos() {
         denovo("nosso-feitos")
     }
 
+    /** A Ana marca, o servidor paga, e os ossinhos voam da linha até a etiqueta, que só então sai. Amanhã tem outro. */
+    @Test fun rende() {
+        var ela by mutableStateOf(ana)
+        var dia by mutableStateOf(hoje)
+        var lista by mutableStateOf(planos)
+        foto("nosso-rende") {
+            ComBarra {
+                NossoConteudo(ela, dia, humores, emptyList(), lista, aoMarcar = { id, _ ->
+                    lista = lista.map { if (it.id == id) it.copy(feito = true, feitoPor = "ana") else it }
+                })
+            }
+        }
+        val etiqueta = "Um por dia rende 10 ossinhos para cada"
+        rolarAte("Ver o pôr do sol no parque").performClick()
+        tela.mainClock.advanceTimeBy(700)
+        tela.onNodeWithContentDescription(etiqueta).assertExists()
+        tela.runOnIdle { ela = ana.copy(ultimoPrograma = hoje) }
+        denovo("nosso-rendendo", 900)
+        tela.onNodeWithContentDescription(etiqueta).assertExists()
+        tela.mainClock.advanceTimeBy(2_000)
+        tela.onNodeWithContentDescription(etiqueta).assertDoesNotExist()
+        tela.runOnIdle { dia = hoje.plusDays(1) }
+        tela.waitForIdle()
+        tela.mainClock.advanceTimeBy(300)
+        tela.onNodeWithContentDescription(etiqueta).assertExists()
+    }
+
+    @Config(qualifiers = "w360dp-h720dp-xhdpi")
+    @Test fun letraGrande() = foto("nosso-letra-grande", Paleta.ROXO) {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+            ComBarra { NossoConteudo(beto, hoje, emptyList(), emptyList(), planos) }
+        }
+    }
+
     @Test fun vazio() = foto("nosso-vazio-roxo", Paleta.ROXO) { ComBarra { NossoConteudo(beto, hoje, emptyList(), emptyList(), emptyList()) } }
 
     /** No celular pequeno só o fim das ideias passa da barra. */
