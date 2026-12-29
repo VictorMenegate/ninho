@@ -125,8 +125,18 @@ As comemorações, em `Festejos.kt`. Desligadas as animações do celular, cada 
 | festa | sim | nível novo: agacha tremendo, salta dando uma volta inteira, cai amassado, sapateia, joga uma pata para cada lado e senta de peito estufado. Só o final se repete (`refrao`) |
 | vitoria | não | jogo ganho: um pulo com as duas patas para o alto |
 | desfilar | não | roupa nova: uma volta no lugar, e posa piscando um olho |
-| beijo | não | o rosto chega perto da tela e dá duas lambidas |
+| beijo | não | o rosto chega perto da tela e dá duas lambidas; também é truque |
 | chegada | não | entra galopando de fora da tela, freia derrapando e senta abanando |
+
+Os truques que não estão acima, em `Truques.kt`. `poseDoTruque` diz qual animação é de qual truque e o melhor instante para o retrato
+dele, na lista, no show e no álbum:
+
+| Animação | Volta? | O que acontece |
+| --- | --- | --- |
+| reverencia | não | vira de lado, peito no chão e traseira no alto, com o rabo a mil e os olhos em nós |
+| toca | não | a pata sobe até a altura do focinho, com a sola para cá, bate e espera um instante lá em cima |
+| bailar | não | um compasso e meio do gingado de `dancar` e o pulo de `passo-alto` |
+| passarela | não | sai de lado, dá meia volta de costas, vem até o meio, posa e pisca |
 
 Com o parâmetro `tempo` do `FilhoteAnimado`, quem diz o ponto da volta é quem chama: na dança é a música.
 
@@ -138,6 +148,8 @@ alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o 
 
 - `res/drawable-nodpi/obj_<nome>.webp`: objeto ou ícone, 320 x 320, fundo transparente, o objeto
   ocupando uns 88% do quadro. Os esconderijos, o baú, o buraco e a pedra aparecem grandes no jogo: 480 x 480.
+  O que se junta no ninho sai de `ninho_<lugar>.py`: 480, ou 720 para o que é maior que ele, sempre com o pé encostado embaixo do
+  quadro. O varal de luzes passa da largura da tela e tem 960.
   O que enfeita as semanas de festa sai de `datas.py`. Três figuras pendem do varal, no alto da casa, e uma fica no chão, à
   esquerda dele: esta também tem 480, com o pé encostado embaixo do quadro (`pe=1` no `publicar.sh`).
 - `res/drawable-nodpi/humor_<id>.webp`: a cara do filhote em cada humor, 320 x 320.
@@ -165,6 +177,20 @@ O que cada tela mostra, em fração da imagem (u para a direita, v para baixo):
 
 O que se mexe na casa está em `filhote/casa/VidaNoCenario.kt`, em fração da imagem. Mudou de lugar a roda-gigante, a fogueira ou a
 janela com chuva? Mude lá também.
+
+### O ninho
+
+Quatro fundos, de `ninho.py` (`cenario_ninho_<lugar>`; o do jardim é o `cenario_jardim`), nascem vazios, e cada peça é um objeto solto por
+cima. `VAGAS`, em `filhote/ninho/Lar.kt`, diz onde cada uma pisa, o tamanho e de onde até onde ela encosta no chão, que é de onde sai a
+sombra. A ordem da lista é a de pintura, do fundo para a frente, e o meio fica livre: é onde ele se senta. Casa, foto, widget e
+figurinha montam o lugar por `abrirLar`, então mudar uma vaga muda em todos. Peça nova: a função em `ninho_<lugar>.py`, o nome em
+`render.py`, o tamanho em `publicar.sh`, a vaga e o item em `ninho`, no `filhote.json`. `NinhoFotos` fotografa os quatro cheios.
+
+### Uma roupa nova
+
+Uma função em `roupas.py` ou `guarda_roupa.py`, vista bem de frente, e o item no `filhote.json`: com `preco` ela vai para a loja, com
+`nivel` só a partir dele, e com `premio` vem de presente. Chapéu também entra em `ALTOS` (`FilhoteAnimado.kt`), que o encolhe para caber no
+retrato, e em `ALTURAS` (`foto/Cena.kt`), que é quanto espaço a foto guarda acima da cabeça. Um teste mede e acusa a altura errada.
 
 ### O passeio
 

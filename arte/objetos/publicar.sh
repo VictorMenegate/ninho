@@ -7,9 +7,13 @@ for png in "$1"/*.png; do
   case $nome in
     arvore | balde | bau | bau_aberto | buraco | casinha | correio_azul | correio_roxo | moita | pedra) lado=480 ;; # Aparecem grandes no jogo.
     abobora | cesta | fogueira | foguetes | pinheiro | rosas | tambor | urso) lado=480 pe=1 ;; # E estas no chão da casa: o pé delas encosta embaixo.
+    canteiro | correios | horta | banco | patinhos | piquenique | pescaria | barquinho | sorveteria | trenzinho | fonte | telescopio | balao_ar) lado=480 pe=1 ;; # As do ninho.
+    balanco | ponte | moinho | escorregador | arco_flores | carrossel | acampamento | casa_arvore) lado=720 pe=1 ;; # E as grandes dele.
+    varal_luzes) lado=960 pe=1 ;; # Este passa da largura da tela.
     *) lado=320 ;;
   esac
-  magick "$png" ${pe:+-trim +repage -background none -gravity south -extent 640x640} -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \
+  quadro=$(magick identify -format %wx%h "$png")
+  magick "$png" ${pe:+-trim +repage -background none -gravity south -extent $quadro} -filter Lanczos -resize ${lado}x$lado -strip -quality 86 -define webp:alpha-quality=100 -define webp:method=6 \
     "$destino/obj_$nome.webp"
 done
 # O cartão do esconde-esconde: a cara dele saindo de trás da moita.
