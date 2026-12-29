@@ -1,5 +1,6 @@
 import { FieldValue, Timestamp, type DocumentSnapshot, type Firestore } from 'firebase-admin/firestore';
 import { meuCasal, type Pessoa } from '../comum/chamada.ts';
+import { ErroDeRegra } from '../comum/erros.ts';
 import type { Avisar } from '../filhote/filhote.ts';
 
 /** Quanto o ninho de quem se separou espera os dois mudarem de ideia. */
@@ -65,13 +66,18 @@ export async function apagarConta(db: Firestore, { uid }: Pessoa, avisar: Avisar
   for (const ref of [...ninhos, eu, db.doc(`tentativas/${uid}`)]) await db.recursiveDelete(ref);
 }
 
+/** Vale também depois de separados, enquanto o ninho está guardado: sair primeiro não livra ninguém. */
 export async function denunciar(db: Firestore, eu: Pessoa, motivo: Motivo, texto: string) {
   await db.runTransaction(async (tx) => {
-    const { ref, outro } = await meuCasal(db, tx, eu.uid);
+    const u = await tx.get(db.doc(`usuarios/${eu.uid}`));
+    const casalId = (u.get('casalId') ?? u.get('antes.casal')) as string | undefined;
+    const casal = casalId ? await tx.get(db.doc(`casais/${casalId}`)) : undefined;
+    const outro = (casal?.get('membros') as string[] | undefined)?.find((m) => m !== eu.uid);
+    if (!outro) throw new ErroDeRegra('sem-casal');
     tx.create(db.collection('denuncias').doc(), {
       de: eu.uid,
       contra: outro,
-      casalId: ref.id,
+      casalId,
       motivo,
       texto,
       em: FieldValue.serverTimestamp(),

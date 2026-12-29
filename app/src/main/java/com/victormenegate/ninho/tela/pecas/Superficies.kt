@@ -14,22 +14,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -184,29 +179,6 @@ fun Modifier.continuaEmbaixo(lista: ScrollableState, fundo: Color): Modifier {
         val topo = size.height - alto
         if (forca > 0f) drawRect(Brush.verticalGradient(listOf(fundo.copy(alpha = 0f), fundo), topo, size.height), Offset(0f, topo), Size(size.width, alto), forca)
     }
-}
-
-/** Folha que sobe de baixo para criar ou escolher algo sem sair da tela. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FolhaDeBaixo(aoFechar: () -> Unit, titulo: String, conteudo: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
-    aoFechar,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-    containerColor = Color.White,
-    contentColor = paleta.tinta,
-) {
-    ConteudoDaFolha(titulo, conteudo)
-}
-
-/** Separado da folha para poder ser fotografado nos testes. */
-@Composable
-fun ConteudoDaFolha(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding().imePadding(),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-) {
-    Text(titulo, style = MaterialTheme.typography.headlineSmall)
-    conteudo()
 }
 
 @Composable

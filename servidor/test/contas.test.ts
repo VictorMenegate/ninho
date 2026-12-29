@@ -144,7 +144,15 @@ describe('denunciar', () => {
     expect(d!.data()).toEqual({ de: 'ana', contra: 'beto', casalId: 'c', motivo: 'ofensa', texto: 'Me xingou no recado', em: expect.any(Timestamp) });
   });
 
-  it('só de quem tem par', async () => {
+  it('quem já foi desconectado ainda pode, enquanto o ninho está guardado', async () => {
+    await comNinho();
+    await separar(db, beto, avisar, T0);
+    await denunciar(db, ana, 'sexual', '');
+    const [d] = (await db.collection('denuncias').get()).docs;
+    expect(d!.data()).toMatchObject({ de: 'ana', contra: 'beto', casalId: 'c' });
+  });
+
+  it('só de quem tem ou teve par', async () => {
     await expect(denunciar(db, caio, 'outro', '')).rejects.toThrow('sem-casal');
     expect(await quantos('denuncias')).toBe(0);
   });

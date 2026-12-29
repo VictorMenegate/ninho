@@ -35,6 +35,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.afazeres.TelaSorteio
+import com.victormenegate.ninho.ajustes.FolhaDaConta
 import com.victormenegate.ninho.ajustes.TelaAjustes
 import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
@@ -98,7 +99,7 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                 null -> Esperando("Saindo…")
                 Sessao.Carregando -> Esperando()
                 Sessao.Fora -> TelaEntrar()
-                is Sessao.SemCasal -> TelaConectar()
+                is Sessao.SemCasal -> TelaConectar(s.antes)
                 is Sessao.Juntos -> {
                     PrepararAvisos(s)
                     val nav = rememberSaveable(saver = Navegador.Guardar) { Navegador() }
@@ -114,6 +115,7 @@ fun App(pedida: Rota?, atendida: () -> Unit) {
                     if (esperandoPar) FestaDoEncontro(s) else ConviteParaAvisos(s.outroNome)
                 }
             }
+            FolhaDaConta()
         }
     }
 }

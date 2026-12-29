@@ -26,6 +26,7 @@ import com.victormenegate.ninho.desenho.Desenho
 import com.victormenegate.ninho.desenho.DesenhosConteudo
 import com.victormenegate.ninho.desenho.Rascunho
 import com.victormenegate.ninho.desenho.tracos
+import com.victormenegate.ninho.nuvem.Antes
 import com.victormenegate.ninho.nuvem.DesenhoGuardado
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.BatizadoConteudo
@@ -59,18 +60,21 @@ class EntradaFotos : Fotos() {
         DesenhoGuardado("4", "ana", agora - 90_000_000, desenho(0xFFCFE8F5, 0xFFFF7FAE)),
     )
 
-    @Test fun entrar() = foto("entrar") { EntrarConteudo(false, null, false, {}, {}) }
+    @Test fun entrar() = foto("entrar") { EntrarConteudo(false, null, false, {}, {}, {}) }
 
     private fun conectar(
-        nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null, ocupado: Boolean = false,
-    ) = foto(nome) { ConectarConteudo(caminho, codigo, 86_000_000, digitado, ocupado, erro, {}, {}, {}, {}, {}, {}) }
+        nome: String, caminho: Caminho, codigo: String? = null, digitado: String = "", erro: String? = null, ocupado: Boolean = false, antes: Antes? = null,
+    ) = foto(nome) { ConectarConteudo(antes, caminho, codigo, 86_000_000, digitado, ocupado, erro, {}, {}, {}, {}, {}, {}) }
 
     @Config(qualifiers = BAIXA)
-    @Test fun entrarBaixa() = foto("entrar-baixa") { EntrarConteudo(false, "Não deu para entrar. Veja a internet.", false, {}, {}) }
+    @Test fun entrarBaixa() = foto("entrar-baixa") { EntrarConteudo(false, "Não deu para entrar. Veja a internet.", false, {}, {}, {}) }
 
     @Test fun conectarEscolher() = conectar("conectar-escolher", Caminho.ESCOLHER)
     @Config(qualifiers = BAIXA)
     @Test fun conectarBaixa() = conectar("conectar-baixa", Caminho.ESCOLHER)
+    @Config(qualifiers = BAIXA)
+    @Test fun conectarGuardado() = conectar("conectar-guardado", Caminho.ESCOLHER, antes = Antes.Guardado(agora))
+    @Test fun conectarApagado() = conectar("conectar-apagado", Caminho.ESCOLHER, antes = Antes.Apagado)
     @Test fun conectarDigitar() = conectar("conectar-digitar", Caminho.DIGITAR, digitado = "4821", erro = "Código errado ou vencido.")
     @Test fun conectarMandar() = conectar("conectar-mandar", Caminho.MANDAR, codigo = "482913")
     @Config(qualifiers = BAIXA)

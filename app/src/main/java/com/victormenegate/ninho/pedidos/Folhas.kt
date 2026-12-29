@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -33,39 +30,14 @@ import com.victormenegate.ninho.datas.Escolha
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
-import com.victormenegate.ninho.tela.pecas.BotaoGordo
-import com.victormenegate.ninho.tela.pecas.BotaoTexto
+import com.victormenegate.ninho.tela.pecas.BotaoDaFolha
 import com.victormenegate.ninho.tela.pecas.Campo
+import com.victormenegate.ninho.tela.pecas.Miolo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
-import com.victormenegate.ninho.tela.pecas.continuaEmbaixo
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.util.UUID
-
-/** O botão das folhas. Elas só fecham quando dá certo, então a espera e o erro aparecem aqui. */
-@Composable
-private fun ColumnScope.BotaoDaFolha(texto: String, tarefa: Tarefa, tom: Tom = paleta.forte, ligado: Boolean = true, aoTocar: () -> Unit) {
-    tarefa.erro?.let { Text(it, Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.error) }
-    BotaoGordo(if (tarefa.ocupada) "Um instante…" else texto, aoTocar, Modifier.fillMaxWidth(), tom, ligado = ligado && !tarefa.ocupada)
-}
-
-@Composable
-internal fun ColumnScope.Pergunta(botao: String, tom: Tom, tarefa: Tarefa, aoFechar: () -> Unit, sim: () -> Unit) {
-    BotaoDaFolha(botao, tarefa, tom, aoTocar = sim)
-    BotaoTexto("Agora não", aoFechar, Modifier.align(Alignment.CenterHorizontally), cor = paleta.tintaFraca)
-}
-
-/** O miolo que rola; o botão fica sempre à vista, mesmo com o teclado aberto. */
-@Composable
-private fun ColumnScope.Miolo(conteudo: @Composable ColumnScope.() -> Unit) {
-    val rolagem = rememberScrollState()
-    Column(
-        Modifier.weight(1f, fill = false).continuaEmbaixo(rolagem, Color.White).verticalScroll(rolagem),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        content = conteudo,
-    )
-}
 
 /** Saem quando a pessoa escreve o dela: um esbarrão trocaria o texto sem volta. */
 @OptIn(ExperimentalLayoutApi::class)

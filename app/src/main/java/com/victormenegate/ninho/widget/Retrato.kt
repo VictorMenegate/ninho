@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.glance.appwidget.updateAll
 import com.google.firebase.firestore.Source
+import com.victormenegate.ninho.aviso.Recebido
 import com.victormenegate.ninho.aviso.prenderPedidos
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.lerData
@@ -174,6 +175,11 @@ suspend fun atualizarRetrato(contexto: Context): Boolean {
     val deuCerto = try {
         val eu = Nuvem.uid
         val s = Nuvem.sessaoAgora()
+        // O par se separou ou apagou a conta: o desenho e os avisos dele também saem deste celular.
+        if (s == null && Retrato.ler(contexto) != null) {
+            Recebido.esquecer(contexto)
+            return true
+        }
         val retrato = s?.let {
             val filhote = Nuvem.noCasal(s, "filhote").document("atual").get().await()
             // Sem alcançar o servidor, a leitura comum devolve vazio e sem erro, e o humor novo passaria por velho.

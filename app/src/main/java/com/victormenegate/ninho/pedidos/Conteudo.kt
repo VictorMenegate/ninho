@@ -68,6 +68,7 @@ import com.victormenegate.ninho.tela.Tom
 import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
+import com.victormenegate.ninho.tela.pecas.Pergunta
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
@@ -353,7 +354,7 @@ private fun FolhaAberta(
 ) {
     @Composable
     fun Perguntar(titulo: String, botao: String, tom: Tom, sim: () -> Unit) =
-        FolhaDeBaixo(fechar, titulo) { Pergunta(botao, tom, tarefa, fechar, sim) }
+        FolhaDeBaixo(fechar, titulo) { Pergunta(botao, tom, tarefa, fechar, sim = sim) }
 
     when (folha.assunto) {
         Assunto.PEDIR -> FolhaDeBaixo(fechar, "Pedir a ${s.outroNome}") { NovoPedido(s, folha.sobre, tarefa, pedir) }

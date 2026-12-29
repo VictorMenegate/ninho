@@ -1,5 +1,6 @@
 package com.victormenegate.ninho.nuvem
 
+import com.google.firebase.Timestamp
 import com.victormenegate.ninho.tela.Paleta
 import java.io.IOException
 import java.time.Instant
@@ -9,7 +10,7 @@ import java.time.ZoneId
 sealed interface Sessao {
     data object Carregando : Sessao
     data object Fora : Sessao
-    data class SemCasal(val uid: String) : Sessao
+    data class SemCasal(val uid: String, val antes: Antes? = null) : Sessao
 
     data class Juntos(
         val uid: String,
@@ -31,6 +32,21 @@ sealed interface Sessao {
 
         /** Que dia é, para o casal, no instante [agora]. */
         fun diaEm(agora: Long): LocalDate = Instant.ofEpochMilli(agora).atZone(ZoneId.of(fuso)).toLocalDate()
+    }
+}
+
+/** Onde foi parar o ninho de quem ficou sem par. */
+sealed interface Antes {
+    /** Se os mesmos dois se juntarem até o instante [ate], ele volta. */
+    data class Guardado(val ate: Long) : Antes
+
+    /** O par apagou a conta, e o ninho foi junto. */
+    data object Apagado : Antes
+
+    companion object {
+        fun de(antes: Map<String, Any?>?, agora: Long = System.currentTimeMillis()): Antes? =
+            if (antes?.get("apagada") == true) Apagado
+            else (antes?.get("ate") as? Timestamp)?.toDate()?.time?.takeIf { it > agora }?.let(::Guardado)
     }
 }
 

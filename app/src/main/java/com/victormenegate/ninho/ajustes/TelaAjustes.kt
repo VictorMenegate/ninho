@@ -51,7 +51,6 @@ import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
 import com.victormenegate.ninho.filhote.filhoteAoVivo
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.nuvem.Sessao
-import com.victormenegate.ninho.tela.Coral
 import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.paleta
@@ -70,7 +69,7 @@ import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.versao.Atualizador
 import kotlinx.coroutines.launch
 
-private enum class Aberta { NADA, NOME, WIDGETS, SAIR }
+private enum class Aberta { NADA, NOME, WIDGETS }
 
 @Composable
 fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
@@ -99,7 +98,7 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         aoTrocarCores = { cores.fazer { Nuvem.trocarCores(s.corDoOutro) } },
         aoPorWidget = { aberta = Aberta.WIDGETS },
         aoLigarAvisos = aparelho::ligarAvisos,
-        aoSair = { aberta = Aberta.SAIR },
+        aoAbrirConta = { contaAberta = ContaDe(s.outroNome) },
         sons = Sons.ligados,
         mudo = aparelho.mudo,
         aoLigarSons = { Sons.ligar(contexto, it) },
@@ -127,13 +126,6 @@ fun TelaAjustes(s: Sessao.Juntos, nav: Navegador) {
         }
 
         Aberta.WIDGETS -> FolhaDosWidgets(aparelho) { aberta = Aberta.NADA }
-
-        Aberta.SAIR -> FolhaDeBaixo({ aberta = Aberta.NADA }, "Sair mesmo?") {
-            ConfirmarSaida(aoFicar = { aberta = Aberta.NADA }) {
-                aberta = Aberta.NADA
-                escopo.launch { Nuvem.sair(contexto) }
-            }
-        }
     }
 }
 
@@ -152,7 +144,7 @@ fun AjustesConteudo(
     aoTrocarCores: () -> Unit,
     aoPorWidget: () -> Unit,
     aoLigarAvisos: () -> Unit,
-    aoSair: () -> Unit,
+    aoAbrirConta: () -> Unit,
     sons: Boolean = true,
     /** O celular está no silencioso ou só vibrando: ligados ou não, os sons não saem. */
     mudo: Boolean = false,
@@ -231,7 +223,7 @@ fun AjustesConteudo(
         CartaoDaMusica(musica, mudo, aoLigarMusica)
         if (sozinho != null) CartaoDaVersao(sozinho, aoLigarVersoes)
 
-        BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+        BotaoTexto("Conta", aoAbrirConta, cor = paleta.tintaFraca)
         Text("Versão ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = paleta.tintaFraca)
     }
 }
@@ -259,10 +251,3 @@ fun NomeDoFilhote(nome: String, aoMudar: (String) -> Unit, ocupado: Boolean, err
     if (erro != null) Text(erro, color = MaterialTheme.colorScheme.error)
     BotaoGordo(if (ocupado) "Salvando…" else "Salvar", salvar, Modifier.fillMaxWidth(), ligado = nome.isNotBlank() && !ocupado)
 }
-
-@Composable
-fun ConfirmarSaida(aoFicar: () -> Unit, aoSair: () -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BotaoGordo("Ficar", aoFicar, Modifier.weight(1f))
-        BotaoGordo("Sair", aoSair, Modifier.weight(1f), Coral)
-    }

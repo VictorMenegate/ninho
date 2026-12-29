@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -66,9 +68,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.victormenegate.ninho.R
+import com.victormenegate.ninho.ajustes.ContaDe
+import com.victormenegate.ninho.ajustes.contaAberta
+import com.victormenegate.ninho.datas.porExtenso
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAToa
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
+import com.victormenegate.ninho.nuvem.Antes
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.tela.pecas.BotaoGordo
@@ -77,6 +83,8 @@ import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
 import com.victormenegate.ninho.tela.pecas.porQueNaoFoi
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
@@ -89,8 +97,9 @@ enum class Caminho { ESCOLHER, DIGITAR, MANDAR }
 /** Quem passou por [TelaConectar] e ganhou um casal merece a [FestaDoEncontro]; quem já entra conectado, não. */
 internal var esperandoPar by mutableStateOf(false)
 
+/** [antes] é o ninho que a pessoa tinha, se tinha. */
 @Composable
-fun TelaConectar() {
+fun TelaConectar(antes: Antes?) {
     val contexto = LocalContext.current
     val escopo = rememberCoroutineScope()
     var caminho by rememberSaveable { mutableStateOf(Caminho.ESCOLHER) }
@@ -144,6 +153,7 @@ fun TelaConectar() {
     val codigo = meuCodigo?.takeIf { agora < venceEm }
     BackHandler(caminho != Caminho.ESCOLHER) { caminho = Caminho.ESCOLHER; erro = null }
     ConectarConteudo(
+        antes = antes,
         caminho = caminho,
         codigo = codigo,
         faltam = venceEm - agora,
@@ -163,10 +173,7 @@ fun TelaConectar() {
                 .putExtra(Intent.EXTRA_TEXT, convite(codigo.orEmpty()))
             contexto.startActivity(Intent.createChooser(texto, null))
         },
-        aoSair = {
-            esperandoPar = false
-            escopo.launch { Nuvem.sair(contexto) }
-        },
+        aoAbrirConta = { contaAberta = ContaDe(par = null, temNinhoGuardado = antes is Antes.Guardado) },
     )
 }
 
@@ -181,8 +188,18 @@ internal fun quantoVale(faltam: Long): String {
     return if (minutos > 60) "Vale por ${(minutos + 59) / 60} horas" else "Vale por $minutos min"
 }
 
+/** Em 30 dias o ano não faz diferença. */
+internal fun oQueHouve(antes: Antes): String = when (antes) {
+    Antes.Apagado -> "Seu par apagou a conta, e o ninho foi junto."
+    is Antes.Guardado -> {
+        val ate = Instant.ofEpochMilli(antes.ate).atZone(ZoneId.systemDefault()).toLocalDate()
+        "O ninho de vocês está guardado até ${ate.porExtenso(hoje = ate)}. Se vocês dois se juntarem de novo, ele volta."
+    }
+}
+
 @Composable
 fun ConectarConteudo(
+    antes: Antes?,
     caminho: Caminho,
     codigo: String?,
     /** Até o [codigo] vencer, em ms. */
@@ -195,7 +212,7 @@ fun ConectarConteudo(
     aoConectar: () -> Unit,
     aoGerar: () -> Unit,
     aoCompartilhar: () -> Unit,
-    aoSair: () -> Unit,
+    aoAbrirConta: () -> Unit,
 ) = Column(Modifier.fillMaxSize().safeDrawingPadding()) {
     val titulo = when (caminho) {
         Caminho.ESCOLHER -> "Juntar vocês"
@@ -213,11 +230,19 @@ fun ConectarConteudo(
     ) {
         if (escolhendo) {
             var vez by remember { mutableIntStateOf(0) }
-            FilhoteAnimado(Animacao.FELIZ, Modifier.size(200.dp), vez = vez) { vez++ }
+            when (antes) {
+                null -> FilhoteAnimado(Animacao.FELIZ, Modifier.size(200.dp), vez = vez) { vez++ }
+                Antes.Apagado -> FilhoteAnimado(Animacao.PARADO, Modifier.size(200.dp), vez = vez) { vez++ }
+                // Dorme até vocês voltarem. Deitado, ele deixa vazia a metade de cima do quadro.
+                is Antes.Guardado -> FilhoteAnimado(
+                    Animacao.DORMINDO, Modifier.height(130.dp).wrapContentSize(Alignment.BottomCenter, unbounded = true).size(220.dp),
+                )
+            }
+            if (antes != null) Text(oQueHouve(antes), textAlign = TextAlign.Center)
             // Na ordem em que o casal faz, e já na cor que cada um ganha: quem cria o código fica azul.
             Escolha("Criar código", R.drawable.obj_presente, Paleta.AZUL.forte) { aoEscolher(Caminho.MANDAR) }
             Escolha(TENHO_UM_CODIGO, R.drawable.obj_envelope, Paleta.ROXO.forte) { aoEscolher(Caminho.DIGITAR) }
-            BotaoTexto("Sair da conta", aoSair, cor = paleta.tintaFraca)
+            BotaoTexto("Conta", aoAbrirConta, cor = paleta.tintaFraca)
         } else {
             val foco = remember { FocusRequester() }
             LaunchedEffect(Unit) { foco.requestFocus() }

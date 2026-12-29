@@ -118,6 +118,11 @@ object Nuvem {
         auth.signInWithCredential(GoogleAuthProvider.getCredential(google.idToken, null)).await()
     }
 
+    /** Para a revisão da loja: ninguém cria conta assim, só entra em uma que já existe. */
+    suspend fun entrarComSenha(email: String, senha: String) {
+        auth.signInWithEmailAndPassword(email, senha).await()
+    }
+
     /** Só existe com os emuladores: eles aceitam uma identidade do Google sem assinatura. */
     suspend fun entrarDeTeste(nome: String) {
         check(BuildConfig.EMULADOR)
@@ -145,6 +150,22 @@ object Nuvem {
         }
     }
 
+    /** Um deixa de ver e de mandar qualquer coisa ao outro. No servidor o ninho espera 30 dias; aqui não sobra nada dele. */
+    suspend fun separar(contexto: Context) {
+        chamar("separar")
+        Recebido.esquecer(contexto)
+        Ultimos.esquecer()
+    }
+
+    /** Some do servidor com a conta e com o ninho dos dois. Depois é [sair]. */
+    suspend fun apagarConta() {
+        chamar("apagarConta")
+    }
+
+    suspend fun denunciar(motivo: String, texto: String) {
+        chamar("denunciar", mapOf("motivo" to motivo, "texto" to texto))
+    }
+
     /** Roda inteira mesmo que a tela que pediu suma no meio; [rodando] é para o app cobrir tudo enquanto isso. */
     internal suspend fun ateOFim(rodando: MutableStateFlow<Boolean>, acao: suspend () -> Unit) = withContext(NonCancellable) {
         rodando.value = true
@@ -166,11 +187,13 @@ object Nuvem {
     // ---- quem somos ----
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    @Suppress("UNCHECKED_CAST")
     fun sessao(): Flow<Sessao> = usuario().flatMapLatest { uid ->
-        if (uid == null) flowOf(Sessao.Fora) else documento("usuarios/$uid").map { it.getString("casalId") }
+        if (uid == null) flowOf(Sessao.Fora) else documento("usuarios/$uid")
+            .map { it.getString("casalId") to Antes.de(it.get("antes") as? Map<String, Any?>) }
             .distinctUntilChanged()
-            .flatMapLatest { casalId ->
-                if (casalId == null) flowOf(Sessao.SemCasal(uid))
+            .flatMapLatest { (casalId, antes) ->
+                if (casalId == null) flowOf(Sessao.SemCasal(uid, antes))
                 else documento("casais/$casalId").map { juntos(uid, it) ?: Sessao.Carregando }
             }
     }.distinctUntilChanged()
