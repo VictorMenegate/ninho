@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -99,6 +100,7 @@ import com.victormenegate.ninho.tela.pecas.FolhaDeBaixo
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.continuaEmbaixo
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.figuraDe
 import com.victormenegate.ninho.tela.pecas.granulado
@@ -183,9 +185,11 @@ fun LojaConteudo(
         }
         // Cada aba começa do alto.
         key(prova.aba) {
+            val lista = rememberLazyGridState()
             LazyVerticalGrid(
                 GridCells.Fixed(if (prova.aba == TipoDeItem.CENARIO) 2 else 3),
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth().continuaEmbaixo(lista, paleta.fundo),
+                lista,
                 contentPadding = PaddingValues(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

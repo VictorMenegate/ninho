@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +37,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.continuaEmbaixo
 import com.victormenegate.ninho.tela.pecas.figura
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
@@ -61,8 +63,9 @@ fun ColumnScope.FormDaData(inicial: Data?, ideia: String, aoSalvar: (Data) -> Un
     var escolhendo by rememberSaveable { mutableStateOf(ideia.isNotEmpty()) }
     val escolhido = dia?.let(LocalDate::parse)
 
+    val rolagem = rememberScrollState()
     Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        Modifier.weight(1f, fill = false).continuaEmbaixo(rolagem, Color.White).verticalScroll(rolagem),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (inicial == null && ideia.isEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {

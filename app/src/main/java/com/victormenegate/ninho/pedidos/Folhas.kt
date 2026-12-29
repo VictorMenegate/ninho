@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,7 @@ import com.victormenegate.ninho.tela.pecas.Campo
 import com.victormenegate.ninho.tela.pecas.Rosto
 import com.victormenegate.ninho.tela.pecas.Tarefa
 import com.victormenegate.ninho.tela.pecas.Tecla
+import com.victormenegate.ninho.tela.pecas.continuaEmbaixo
 import com.victormenegate.ninho.tela.pecas.pintura
 import java.util.UUID
 
@@ -56,11 +58,14 @@ internal fun ColumnScope.Pergunta(botao: String, tom: Tom, tarefa: Tarefa, aoFec
 
 /** O miolo que rola; o botão fica sempre à vista, mesmo com o teclado aberto. */
 @Composable
-private fun ColumnScope.Miolo(conteudo: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-    content = conteudo,
-)
+private fun ColumnScope.Miolo(conteudo: @Composable ColumnScope.() -> Unit) {
+    val rolagem = rememberScrollState()
+    Column(
+        Modifier.weight(1f, fill = false).continuaEmbaixo(rolagem, Color.White).verticalScroll(rolagem),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = conteudo,
+    )
+}
 
 /** Saem quando a pessoa escreve o dela: um esbarrão trocaria o texto sem volta. */
 @OptIn(ExperimentalLayoutApi::class)

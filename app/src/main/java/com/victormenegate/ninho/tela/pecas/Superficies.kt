@@ -2,8 +2,10 @@ package com.victormenegate.ninho.tela.pecas
 
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,11 +32,15 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
@@ -167,6 +173,18 @@ fun Campo(
         unfocusedPlaceholderColor = paleta.tintaFraca,
     ),
 )
+
+/** A beirada de baixo some no [fundo] enquanto há o que rolar: cortada seca, parece que a lista acabou. */
+@Composable
+fun Modifier.continuaEmbaixo(lista: ScrollableState, fundo: Color): Modifier {
+    val forca by animateFloatAsState(if (lista.canScrollForward) 1f else 0f, label = "continua")
+    return drawWithContent {
+        drawContent()
+        val alto = 40.dp.toPx()
+        val topo = size.height - alto
+        if (forca > 0f) drawRect(Brush.verticalGradient(listOf(fundo.copy(alpha = 0f), fundo), topo, size.height), Offset(0f, topo), Size(size.width, alto), forca)
+    }
+}
 
 /** Folha que sobe de baixo para criar ou escolher algo sem sair da tela. */
 @OptIn(ExperimentalMaterial3Api::class)
