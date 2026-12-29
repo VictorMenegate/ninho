@@ -1,7 +1,9 @@
 package com.victormenegate.ninho.filhote.brincar
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -59,7 +61,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -109,8 +113,28 @@ import com.victormenegate.ninho.tela.pecas.tomSubindo
 import kotlinx.coroutines.delay
 
 @Composable
-fun TelaTruques(s: Sessao.Juntos, nav: Navegador) = ComFilhote(s) { ele, contrato ->
-    TruquesConteudo(ele, contrato, cuidar = { CuidadorDaNuvem.cuidar(Acao.TRUQUE, it) }, voltar = nav::voltar)
+fun TelaTruques(s: Sessao.Juntos, nav: Navegador) {
+    val agora = lembrarAgora()
+    val recorde = lembrarRecorde("show")
+    ComFilhote(s) { ele, contrato -> TruquesEShow(s, ele, contrato, agora, { CuidadorDaNuvem.cuidar(Acao.TRUQUE, it) }, nav::voltar, recorde) }
+}
+
+/** Os truques e, por cima deles, o show. Voltar de lá cai aqui, com o show ainda escolhido. */
+@Composable
+internal fun TruquesEShow(
+    s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: Long, cuidar: suspend (String) -> Premio, voltar: () -> Unit, recorde: Recorde,
+) {
+    // `null` é antes do primeiro show.
+    var noShow by remember { mutableStateOf<Boolean?>(null) }
+    BackHandler(noShow == true) { noShow = false }
+    AnimatedContent(
+        noShow == true,
+        transitionSpec = { (fadeIn(tween(160)) + scaleIn(spring(dampingRatio = .8f, stiffness = 700f), .97f)) togetherWith fadeOut(tween(90)) },
+        label = "show",
+    ) { comecou ->
+        if (comecou) ShowConteudo(s, filhote, contrato, agora, { noShow = false }, cuidar, recorde = recorde)
+        else TruquesConteudo(filhote, contrato, cuidar, voltar, recordeDoShow = recorde.valor, veioDoShow = noShow == false) { noShow = true }
+    }
 }
 
 private val DICAS = mapOf(
@@ -124,7 +148,7 @@ private val DICAS = mapOf(
 /** Sentar e deitar não se veem em quem já está sentado: por eles, ele espera em pé. */
 private fun pedeEmPe(truque: String?) = truque == "sentar" || truque == "deitar"
 
-private fun animacaoDo(truque: String, dePe: Boolean) = when (truque) {
+internal fun animacaoDo(truque: String, dePe: Boolean) = when (truque) {
     "sentar" -> if (dePe) Animacao.SENTAR_DE_PE else Animacao.SENTAR
     "pata" -> Animacao.PATA
     "latir" -> Animacao.LATIR
@@ -145,13 +169,16 @@ fun TruquesConteudo(
     cuidar: suspend (String) -> Premio,
     voltar: () -> Unit,
     relogio: () -> Long = System::currentTimeMillis,
+    recordeDoShow: Int = 0,
+    veioDoShow: Boolean = false,
+    aoComecar: (() -> Unit)? = null,
 ) {
     val nivel = filhote.nivel(contrato)
     fun liberado(t: Truque) = nivel >= t.nivel
     // O que falta aprender; sabendo tudo, o show.
     fun proximo() = contrato.truques.firstOrNull { liberado(it) && !filhote.sabe(it.id, contrato) }?.id
 
-    var escolhido by remember { mutableStateOf(proximo()) }
+    var escolhido by remember { mutableStateOf(if (veioDoShow) null else proximo()) }
     var fazendo by remember { mutableStateOf<String?>(null) }
     var emPe by remember { mutableStateOf(pedeEmPe(escolhido)) }
     var estavaEmPe by remember { mutableStateOf(false) }
@@ -172,6 +199,7 @@ fun TruquesConteudo(
 
     val truque = contrato.truques.firstOrNull { it.id == escolhido }
     val treinando = truque != null && !filhote.sabe(truque.id, contrato)
+    val sabidos = contrato.truques.filter { filhote.sabe(it.id, contrato) }
     /** Só o truque já sabido tem espera; o nosso último conta antes de o banco avisar. */
     fun esperaEm(quando: Long) = if (treinando) 0L else maxOf(
         filhote.esperaMs(Acao.TRUQUE, contrato, quando),
@@ -279,7 +307,11 @@ fun TruquesConteudo(
                         cor = Color.White, icone = R.drawable.obj_estrela,
                     )
                 }
-                Placa(filhote, contrato, truque, treinando, dita, descanso = esperaEm(agora)) { entendeu(escolhido, palco) }
+                Placa(
+                    filhote, contrato, truque, treinando, dita, descanso = esperaEm(agora), recordeDoShow,
+                    // Com um truque só não há sequência a pedir.
+                    aoComecar.takeIf { sabidos.size > 1 },
+                ) { entendeu(escolhido, palco) }
             }
         },
         embaixo = {
@@ -290,7 +322,7 @@ fun TruquesConteudo(
                 palco, fazendo?.let { animacaoDo(it, estavaEmPe) } ?: if (emPe) Animacao.EM_PE else Animacao.PARADO,
                 filhote.nome, filhote.vestindo, vez = vez, manias = if (treinando) emptyMap() else Manias.SENTADO,
             ) { fazendo = null }
-            CamadaDoGesto(palco, filhote.nome, truque.takeIf { treinando }, { tocando = it }) { entendeu(it, palco) }
+            CamadaDoGesto(palco, filhote.nome, truque.takeIf { treinando }, { tocando = it }, if (treinando) emptyList() else sabidos) { entendeu(it, palco) }
             CamadaDe(soltas, Modifier.fillMaxSize())
         },
         frente = { palco ->
@@ -326,18 +358,21 @@ private fun Aprendeu(truque: Truque, estrelas: Int, vestindo: Map<Lugar, String>
         Estrelas(acesas, estrelas, 44.dp, Color.White.copy(alpha = .3f))
     }
 
-/** O gesto da vez, ou por que não deu certo, e as estrelas do truque. */
+/** O gesto da vez, ou por que não deu certo, e as estrelas: as do truque ou as do show. */
 @Composable
-private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, dita: String?, descanso: Long, aoMostrar: () -> Unit) = Row(
+private fun Placa(
+    filhote: Filhote, contrato: Contrato, truque: Truque?, treinando: Boolean, dita: String?, descanso: Long, recordeDoShow: Int, aoComecar: (() -> Unit)?, aoMostrar: () -> Unit,
+) = Row(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Color.White).heightIn(min = 92.dp)
         .padding(horizontal = 18.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
-    val mostrar = truque != null && !treinando
+    val comecar = aoComecar.takeIf { truque == null }
+    val comBotao = comecar != null || truque != null && !treinando
     Column(
         Modifier.weight(1f),
-        horizontalAlignment = if (mostrar) Alignment.Start else Alignment.CenterHorizontally,
+        horizontalAlignment = if (comBotao) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         AnimatedContent(
             dita,
@@ -351,10 +386,11 @@ private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinan
                     else -> truque.nome
                 },
                 style = MaterialTheme.typography.titleMedium, color = if (agora != null) paleta.forte.quina else paleta.tinta,
-                textAlign = if (mostrar) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (comBotao) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         when {
+            comecar != null -> Estrelas(METAS.getValue("show").estrelas(recordeDoShow), 3, 34.dp)
             descanso > 0 -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(pintura(R.drawable.obj_biscoito), null, Modifier.size(26.dp))
                 Text("em ${(descanso + 999) / 1000} s", style = MaterialTheme.typography.labelLarge, color = paleta.tintaFraca)
@@ -366,7 +402,7 @@ private fun Placa(filhote: Filhote, contrato: Contrato, truque: Truque?, treinan
             )
         }
     }
-    if (mostrar) BotaoGordo("Mostrar", aoMostrar)
+    if (comecar != null) BotaoGordo("Começar", comecar) else if (comBotao) BotaoGordo("Mostrar", aoMostrar)
 }
 
 private fun Filhote.estrelas(t: Truque, contrato: Contrato) = (truques[t.id] ?: 0).coerceAtMost(contrato.vezesParaAprender)
@@ -380,12 +416,7 @@ private fun Fichas(
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     val contexto = LocalContext.current
-    val poses = remember(filhote.vestindo) {
-        contrato.truques.associateWith { t ->
-            val (animacao, instante) = poseDo(t.id)
-            retratoDoFilhote(contexto, animacao, filhote.vestindo, 240, instante).semSobra().asImageBitmap()
-        }
-    }
+    val poses = remember(filhote.vestindo) { posesDe(contexto, contrato.truques.map { it.id }, filhote.vestindo) }
     // `null` é o show, a sexta ficha.
     for (linha in (contrato.truques + null).chunked(3)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in linha) {
@@ -394,11 +425,17 @@ private fun Fichas(
                 t == null && contrato.truques.none { filhote.sabe(it.id, contrato) } -> "Aprenda 1"
                 else -> null
             }
-            Ficha(t?.nome ?: "Show", t?.let(poses::getValue), escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f).fillMaxHeight(), rodape = { apagada ->
+            Ficha(t?.nome ?: "Show", t?.let { poses.getValue(it.id) }, escolhida = t?.id == escolhido, falta, t?.id == "latir", Modifier.weight(1f).fillMaxHeight(), rodape = { apagada ->
                 if (t != null) Estrelas(filhote.estrelas(t, contrato), contrato.vezesParaAprender, 15.dp, apagada)
             }) { if (falta == null) escolher(t?.id) else recusar(if (t != null) "${t.nome} no nível ${t.nivel}" else "Aprenda um truque") }
         }
     }
+}
+
+/** Ele em cada um dos [truques], recortado. */
+internal fun posesDe(contexto: Context, truques: List<String>, vestindo: Map<Lugar, String>): Map<String, ImageBitmap> = truques.associateWith {
+    val (animacao, instante) = poseDo(it)
+    retratoDoFilhote(contexto, animacao, vestindo, 240, instante).semSobra().asImageBitmap()
 }
 
 /** Só o desenho: deitado ele ocupa um terço do quadro, e na ficha viraria um borrãozinho. */
@@ -471,7 +508,7 @@ private fun Ficha(
 
 /** As ondas do som saindo da boca dele. */
 @Composable
-private fun Latido(cor: Color, modifier: Modifier) = Spacer(
+internal fun Latido(cor: Color, modifier: Modifier) = Spacer(
     modifier.size(20.dp, 26.dp).drawBehind {
         val traco = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
         for (raio in listOf(8.dp, 15.dp)) raio.toPx().let { r ->
@@ -480,9 +517,14 @@ private fun Latido(cor: Color, modifier: Modifier) = Spacer(
     },
 )
 
-/** A tela inteira lê o gesto, e risca por onde o dedo passa. [treinando] é o truque da vez, se ele ainda não sabe. */
+/**
+ * A tela inteira lê o gesto, e risca por onde o dedo passa. [treinando] é o truque da vez, se ele ainda não sabe; [sabidos],
+ * os que o leitor de tela oferece pelo nome.
+ */
 @Composable
-private fun CamadaDoGesto(palco: Palco, nome: String, treinando: Truque?, aoEncostar: (Boolean) -> Unit, aoFazer: (String?) -> Unit) {
+internal fun CamadaDoGesto(
+    palco: Palco, nome: String, treinando: Truque?, aoEncostar: (Boolean) -> Unit, sabidos: List<Truque>, boca: () -> Offset = { BOCA }, aoFazer: (String?) -> Unit,
+) {
     val rastro = remember { mutableStateOf(emptyList<Ponto>()) }
     val quadro by rememberUpdatedState(palco)
     // Quem julga o gesto tem de ver o filhote como está agora, e não como no primeiro toque.
@@ -497,6 +539,7 @@ private fun CamadaDoGesto(palco: Palco, nome: String, treinando: Truque?, aoEnco
                     stateDescription = DICAS.getValue(treinando.id)
                     onClick("Treinar ${treinando.nome}") { fazer(treinando.id); true }
                 }
+                customActions = sabidos.map { CustomAccessibilityAction(it.nome) { fazer(it.id); true } }
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -505,6 +548,8 @@ private fun CamadaDoGesto(palco: Palco, nome: String, treinando: Truque?, aoEnco
                     val pontos = mutableListOf(ponto(dedo.position, dedo.uptimeMillis))
                     var onde = dedo.position
                     var feito = false
+                    // Onde a boca estava quando o dedo encostou: ele não para de se mexer.
+                    val focinho = boca()
                     encostar(true)
                     try {
                         while (true) {
@@ -519,7 +564,7 @@ private fun CamadaDoGesto(palco: Palco, nome: String, treinando: Truque?, aoEnco
                             pontos += ponto(onde, agoraNele?.uptimeMillis ?: (pontos.last().ms + 100))
                             rastro.value = pontos.toList()
                             if (agoraNele != null && !agoraNele.pressed) {
-                                if (!feito) fazer(reconhecer(pontos))
+                                if (!feito) fazer(reconhecer(pontos, focinho))
                                 break
                             }
                             // "Deita" acontece com o dedo ainda lá: quem segura espera ver.

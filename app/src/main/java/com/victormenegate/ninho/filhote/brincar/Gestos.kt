@@ -1,5 +1,7 @@
 package com.victormenegate.ninho.filhote.brincar
 
+import androidx.compose.ui.geometry.Offset
+import com.victormenegate.ninho.filhote.arte.BOCA
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -20,12 +22,13 @@ private const val DESCEU = .2f
 
 private fun longe(a: Ponto, b: Ponto) = hypot(a.x - b.x, a.y - b.y)
 
-fun reconhecer(pontos: List<Ponto>): String? {
+/** [boca] é onde ela está agora: deitado ou de barriga para cima, a cabeça sai do lugar de sempre. */
+fun reconhecer(pontos: List<Ponto>, boca: Offset = BOCA): String? {
     if (pontos.isEmpty()) return null
     val inicio = pontos.first()
     val fim = pontos.last()
     if (pontos.all { longe(it, inicio) < MEXEU }) {
-        return if (fim.ms - inicio.ms > TOQUE_MS) null else ondeTocou(inicio)
+        return if (fim.ms - inicio.ms > TOQUE_MS) null else ondeTocou(inicio, boca)
     }
     if (rodou(pontos)) return "rolar"
 
@@ -39,11 +42,13 @@ fun reconhecer(pontos: List<Ponto>): String? {
 }
 
 /** Focinho no alto, patas embaixo; o resto do corpo não é truque. */
-private fun ondeTocou(p: Ponto): String? = when {
-    hypot(p.x - .53f, p.y - .345f) < .17f -> "latir"
+private fun ondeTocou(p: Ponto, boca: Offset): String? = when {
+    noFocinho(p, Offset.Zero) || noFocinho(p, boca - BOCA) -> "latir"
     p.x in .2f..<.8f && p.y in .66f..1f -> "pata"
     else -> null
 }
+
+private fun noFocinho(p: Ponto, saiu: Offset) = hypot(p.x - .53f - saiu.x, p.y - .345f - saiu.y) < .17f
 
 /** Soma o quanto o dedo virou em volta do meio do traço: um círculo passa de três quartos de volta. */
 private fun rodou(pontos: List<Ponto>): Boolean {

@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,8 +20,17 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.victormenegate.ninho.filhote.Contrato
 import com.victormenegate.ninho.filhote.Filhote
+import com.victormenegate.ninho.filhote.Lugar
 import com.victormenegate.ninho.filhote.Premio
+import com.victormenegate.ninho.filhote.arte.Animacao
+import com.victormenegate.ninho.filhote.arte.Fazendo
+import com.victormenegate.ninho.filhote.brincar.Recorde
+import com.victormenegate.ninho.filhote.brincar.Show
+import com.victormenegate.ninho.filhote.brincar.ShowConteudo
 import com.victormenegate.ninho.filhote.brincar.TruquesConteudo
+import com.victormenegate.ninho.filhote.brincar.TruquesEShow
+import com.victormenegate.ninho.filhote.brincar.tamanhoDoPedido
+import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.tela.Paleta
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -155,6 +166,198 @@ class TruquesFotos : Fotos() {
         RuntimeEnvironment.setFontScale(1.3f)
         abrir("truques-letra-grande", Paleta.ROXO)
     }
+
+    // ---- o show ----
+
+    private val premios = mutableListOf<String>()
+    private val gesto get() = tela.onNodeWithContentDescription("Fazer um gesto em Golden")
+
+    private fun sabendo(vararg truques: String) {
+        filhote = filhote.copy(xp = 170, truques = truques.associateWith { 5 })
+    }
+
+    private fun quemSabeTudo() = sabendo("sentar", "pata", "latir", "deitar", "rolar")
+
+    /** Dos truques ao show e de volta, como na tela de verdade. */
+    private fun abrirTudo(nome: String, cor: Paleta = Paleta.AZUL, recorde: Int = 0) = foto(nome, cor) {
+        TruquesEShow(
+            if (cor == Paleta.ROXO) beto else ana, filhote, Contrato.de(LocalContext.current), System.currentTimeMillis(),
+            { premios += it; Premio(4, 0, subiu = false, aprendeu = false) }, {}, Recorde(recorde) {},
+        )
+    }
+
+    private fun jogar(nome: String, inicio: Show, cor: Paleta = Paleta.AZUL, recorde: Int = 0, depoisMs: Long = 800, cuidar: suspend (String) -> Premio = { premios += it; Premio(4, 0, false, false) }) =
+        foto(nome, cor, depoisMs) {
+            ShowConteudo(
+                if (cor == Paleta.ROXO) beto else ana, filhote, Contrato.de(LocalContext.current), System.currentTimeMillis(), {}, cuidar,
+                recorde = Recorde(recorde) {}, inicio = inicio,
+            )
+        }
+
+    /** Pelo nome, como faz o leitor de tela. */
+    private fun fazer(truque: String) {
+        val acoes = gesto.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        tela.runOnUiThread { acoes.first { it.label == truque }.action() }
+        tela.mainClock.advanceTimeBy(40)
+    }
+
+    private fun daVez(): String = tela.onNode(hasStateDescription("Agora")).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun ele(): Animacao = tela.onNode(SemanticsMatcher.keyIsDefined(Fazendo)).fetchSemanticsNode().config[Fazendo]
+
+    private fun pedindo(vararg pedido: String, rodada: Int = pedido.size) = Show(1, filhote.truques.keys.toList(), rodada = rodada, pedido = pedido.toList())
+
+    @Test fun `o show comeca quando a pessoa quer, e antes disso ele faz o que pedirem`() {
+        quemSabeTudo()
+        abrirTudo("show-antes", recorde = 60)
+        gesto.performTouchInput { descer(); up() }
+        tela.mainClock.advanceTimeBy(400)
+        assertEquals("pedir sem jogar continua valendo", listOf("sentar"), premios)
+        tela.mainClock.advanceTimeBy(3_000)
+        tela.onNodeWithText("Começar").performClick()
+        denovo("show-comecou", 700)
+        tela.onNodeWithText("Começar").assertDoesNotExist()
+        // Duas rodadas de cartões abertos, e a terceira avisa que é para guardar.
+        for (rodada in 0..1) {
+            repeat(tamanhoDoPedido(rodada)) {
+                fazer(daVez())
+                tela.mainClock.advanceTimeBy(500)
+            }
+            tela.mainClock.advanceTimeBy(700)
+        }
+        denovo("show-decore-comecou", 100)
+        tela.onNodeWithText("Decore!").assertExists()
+        // Voltar cai nos truques, com o show ainda escolhido.
+        tela.onNodeWithContentDescription("Voltar").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithText("Começar").assertExists()
+    }
+
+    @Test fun `com um truque so nao ha show`() {
+        sabendo("pata")
+        abrirTudo("show-um-so")
+        tela.onNodeWithContentDescription("Show").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        tela.onNodeWithText("Peça um truque").assertExists()
+        tela.onNodeWithText("Começar").assertDoesNotExist()
+    }
+
+    @Test fun `a plateia pede com os cartoes abertos`() {
+        quemSabeTudo()
+        jogar("show-pedindo", pedindo("latir", "pata", "deitar", rodada = 1).copy(limpas = 1, pontos = 5))
+        fazer("Fala")
+        assertEquals(Animacao.LATIR, ele())
+        // O gesto seguinte vale já, no meio do latido.
+        tela.mainClock.advanceTimeBy(250)
+        fazer("Dá a pata")
+        assertEquals(Animacao.PATA, ele())
+        denovo("show-dois-feitos", 500)
+        tela.onNode(cartao("Fala", "Feito")).assertExists()
+        tela.onNode(cartao("Deita", "Agora")).assertExists()
+        fazer("Deita")
+        denovo("show-inteira", 450)
+        tela.onNodeWithText("2 seguidas").assertExists()
+    }
+
+    @Test fun `quem usa os dedos tambem joga, e o focinho vale onde ele estiver`() {
+        quemSabeTudo()
+        jogar("show-dedos", pedindo("deitar", "latir", rodada = 1))
+        // Segurando, ele deita sem precisar soltar.
+        gesto.performTouchInput { down(center.copy(y = height * .5f)); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, height * .03f)) } }
+        tela.mainClock.advanceTimeBy(900)
+        assertEquals(Animacao.DEITAR, ele())
+        gesto.performTouchInput { up() }
+        tela.mainClock.advanceTimeBy(500)
+        // Deitado, a cabeça dele está perto do chão.
+        gesto.performTouchInput { down(center.copy(y = height * .68f)); up() }
+        denovo("show-dedos-deitado", 100)
+        assertEquals(Animacao.LATIR, ele())
+    }
+
+    @Test fun `de memoria os cartoes viram, e cada acerto desvira o seu`() {
+        quemSabeTudo()
+        jogar("show-decore", pedindo("rolar", "sentar", "latir", "pata").copy(limpas = 3, pontos = 31, resta = 41f), Paleta.ROXO)
+        denovo("show-virados", 2_400)
+        tela.onNode(cartao("Rola", "Virado")).assertDoesNotExist()
+        tela.onNode(cartao("Senta", "Virado")).assertExists()
+        fazer("Rola")
+        denovo("show-memoria", 900)
+        tela.onNode(cartao("Rola", "Feito")).assertExists()
+    }
+
+    @Test fun `errar mostra o certo e nao acaba a partida`() {
+        quemSabeTudo()
+        jogar("show-erro", pedindo("rolar", "sentar", "latir").copy(virou = true, feitos = 1, limpas = 3, pontos = 24, resta = 30f))
+        fazer("Deita")
+        denovo("show-erro", 500)
+        tela.onNodeWithText("Quase!").assertExists()
+        assertEquals(Animacao.INCLINAR, ele())
+        fazer("Senta")
+        tela.mainClock.advanceTimeBy(300)
+        assertEquals("o mesmo pedido continua", Animacao.SENTAR, ele())
+    }
+
+    @Test fun `parado, ele ve a mao fazer o gesto`() {
+        quemSabeTudo()
+        jogar("show-ajuda", pedindo("rolar", "sentar", rodada = 1), depoisMs = 4_300)
+    }
+
+    @Test fun `no fim a plateia comemora e o premio vem uma vez so`() {
+        quemSabeTudo()
+        jogar("show-fim", pedindo("rolar", "sentar", "latir", "pata").copy(pontos = 132, resta = .3f), recorde = 90, depoisMs = 1_900)
+        denovo("show-fim-estrelas", 1_300)
+        tela.onNodeWithContentDescription("3 de 3 estrelas").assertExists()
+        tela.onNodeWithText("Recorde! 132").assertExists()
+        assertEquals(listOf("sentar"), premios)
+        tela.onNodeWithText("De novo").performClick()
+        denovo("show-de-novo", 900)
+        assertEquals(listOf("sentar"), premios)
+        tela.onNodeWithText("Recorde! 132").assertDoesNotExist()
+    }
+
+    @Test fun `na espera a partida acaba sem erro na tela`() {
+        quemSabeTudo()
+        filhote = filhote.copy(ultimas = mapOf("truque" to System.currentTimeMillis()))
+        jogar("show-na-espera", pedindo("pata").copy(pontos = 50, resta = .3f), recorde = 90, depoisMs = 2_500) { throw FalhaDeRegra("muito-cedo") }
+        tela.onNodeWithText("Recorde: 90").assertExists()
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+        tela.onNodeWithText("Sem ossinho agora").assertDoesNotExist()
+        tela.onNode(hasText("Ossinho.*".toRegex())).assertDoesNotExist()
+    }
+
+    @Test fun `sem internet da para pegar o premio depois`() {
+        quemSabeTudo()
+        var caiu = true
+        jogar("show-sem-internet", pedindo("pata").copy(pontos = 50, resta = .3f), depoisMs = 2_500) { if (caiu) throw java.io.IOException() else { premios += it; Premio(4, 0, false, false) } }
+        caiu = false
+        tela.onNodeWithText("Pegar prêmio").performClick()
+        tela.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("sentar"), premios)
+        tela.onNodeWithText("Pegar prêmio").assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `o show em tela baixa`() {
+        quemSabeTudo()
+        filhote = filhote.copy(vestindo = mapOf(Lugar.CABECA to "coroa"))
+        jogar("show-baixa", pedindo("rolar", "sentar", "latir", "pata", "deitar", "rolar", rodada = 10).copy(virou = true, feitos = 3, limpas = 7, pontos = 88, resta = 9f), Paleta.ROXO)
+        tela.mainClock.advanceTimeBy(8_500)
+        denovo("show-fim-baixa", 2_600)
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    @Test fun `o show com letra grande`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        quemSabeTudo()
+        abrirTudo("show-antes-letra-grande", Paleta.ROXO, recorde = 60)
+        tela.onNodeWithText("Começar").performClick()
+        tela.mainClock.advanceTimeBy(700)
+        denovo("show-letra-grande", 300)
+        tela.mainClock.advanceTimeBy(60_000)
+        denovo("show-fim-letra-grande", 2_200)
+    }
+
+    private fun cartao(nome: String, estado: String) = hasContentDescription(nome) and hasStateDescription(estado)
 
     private fun hasText(padrao: Regex) = SemanticsMatcher("texto $padrao") { no ->
         no.config.getOrNull(SemanticsProperties.Text).orEmpty().any { padrao.matches(it.text) }

@@ -225,6 +225,8 @@ internal fun Patio(
     val tarefa = lembrarTarefa()
     val patio = remember(festa, tarefa) { Patio(festa, tarefa) }
     val falta = if (acao == null) 0 else filhote.esperaMs(acao, contrato, agora)
+    // O show só dá experiência: não há ossinho a esperar nem a prometer.
+    val paga = acao == null || contrato.acoes.getValue(acao).ossinhos > 0
     val nivel by rememberUpdatedState(filhote.nivel(contrato))
     val pedir by rememberUpdatedState(cuidar)
     LaunchedEffect(tarefa.erro) {
@@ -276,9 +278,10 @@ internal fun Patio(
             }
         }
         // Na espera ninguém conta com o prêmio: dizer que faltou internet só assustaria.
-        val aviso = if (falta > 0) "Ossinho em ${minutos(falta)}" else patio.erro
-        if (aviso != null) Etiqueta(aviso, cor = Color.White, icone = R.drawable.obj_ossinho)
-        if (patio.devendo && !patio.ocupado) BotaoGordo("Pegar prêmio", patio.premiar, icone = R.drawable.obj_ossinho)
+        val aviso = if (falta > 0) "Ossinho em ${minutos(falta)}".takeIf { paga } else patio.erro
+        val premio = if (paga) R.drawable.obj_ossinho else R.drawable.obj_estrela
+        if (aviso != null) Etiqueta(aviso, cor = Color.White, icone = premio)
+        if (patio.devendo && !patio.ocupado) BotaoGordo("Pegar prêmio", patio.premiar, icone = premio)
     }
 
     CamadaDaFesta(festa, Modifier.fillMaxSize(), filhote.vestindo)
