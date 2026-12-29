@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.victormenegate.ninho.BuildConfig
 import com.victormenegate.ninho.filhote.arte.Animacao
 import com.victormenegate.ninho.filhote.arte.FilhoteAnimado
@@ -60,6 +61,8 @@ fun TelaEntrar() {
         } catch (e: CancellationException) {
             throw e
         } catch (_: GetCredentialCancellationException) {
+        } catch (_: NoCredentialException) {
+            erro = "Ponha uma conta do Google neste celular."
         } catch (e: Exception) {
             Log.w("TelaEntrar", "entrando", e)
             erro = "Não deu para entrar. Veja a internet."
