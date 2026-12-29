@@ -295,7 +295,7 @@ private class Caimento(val x: Float, val y: Float, val largura: Float, val graus
 private const val ALTURA_DA_BOCA = 274f
 private fun meioDaBoca(corpo: Corpo) = if (corpo == Corpo.PERFIL || corpo == Corpo.RASTRO) 384f else MEIO_DA_CABECA
 
-private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f)
+private val NA_BOCA_LARGURA = mapOf("envelope" to 172f, "corda" to 230f, "pipoca" to 186f, "pizza" to 196f, "tenis" to 210f, "estrela" to 170f)
 
 /** Medidas na cabeça em pé; servem para todos os corpos. De costas é a mesma cabeça, com o lado trocado. */
 private val NA_CABECA = mapOf(

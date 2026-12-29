@@ -16,7 +16,7 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 - **Álbum**: figurinhas que se colam sozinhas conforme o casal cuida, brinca e se escreve. A que falta diz o que fazer.
 - **Mandar**: desenho, recado ou foto, numa aba só, e trocar de um para outro não perde o que estava no meio. O desenho vai para o widget do outro na hora. O recado, o filhote entrega na boca. A foto é uma polaroide dele, com pose, moldura e legenda, que também dá para guardar na galeria ou mandar por outro app.
 - **Pedidos**: um pede, o outro faz e os ossinhos caem: no pequeno, na hora; nos maiores, quando quem pediu confirma. Eles compram comida, roupas e cenários para o filhote, ou vales que um oferece ao outro ("massagem", "escolher o filme"). O que está em aberto fica numa notificação fixa, que abre a lista.
-- **Nosso**: humor do dia dos dois, contado com um toque, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos.
+- **Nosso**: humor do dia dos dois, contado com um toque, contagem para as datas especiais com lembrete, e uma lista de coisas para fazer juntos. Na dúvida, “Escolhe pra gente”: ele fareja e volta com um dos planos na boca, sem repetir até acabarem.
 - **Mercado**: a lista de compras dos dois. Escreveu, confirmou, entrou, e o teclado continua aberto. Tocar risca e manda para o carrinho, na cor de quem pegou.
 - **Widgets**: desenho do outro, filhote com um botão para o que ele pede, e humor com a próxima data.
 - **Cor de cada um**: o app inteiro fica azul para uma pessoa e roxo para a outra. O que é do outro aparece sempre na cor do outro.

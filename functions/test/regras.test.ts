@@ -92,7 +92,7 @@ describe('regras', () => {
     },
     afazeres: {
       bom: { texto: 'Ver filme', feito: false, dia: null, autor: 'ana', feitoPor: null, em: serverTimestamp() },
-      ruins: [{ autor: 'beto' }, { extra: 1 }, { texto: '' }, { texto: 'x'.repeat(121) }, { dia: 'amanhã' }, { feito: 1 }, { feitoPor: 'beto' }],
+      ruins: [{ autor: 'beto' }, { extra: 1 }, { texto: '' }, { texto: 'x'.repeat(121) }, { dia: 'amanhã' }, { feito: 1 }, { feitoPor: 'beto' }, { tipo: 'dormir' }, { tipo: null }],
     },
     mercado: {
       bom: { texto: 'Leite', pegoPor: null, autor: 'ana', em: serverTimestamp() },
@@ -127,6 +127,7 @@ describe('regras', () => {
     await assertFails(updateDoc(beto('datas/x'), { autor: 'beto' }));
     await assertSucceeds(updateDoc(beto('afazeres/x'), { feito: true, feitoPor: 'beto' }));
     await assertFails(updateDoc(beto('afazeres/x'), { autor: 'beto' }));
+    await assertSucceeds(updateDoc(beto('afazeres/x'), { tipo: 'filme' }));
     // Marcado pelo Beto, a Ana ainda pode mudar o texto.
     await assertSucceeds(updateDoc(doc(como('ana'), 'casais/c/afazeres/x'), { texto: 'Ver dois filmes' }));
     await assertSucceeds(updateDoc(beto('mercado/x'), { pegoPor: 'beto' }));

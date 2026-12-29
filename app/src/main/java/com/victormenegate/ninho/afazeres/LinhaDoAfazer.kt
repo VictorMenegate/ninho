@@ -1,5 +1,8 @@
 package com.victormenegate.ninho.afazeres
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -13,6 +16,7 @@ import com.victormenegate.ninho.tela.paleta
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.Etiqueta
 import com.victormenegate.ninho.tela.pecas.LinhaDeMarcar
+import com.victormenegate.ninho.tela.pecas.pintura
 import java.time.LocalDate
 
 /** Um toque na linha marca; o lápis edita. */
@@ -41,5 +45,8 @@ fun LinhaDoAfazer(
             )
         }
     },
-    acao = { BotaoRedondo(R.drawable.obj_lapis, "Editar ${afazer.texto}", aoEditar, lado = 48.dp) },
+    acao = {
+        if (afazer.tipo != Tipo.OUTRO) Image(pintura(afazer.tipo.figura), afazer.tipo.nome, Modifier.padding(end = 8.dp).size(32.dp))
+        BotaoRedondo(R.drawable.obj_lapis, "Editar ${afazer.texto}", aoEditar, lado = 48.dp)
+    },
 )

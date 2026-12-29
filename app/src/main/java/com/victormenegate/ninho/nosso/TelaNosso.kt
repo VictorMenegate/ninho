@@ -38,11 +38,13 @@ import com.victormenegate.ninho.Rota
 import com.victormenegate.ninho.afazeres.Afazer
 import com.victormenegate.ninho.afazeres.FormDoAfazer
 import com.victormenegate.ninho.afazeres.LinhaDoAfazer
+import com.victormenegate.ninho.afazeres.Tipo
 import com.victormenegate.ninho.afazeres.afazeres
 import com.victormenegate.ninho.afazeres.apagarAfazer
 import com.victormenegate.ninho.afazeres.marcarAfazer
 import com.victormenegate.ninho.afazeres.naOrdem
 import com.victormenegate.ninho.afazeres.salvarAfazer
+import com.victormenegate.ninho.afazeres.sorteaveis
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.FormDaData
 import com.victormenegate.ninho.datas.SUGESTOES
@@ -61,8 +63,10 @@ import com.victormenegate.ninho.mercado.Item
 import com.victormenegate.ninho.mercado.faltando
 import com.victormenegate.ninho.mercado.itensDe
 import com.victormenegate.ninho.nuvem.Sessao
+import com.victormenegate.ninho.tela.Mel
 import com.victormenegate.ninho.tela.aoVivo
 import com.victormenegate.ninho.tela.pecas.BarraDeDesfazer
+import com.victormenegate.ninho.tela.pecas.BotaoGordo
 import com.victormenegate.ninho.tela.pecas.BotaoRedondo
 import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
@@ -89,6 +93,7 @@ fun TelaNosso(s: Sessao.Juntos, nav: Navegador) {
     NossoConteudo(
         s, hoje, humores, datas, afazeres, mercado?.faltando()?.size,
         aoMercado = { nav.abrir(Rota.MERCADO) },
+        aoSortear = { nav.abrir(Rota.SORTEIO) },
         aoHumor = { nav.abrir(Rota.HUMOR) },
         aoRecado = { nav.abrir(Rota.RECADO) },
         aoSalvarData = { salvarData(s, it) },
@@ -105,9 +110,7 @@ private data class Apagado(val plano: Boolean, val id: String) : Serializable
 /** A folha aberta: o [id] do que se edita, ou vazio com a [ideia] de que se partiu. Só textos, para girar a tela não fechar. */
 private data class Editando(val plano: Boolean, val id: String = "", val ideia: String = "") : Serializable
 
-private val PLANOS = listOf(
-    "Ver filme" to R.drawable.obj_estrela, "Cozinhar" to R.drawable.obj_tigela, "Passear" to R.drawable.obj_sol,
-)
+private val PLANOS = listOf(Afazer("", "Ver filme", tipo = Tipo.FILME), Afazer("", "Cozinhar", tipo = Tipo.COMER), Afazer("", "Passear", tipo = Tipo.PASSEIO))
 
 @Composable
 fun NossoConteudo(
@@ -118,6 +121,7 @@ fun NossoConteudo(
     afazeres: List<Afazer>?,
     faltamNoMercado: Int? = null,
     aoMercado: () -> Unit = {},
+    aoSortear: () -> Unit = {},
     aoHumor: () -> Unit = {},
     aoRecado: () -> Unit = {},
     aoSalvarData: (Data) -> Unit = {},
@@ -161,7 +165,8 @@ fun NossoConteudo(
                 FazerJuntos(
                     s, hoje, afazeres.filter { it.id != apagando.um?.id },
                     aoNovo = { editando = Editando(plano = true) },
-                    aoIdeia = { aoSalvarAfazer(Afazer("", it)) },
+                    aoIdeia = aoSalvarAfazer,
+                    aoSortear = aoSortear,
                     aoEditar = { editando = Editando(plano = true, it.id) },
                     aoMarcar = { id, feito, de ->
                         if (feito) coracoes.festejar(coracao, de - camada)
@@ -219,7 +224,8 @@ private fun FazerJuntos(
     hoje: LocalDate,
     todos: List<Afazer>,
     aoNovo: () -> Unit,
-    aoIdeia: (String) -> Unit,
+    aoIdeia: (Afazer) -> Unit,
+    aoSortear: () -> Unit,
     aoEditar: (Afazer) -> Unit,
     aoMarcar: (id: String, feito: Boolean, de: Offset) -> Unit,
 ) = Column(Modifier.fillMaxWidth().animateContentSize(spring(stiffness = 600f)), Arrangement.spacedBy(8.dp)) {
@@ -237,14 +243,14 @@ private fun FazerJuntos(
     val abertos = todos.filter { !it.feito || it.id in riscando }.naOrdem()
     val feitos = todos.filter { it.feito && it.id !in riscando }.sortedByDescending { it.em }
 
+    val ideias = @Composable { frase: String -> Comecar(frase, PLANOS.map { it.texto to it.tipo.figura }) { nome -> aoIdeia(PLANOS.first { it.texto == nome }) } }
+
     Secao("Fazer juntos", "Novo plano", aoNovo)
+    if (abertos.map { it.copy(feito = false) }.sorteaveis(hoje).size >= 2) BotaoGordo("Escolhe pra gente", aoSortear, Modifier.fillMaxWidth(), Mel, R.drawable.obj_dado)
     for (um in abertos) key(um.id) {
         LinhaDoAfazer(s, um, hoje, { feito, de -> marcar(um.id, feito, de) }, { aoEditar(um) })
     }
-    if (abertos.isEmpty()) {
-        if (todos.isEmpty()) Comecar("O que vamos fazer?", PLANOS, aoIdeia)
-        else Comecar("Tudo feito! E agora?", PLANOS, aoIdeia)
-    }
+    if (abertos.isEmpty()) ideias(if (todos.isEmpty()) "O que vamos fazer?" else "Tudo feito! E agora?")
     if (feitos.isNotEmpty()) {
         BotaoTexto(if (verFeitos) "Esconder feitos" else "Feitos (${feitos.size})", { verFeitos = !verFeitos })
         if (verFeitos) for (um in feitos) key(um.id) {

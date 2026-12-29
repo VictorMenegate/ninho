@@ -104,10 +104,11 @@ service cloud.firestore {
     }
 
     function afazerValido(d) {
-      return d.keys().hasOnly(['texto', 'feito', 'dia', 'autor', 'feitoPor', 'em'])
+      return d.keys().hasOnly(['texto', 'feito', 'dia', 'autor', 'feitoPor', 'em', 'tipo'])
         && texto(d.texto, 120)
         && d.feito is bool
         && (d.dia == null || dia(d.dia))
+        && (!('tipo' in d) || d.tipo in ['filme', 'comer', 'passeio', 'outro'])
         && (d.feitoPor == null || d.feitoPor == request.auth.uid || d.feitoPor == resource.data.feitoPor)
         && d.em is timestamp;
     }

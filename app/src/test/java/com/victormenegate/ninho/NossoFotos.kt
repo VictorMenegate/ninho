@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.victormenegate.ninho.afazeres.Afazer
 import com.victormenegate.ninho.afazeres.FormDoAfazer
+import com.victormenegate.ninho.afazeres.Tipo
 import com.victormenegate.ninho.datas.Data
 import com.victormenegate.ninho.datas.EscolherDia
 import com.victormenegate.ninho.datas.FormDaData
@@ -45,8 +46,8 @@ class NossoFotos : Fotos() {
         Data("p", "Show", LocalDate.parse("2026-11-01"), false, "estrela", "beto"),
     )
     private val planos = listOf(
-        Afazer("1", "Ver o pôr do sol no parque", dia = hoje),
-        Afazer("2", "Cozinhar aquela receita de lasanha que a gente viu e nunca teve coragem de tentar"),
+        Afazer("1", "Ver o pôr do sol no parque", dia = hoje, tipo = Tipo.PASSEIO),
+        Afazer("2", "Cozinhar aquela receita de lasanha que a gente viu e nunca teve coragem de tentar", tipo = Tipo.COMER),
         Afazer("3", "Comprar ração do cachorro", feito = true, feitoPor = "beto"),
     )
     private val humores = listOf(HumorDoDia("beto", hoje, Humor.APAIXONADO, "Saudade de você o dia inteiro"))
@@ -73,6 +74,8 @@ class NossoFotos : Fotos() {
                 })
             }
         }
+        rolarAte("Escolhe pra gente")
+        denovo("nosso-sortear")
         rolarAte("Ver o pôr do sol no parque").performClick()
         denovo("nosso-riscando", 450)
         assertEquals(true, lista.first().feito)

@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.victormenegate.ninho.Navegador
 import com.victormenegate.ninho.Rota
+import com.victormenegate.ninho.afazeres.TelaSorteio
 import com.victormenegate.ninho.ajustes.TelaAjustes
 import com.victormenegate.ninho.album.TelaAlbum
 import com.victormenegate.ninho.aviso.Novidades
@@ -196,12 +197,14 @@ private fun Tela(rota: Rota, s: Sessao.Juntos, nav: Navegador) = when (rota) {
     Rota.ALBUM -> TelaAlbum(s, nav)
     Rota.FOTO -> TelaFoto(s, nav)
     Rota.MERCADO -> TelaMercado(s, nav)
+    Rota.SORTEIO -> TelaSorteio(s, nav)
 }
 
 /** A música é dele: toca em casa, na loja e nos jogos. Onde se escreve, se desenha ou se lê, silêncio. */
 internal fun musicaDe(rota: Rota): Faixa? = when (rota) {
     Rota.CASA, Rota.LOJA, Rota.ALBUM, Rota.AJUSTES, Rota.COMER, Rota.BANHO -> Faixa.CASA
-    Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO, Rota.PETISCOS, Rota.COPINHOS, Rota.BOLHAS -> Faixa.BRINCAR
+    Rota.BOLINHA, Rota.CABO, Rota.TRUQUES, Rota.ESCONDE, Rota.TESOURO, Rota.PETISCOS, Rota.COPINHOS, Rota.BOLHAS, Rota.SORTEIO ->
+        Faixa.BRINCAR
     Rota.PASSEIO -> Faixa.PASSEIO
     // Quem põe a música da dança é a própria tela, na hora em que ela começa.
     Rota.DANCA -> null
