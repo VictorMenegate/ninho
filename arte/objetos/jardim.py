@@ -4,9 +4,9 @@ import random
 import numpy as np
 
 from pecas import *
-from pecas import _objeto, _pronto
+from pecas import _modificar, _objeto, _pronto
 
-TABUA, FENDA = "B66A3A", "7C4322"
+TABUA, FENDA, PEDRA = "B66A3A", "7C4322", "8D90A8"
 
 
 def _terra(cor=TERRA):
@@ -217,6 +217,29 @@ def buraco():
     return p
 
 
+def pedra():
+    """Lascada, de quina macia: precisa parecer dura e fácil de quebrar."""
+    s, bm = random.Random(12), bmesh.new()
+    for i in range(13):
+        # Pontos espalhados por igual numa bola achatada: o casco deles dá as faces.
+        z, a = 1 - 2 * (i + .5) / 13, i * 2.399
+        r = math.sqrt(1 - z * z)
+        t = s.uniform(.82, 1.12)
+        bm.verts.new((1.02 * t * r * math.cos(a), .84 * t * r * math.sin(a), .8 * t * z))
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    ob = _objeto([], [])
+    bm.to_mesh(ob.data)
+    bm.free()
+    _modificar(ob, "BEVEL", width=.07, segments=4, limit_method="NONE")
+    # Sem isto a luz escorre de uma face para a outra e ela parece um ovo.
+    _modificar(ob, "WEIGHTED_NORMAL", weight=100)
+    return _pronto(ob, material(PEDRA, .55))
+
+
+def montinho():
+    return _montinho(.92, .5, 8)
+
+
 def xis():
     p = []
     for g in (-1, 1):
@@ -227,6 +250,6 @@ def xis():
     return p
 
 
-OBJETOS = dict(moita=moita, casinha=casinha, arvore=arvore, balde=balde, passarinho=passarinho, bau=bau, bau_aberto=bau_aberto, pa=pa, pazinha=pazinha,
+OBJETOS = dict(pedra=pedra, montinho=montinho, moita=moita, casinha=casinha, arvore=arvore, balde=balde, passarinho=passarinho, bau=bau, bau_aberto=bau_aberto, pa=pa, pazinha=pazinha,
                buraco=buraco, xis=xis,
                correio_azul=correio_azul, correio_roxo=correio_roxo)

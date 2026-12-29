@@ -137,7 +137,9 @@ alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o 
 ## O resto
 
 - `res/drawable-nodpi/obj_<nome>.webp`: objeto ou ícone, 320 x 320, fundo transparente, o objeto
-  ocupando uns 88% do quadro. Os esconderijos, o baú e o buraco aparecem grandes no jogo: 480 x 480.
+  ocupando uns 88% do quadro. Os esconderijos, o baú, o buraco e a pedra aparecem grandes no jogo: 480 x 480.
+  O que enfeita as semanas de festa sai de `datas.py`. Três figuras pendem do varal, no alto da casa, e uma fica no chão, à
+  esquerda dele: esta também tem 480, com o pé encostado embaixo do quadro (`pe=1` no `publicar.sh`).
 - `res/drawable-nodpi/humor_<id>.webp`: a cara do filhote em cada humor, 320 x 320.
 - `res/drawable-nodpi/cenario_<id>.webp`: fundo de 1080 x 2160, com o meio livre para o filhote. O chão
   encontra o fundo a 64% da altura e o filhote pisa por volta de 75% (é onde estão o tapete e a toalha).

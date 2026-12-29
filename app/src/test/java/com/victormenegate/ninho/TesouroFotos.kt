@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +18,7 @@ import com.victormenegate.ninho.filhote.Premio
 import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.brincar.TesouroConteudo
 import com.victormenegate.ninho.filhote.brincar.enterrar
+import com.victormenegate.ninho.filhote.brincar.espalhar
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
@@ -44,17 +44,29 @@ class TesouroFotos : Fotos() {
     private fun bau(ossinhos: Int, item: String?) = BauAberto(Premio(10, ossinhos, subiu = false, aprendeu = false), item)
     private fun passar(ms: Long) = tela.mainClock.advanceTimeBy(ms)
 
-    /** Onde o tesouro de hoje está na tela. */
-    private fun TouchInjectionScope.alvo(quanto: Float = 1f): Offset {
-        val alvo = enterrar(ana.casalId.hashCode() * 31 + hoje.hashCode())
-        val p = Offset(.5f, .8f) + (alvo - Offset(.5f, .8f)) * quanto
-        return Offset(width * p.x, height * (.56f + .33f * p.y))
+    /** Passa o tempo até aparecer algo com este [nome]: no caminho ele ainda pode parar num montinho. */
+    private fun ate(nome: String) {
+        repeat(150) {
+            if (tela.onAllNodesWithContentDescription(nome).fetchSemanticsNodes().isNotEmpty()) return
+            passar(100)
+        }
+        error("não chegou a: $nome")
     }
 
-    private fun farejar(quanto: Float) = tela.onNodeWithContentDescription("Guiar o faro").performTouchInput {
+    private val semente = ana.casalId.hashCode() * 31 + hoje.hashCode()
+
+    /** [quanto] é a parte do caminho até o tesouro de hoje. */
+    private fun farejar(quanto: Float) = farejar(Offset(.5f, .8f) + (enterrar(semente) - Offset(.5f, .8f)) * quanto)
+
+    private fun farejar(onde: Offset) = tela.onNodeWithContentDescription("Guiar o faro").performTouchInput {
         down(center)
-        moveTo(alvo(quanto))
+        moveTo(Offset(width * onde.x, height * (.56f + .33f * onde.y)))
         up()
+    }
+
+    private fun bater() {
+        tela.onNodeWithContentDescription("Cavar").performTouchInput { down(Offset(width * .55f, height * .7f)); up() }
+        passar(60)
     }
 
     /** Uma esfregada de dois palmos e pouco. Devolve se ainda há o que cavar. */
@@ -74,7 +86,8 @@ class TesouroFotos : Fotos() {
 
     private fun ateOBau() {
         farejar(1f)
-        passar(5_200)
+        ate("Cavar")
+        passar(700)
         while (cavar()) { }
         passar(900)
     }
@@ -94,6 +107,11 @@ class TesouroFotos : Fotos() {
         denovo("tesouro-cavando", 80)
         soltar()
         cavar()
+        denovo("tesouro-pedra", 1_500)
+        repeat(2) { bater() }
+        denovo("tesouro-pedra-racha", 40)
+        bater()
+        denovo("tesouro-pedra-quebra", 80)
         cavar(solta = false)
         denovo("tesouro-quase", 80)
         soltar()
@@ -107,6 +125,21 @@ class TesouroFotos : Fotos() {
         denovo("tesouro-ossinhos", 1_600)
         tela.onNodeWithText("+8 ossinhos").assertExists()
         assertEquals(1, pedidos)
+    }
+
+    @Test fun montinhos() {
+        val montinhos = espalhar(semente)
+        foto("tesouro-montinhos", Paleta.ROXO, depoisMs = 300) { Cacar(beto) { bau(5, null) } }
+        farejar(montinhos[0].onde)
+        ate("Achou ${montinhos[0].coisa.nome}")
+        denovo("tesouro-montinho-cava", 450)
+        denovo("tesouro-montinho-salta", 520)
+        denovo("tesouro-montinho-olha", 700)
+        denovo("tesouro-cheiro", 1_100)
+        farejar(montinhos[1].onde)
+        ate("Achou ${montinhos[1].coisa.nome}")
+        denovo("tesouro-montinho-dois", 1_700)
+        denovo("tesouro-cheiro-certo", 1_100)
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

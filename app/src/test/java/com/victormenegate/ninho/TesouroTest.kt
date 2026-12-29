@@ -5,13 +5,22 @@ import com.victormenegate.ninho.filhote.Filhote
 import com.victormenegate.ninho.filhote.Tesouro
 import com.victormenegate.ninho.filhote.brincar.CAMADAS_DE_TERRA
 import com.victormenegate.ninho.filhote.brincar.Caca
+import com.victormenegate.ninho.filhote.brincar.Enterrado
 import com.victormenegate.ninho.filhote.brincar.EtapaDoTesouro
 import com.victormenegate.ninho.filhote.brincar.LATIDO_S
+import com.victormenegate.ninho.filhote.brincar.MONTINHO_S
+import com.victormenegate.ninho.filhote.brincar.Montinho
+import com.victormenegate.ninho.filhote.brincar.PEDRA_DURA
+import com.victormenegate.ninho.filhote.brincar.RASTRO_S
 import com.victormenegate.ninho.filhote.brincar.Temperatura
 import com.victormenegate.ninho.filhote.brincar.ateOProximo
 import com.victormenegate.ninho.filhote.brincar.avancar
+import com.victormenegate.ninho.filhote.brincar.bater
 import com.victormenegate.ninho.filhote.brincar.cavar
+import com.victormenegate.ninho.filhote.brincar.distancia
 import com.victormenegate.ninho.filhote.brincar.enterrar
+import com.victormenegate.ninho.filhote.brincar.esconder
+import com.victormenegate.ninho.filhote.brincar.espalhar
 import com.victormenegate.ninho.filhote.brincar.guiar
 import java.time.LocalDate
 import java.time.ZoneId
@@ -80,6 +89,83 @@ class TesouroTest {
         assertEquals(0f, passar(c, 10f).ajuda)
         assertTrue(passar(c, 17f).ajuda > .3f)
         assertEquals(1f, passar(c, 25f).ajuda)
+    }
+
+    @Test fun `os montinhos sao os mesmos para os dois, longe do tesouro e um do outro`() {
+        for (semente in 0..500) {
+            val alvo = enterrar(semente)
+            val (a, b) = espalhar(semente)
+            assertEquals(listOf(a, b), espalhar(semente))
+            assertTrue(a.coisa != b.coisa)
+            for (p in listOf(a, b)) {
+                assertTrue(p.onde.x in .1f..(.9f) && p.onde.y in 0f..1f)
+                assertTrue("semente $semente", distancia(p.onde, alvo) > .2f)
+            }
+            assertTrue(distancia(a.onde, b.onde) > .2f)
+        }
+    }
+
+    @Test fun `num montinho ele para, acha uma coisa a toa e segue para onde ia com o cheiro do tesouro`() {
+        val alvo = Offset(.2f, .1f)
+        val monte = Montinho(Offset(.7f, .5f), Enterrado.TENIS)
+        val achou = generateSequence(guiar(Caca(alvo, montinhos = listOf(monte)), Offset(.85f, .3f))) { avancar(it, 1 / 60f) }
+            .first { it.etapa == EtapaDoTesouro.MONTINHO }
+        assertEquals("para com o focinho nele, e nao em cima", monte.aoLado(.5f), achou.ele)
+        assertTrue(achou.paraDireita && achou.ele.x < monte.onde.x)
+        assertEquals(listOf(monte.copy(achada = true)), achou.montinhos)
+        assertEquals(achou.montinhos.single(), achou.vendo)
+        assertEquals("o dedo nao o tira dali", EtapaDoTesouro.MONTINHO, avancar(guiar(achou, Offset(.1f, .9f)), 1 / 60f).etapa)
+        val depois = passar(achou, MONTINHO_S + .1f)
+        assertEquals(EtapaDoTesouro.FAREJANDO, depois.etapa)
+        assertTrue(depois.rastro > RASTRO_S - .2f)
+        val la = passar(depois, 3f)
+        assertEquals("cada montinho so uma vez", EtapaDoTesouro.FAREJANDO, la.etapa)
+        assertEquals(Offset(.85f, .3f), la.ele)
+        assertEquals(0f, passar(la, RASTRO_S).rastro)
+    }
+
+    @Test fun `quem aponta o proprio montinho nao o leva para dentro do buraco, e parado ele nao vai sozinho`() {
+        val monte = Montinho(Offset(.7f, .5f), Enterrado.LIMAO)
+        val c = Caca(Offset(.2f, .1f), montinhos = listOf(monte))
+        val la = passar(guiar(c, monte.onde), 6f)
+        assertEquals(monte.aoLado(.5f), la.ele)
+        assertTrue(la.montinhos.single().achada)
+        val perto = c.copy(ele = Offset(.6f, .5f))
+        assertEquals(perto.ele, passar(perto, 3f).ele)
+    }
+
+    @Test fun `o cheiro do primeiro montinho leva para o quente, e o do segundo acerta`() {
+        for (semente in 0..500) {
+            val c = esconder(semente)
+            val um = c.copy(montinhos = c.montinhos.mapIndexed { i, m -> m.copy(achada = i == 0) })
+            val la = um.copy(ele = um.cheiro)
+            assertEquals("semente $semente", Temperatura.QUENTE, la.temperatura)
+            assertEquals("ainda falta um pouco", EtapaDoTesouro.FAREJANDO, passar(la, .1f).etapa)
+            assertEquals(c.alvo, c.copy(montinhos = c.montinhos.map { it.copy(achada = true) }).cheiro)
+        }
+    }
+
+    @Test fun `ao lado do montinho ele sempre cabe na tela, e a coisa tambem`() {
+        for (semente in 0..500) for (p in espalhar(semente)) for (vem in listOf(0f, .5f, 1f)) {
+            assertTrue("semente $semente", p.aoLado(vem).x in .1f..(.9f))
+            assertTrue(p.caiu.y < 1.1f)
+        }
+    }
+
+    @Test fun `na camada dela aparece uma pedra, que so sai batendo`() {
+        var c = Caca(Offset(.2f, .1f), etapa = EtapaDoTesouro.CAVANDO, pedraEm = 2)
+        while (c.pedra == 0) c = cavar(c, .3f)
+        assertEquals(2, c.camadas)
+        assertEquals("esfregar nao adianta", c, cavar(c, 1f))
+        repeat(PEDRA_DURA) { c = bater(c) }
+        assertEquals(0, c.pedra)
+        var pedras = 0
+        while (c.etapa == EtapaDoTesouro.CAVANDO) {
+            c = cavar(c, .3f)
+            if (c.pedra > 0) pedras++
+        }
+        assertEquals("so ha uma", 0, pedras)
+        assertEquals(EtapaDoTesouro.FECHADO, c.etapa)
     }
 
     @Test fun `cavar abre em camadas e para no bau`() {

@@ -54,11 +54,15 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as misturar
 import androidx.compose.ui.graphics.painter.Painter
@@ -155,7 +159,6 @@ private class Quintal(val tela: Size) {
     val u = minOf(tela.width, tela.height * .5f)
     val cova = Offset(tela.width / 2, tela.height * .735f)
 
-    fun escala(perto: Float) = .72f + .28f * perto
     fun chao(p: Offset) = Offset(tela.width * p.x, tela.height * (.56f + .33f * p.y))
     fun lugar(onde: Offset) = Offset(onde.x / tela.width, (onde.y / tela.height - .56f) / .33f)
 
@@ -166,7 +169,7 @@ private class Quintal(val tela: Size) {
 /** De 0 (visto de longe, no jardim) a 1 (de perto, cavando). */
 private val Caca.perto: Float
     get() = when (etapa) {
-        EtapaDoTesouro.FAREJANDO, EtapaDoTesouro.LATINDO -> 0f
+        EtapaDoTesouro.FAREJANDO, EtapaDoTesouro.MONTINHO, EtapaDoTesouro.LATINDO -> 0f
         EtapaDoTesouro.CAVANDO -> (tempo / APROXIMA_S).coerceAtMost(1f).let { it * it * (3 - 2 * it) }
         else -> 1f
     }
@@ -186,14 +189,14 @@ fun TesouroConteudo(
     aoAprender: () -> Unit = {},
 ) {
     val hoje = Instant.ofEpochMilli(agora).atZone(ZoneId.of(s.fuso)).toLocalDate()
-    var caca by remember { mutableStateOf(Caca(enterrar(s.casalId.hashCode() * 31 + hoje.hashCode()))) }
+    var caca by remember { mutableStateOf(esconder(s.casalId.hashCode() * 31 + hoje.hashCode())) }
     var bau by remember { mutableStateOf<BauAberto?>(null) }
     /** Quem já tocou no baú espera a resposta dele, mesmo que o banco conte antes que o tesouro saiu. */
     var tentou by remember { mutableStateOf(false) }
     var perdeu by remember { mutableStateOf(false) }
     val jaFoi = perdeu || (!tentou && !filhote.temTesouro(hoje))
     val temperatura by remember { derivedStateOf { caca.temperatura } }
-    val etapa by remember { derivedStateOf { caca.etapa } }
+    val solto by remember { derivedStateOf { caca.solto } }
 
     Patio(
         s, filhote, contrato, agora, null, voltar,
@@ -222,7 +225,7 @@ fun TesouroConteudo(
         placar = { patio ->
             Box(Modifier.weight(1f), Alignment.Center) {
                 val meta = Modifier.alvoDaFesta(patio.festa, AlvoDaFesta.NIVEL)
-                if (!jaFoi && etapa == EtapaDoTesouro.FAREJANDO) Termometro(temperatura, meta) else Spacer(meta.size(1.dp))
+                if (!jaFoi && solto) Termometro(temperatura, meta) else Spacer(meta.size(1.dp))
             }
         },
     ) { patio ->
@@ -272,6 +275,10 @@ private fun Cacada(
     /** Onde o dedo está cavando. */
     val dedo = remember { mutableStateOf<Offset?>(null) }
     val pegadas = remember { mutableStateListOf<Triple<Offset, Float, Boolean>>() }
+    var terraEm by remember { mutableFloatStateOf(0f) }
+    val montinho = pintura(R.drawable.obj_montinho)
+    val buraquinho = pintura(R.drawable.obj_buraco)
+    val coisas = remember { caca().montinhos.map { it.coisa } }.associateWith { pintura(it.figura) }
 
     Laco { dt ->
         relogio += dt
@@ -295,6 +302,27 @@ private fun Cacada(
                 if (pegadas.size > 18) pegadas.removeAt(0)
             }
         }
+        novo.vendo?.let { monte ->
+            val onde = quintal.chao(monte.onde)
+            fun passou(ponto: Float) = antes.tempo < ponto && novo.tempo >= ponto
+            terraEm += dt
+            if (novo.tempo < SALTA_S && terraEm > .13f) {
+                terraEm = 0f
+                soltas.terra(onde, 3, .6f)
+                Sons.tocar(Som.TERRA, 1.2f, .5f)
+            }
+            if (passou(SALTA_S)) {
+                soltas.terra(onde, 8, .9f)
+                Sons.tocar(Som.PULO, 1.2f)
+                tremor.performHapticFeedback(HapticFeedbackType.ContextClick)
+            }
+            if (passou(CAI_S)) {
+                soltas.poeira(quintal.chao(monte.caiu), .7f)
+                Sons.tocar(Som.QUIQUE)
+            }
+        }
+        // O cheiro bom veio dali.
+        if (antes.etapa == EtapaDoTesouro.MONTINHO && novo.etapa != antes.etapa) Sons.tocar(Som.AU)
         if (novo.etapa == EtapaDoTesouro.LATINDO && antes.etapa != novo.etapa) {
             Sons.tocar(Som.LATIDO)
             tremor.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -302,21 +330,22 @@ private fun Cacada(
         }
     }
 
-    // ---- chão: pegadas, brilho e X ----
+    // ---- chão: pegadas, brilho e montinhos ----
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val c = caca()
-            pegadas.forEachIndexed { i, (onde, rumo, esquerda) -> pegada(quintal.chao(onde), rumo, esquerda, u * .05f * quintal.escala(onde.y), .3f * (i + 1) / pegadas.size) }
-            if (c.etapa == EtapaDoTesouro.FAREJANDO) {
+            pegadas.forEachIndexed { i, (onde, rumo, esquerda) -> pegada(quintal.chao(onde), rumo, esquerda, u * .05f * encolhe(onde.y), .3f * (i + 1) / pegadas.size) }
+            if (c.solto) {
                 val pe = quintal.chao(c.ele)
                 val quente = corDoCalor(c.calor)
                 val bate = .5f + .5f * sin(rabo)
-                val raio = u * (.2f + .12f * c.calor + .03f * bate) * quintal.escala(c.ele.y)
+                val raio = u * (.2f + .12f * c.calor + .03f * bate) * encolhe(c.ele.y)
                 scale(1f, .42f, pe) {
                     drawCircle(Brush.radialGradient(0f to quente.copy(alpha = .35f + .5f * c.calor), 1f to quente.copy(alpha = 0f), center = pe, radius = raio), raio, pe)
                 }
                 if (c.ajuda > 0) faiscas(estrela, quintal.chao(c.alvo), u * .1f, relogio, c.ajuda)
             }
+            montinhos(c, quintal, montinho, buraquinho, coisas, relogio, naFrente = false)
         },
     )
 
@@ -326,6 +355,7 @@ private fun Cacada(
             val c = caca()
             when (c.etapa) {
                 EtapaDoTesouro.FAREJANDO -> if (c.andando || c.calor > .9f) Animacao.FAREJANDO else Animacao.EM_PE
+                EtapaDoTesouro.MONTINHO -> if (c.tempo < SALTA_S) Animacao.FAREJANDO else Animacao.INCLINAR
                 EtapaDoTesouro.LATINDO -> Animacao.LATIR
                 EtapaDoTesouro.CAVANDO, EtapaDoTesouro.ABRINDO -> Animacao.PARADO
                 EtapaDoTesouro.FECHADO, EtapaDoTesouro.ABERTO -> Animacao.FELIZ
@@ -342,10 +372,10 @@ private fun Cacada(
 
     /** Onde ele pisa e de que tamanho está. */
     fun lugarDele(c: Caca): Pair<Offset, Float> {
-        val longe = c.etapa == EtapaDoTesouro.FAREJANDO
+        val longe = c.solto
         val noJardim = quintal.chao(if (longe) c.ele else c.alvo) - Offset(0f, if (longe) 0f else u * .1f)
         val sentado = lerp(noJardim, quintal.cova - Offset(0f, u * (.2f + .11f * recua)), c.perto)
-        val e = quintal.escala(if (longe) c.ele.y else c.alvo.y) * .84f
+        val e = encolhe(if (longe) c.ele.y else c.alvo.y) * .84f
         return lerp(sentado, Offset(tela.width * .22f, tela.height * .83f), lateral) to (e + (1 - e) * c.perto) * (1 - .24f * lateral)
     }
     val ele = @Composable {
@@ -353,7 +383,7 @@ private fun Cacada(
             animacao,
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(Dp(lado / densidade.density)).graphicsLayer {
                 val c = caca()
-                val longe = c.etapa == EtapaDoTesouro.FAREJANDO
+                val longe = c.solto
                 val (pe, tamanho) = lugarDele(c)
                 transformOrigin = TransformOrigin(.5f, CHAO)
                 translationX = pe.x - size.width / 2
@@ -366,11 +396,18 @@ private fun Cacada(
                 val onde = dedo.value ?: quintal.cova
                 if (caca().etapa == EtapaDoTesouro.CAVANDO) Offset((onde.x - quintal.cova.x) / (u * .4f), 1f) else Offset.Zero
             },
-            rabo = { if (caca().etapa == EtapaDoTesouro.FAREJANDO) sin(rabo) * (8 + 20 * caca().calor) else 0f },
+            rabo = { if (caca().solto) sin(rabo) * (8 + 20 * caca().calor) else 0f },
             chao = { abs(sin(lateral * PI.toFloat())) * .26f },
         )
     }
     if (etapa != EtapaDoTesouro.ABERTO) ele()
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val c = caca()
+            montinhos(c, quintal, montinho, buraquinho, coisas, relogio, naFrente = true)
+            if (c.solto && c.rastro > 0) cheiro(quintal.chao(c.cheiro), u * encolhe(c.cheiro.y), relogio, minOf(c.rastro, (RASTRO_S - c.rastro) * 3, 1f))
+        },
+    )
 
     // ---- a cova, o baú e a terra ----
     CamadaDe(patio.atras, Modifier.fillMaxSize())
@@ -380,8 +417,9 @@ private fun Cacada(
 
     // ---- gestos ----
     when (etapa) {
-        EtapaDoTesouro.FAREJANDO -> Farejar(quintal, caca, mudar, ensinar)
-        EtapaDoTesouro.CAVANDO -> Cavar(quintal, caca, mudar, ensinar, aoAprender, soltas, dedo)
+        // Nas duas é o mesmo dedo: quem arrasta não precisa soltar porque ele parou num montinho.
+        EtapaDoTesouro.FAREJANDO, EtapaDoTesouro.MONTINHO -> Farejar(quintal, caca, mudar, ensinar)
+        EtapaDoTesouro.CAVANDO -> Cavar(quintal, caca, mudar, ensinar, aoAprender, soltas, dedo) { relogio }
         EtapaDoTesouro.FECHADO -> TocarNoBau(quintal, caca, abrir) { relogio }
         else -> {}
     }
@@ -419,23 +457,33 @@ private fun Cova(quintal: Quintal, caca: () -> Caca, relogio: () -> Float) {
     LaunchedEffect(etapa) {
         if (etapa == EtapaDoTesouro.FECHADO && sobe.value < 1f) sobe.animateTo(1f, spring(dampingRatio = .42f, stiffness = 180f))
     }
+    val pedra = pintura(R.drawable.obj_pedra)
+    val dura by remember { derivedStateOf { caca().pedra } }
+    val surge by animateFloatAsState(if (dura > 0) 1f else 0f, spring(dampingRatio = .4f, stiffness = 420f), label = "pedra")
+    val abalo = remember { Animatable(0f) }
+    LaunchedEffect(dura) {
+        if (dura !in 1..<PEDRA_DURA) return@LaunchedEffect
+        abalo.snapTo(1f)
+        abalo.animateTo(0f, tween(300))
+    }
     val pulou = remember { Animatable(0f) }
     LaunchedEffect(etapa) { if (etapa == EtapaDoTesouro.ABERTO) pulou.animateTo(1f, spring(dampingRatio = .5f, stiffness = 260f)) }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             val c = caca()
-            if (c.etapa == EtapaDoTesouro.FAREJANDO) return@drawBehind
+            if (c.solto) return@drawBehind
             val meio = quintal.cova(c)
             val zoom = .42f + .58f * c.perto
-            val surge = if (c.etapa == EtapaDoTesouro.LATINDO) (c.tempo / .25f).coerceAtMost(1f) else 1f
-            val marca = u * .5f * zoom * surge
+            val aparece = if (c.etapa == EtapaDoTesouro.LATINDO) (c.tempo / .25f).coerceAtMost(1f) else 1f
+            val marca = u * .5f * zoom * aparece
             val sumiu = (fundo.value / .5f).coerceIn(0f, 1f)
             if (sumiu < 1f) {
                 sombra(meio + Offset(0f, marca * .08f), marca * .8f, .6f * (1 - sumiu))
                 desenharFigura(xis, meio, marca, alfa = 1 - sumiu)
-                if (c.etapa == EtapaDoTesouro.LATINDO) faiscas(estrela, meio, u * .16f, relogio(), surge)
+                if (c.etapa == EtapaDoTesouro.LATINDO) faiscas(estrela, meio, u * .16f, relogio(), aparece)
             }
             if (fundo.value > .02f) buracoComBau(c, meio, u * 1.1f * fundo.value, buraco, if (pulou.value > .02f) null else fechado, sobe.value, relogio(), u)
+            if (c.pedra > 0) pedraPresa(pedra, boca(meio, u * 1.1f * fundo.value), u * .36f, surge, PEDRA_DURA - c.pedra, abalo.value)
             if (pulou.value > .02f) {
                 // Fora do buraco, na frente dele. A figura aberta é mais alta, com a mesma largura de baú.
                 val grande = u * (.57f + .11f * pulou.value) * 1.177f
@@ -451,10 +499,13 @@ private fun Cova(quintal: Quintal, caca: () -> Caca, relogio: () -> Float) {
 /** O focinho vai atrás do dedo. */
 @Composable
 private fun Farejar(quintal: Quintal, caca: () -> Caca, mudar: (Caca) -> Unit, ensinar: Boolean) {
-    val parado by remember { derivedStateOf { caca().let { it.destino == null && (it.tempo < 2f || it.paradoHa > 2.5f) } } }
+    val parado by remember { derivedStateOf { caca().let { it.etapa == EtapaDoTesouro.FAREJANDO && it.destino == null && (it.tempo < 2f || it.paradoHa > 2.5f) } } }
     if (ensinar && parado) {
         DedoDaDica(1_800, de = { quintal.chao(caca().ele) - Offset(0f, quintal.u * .19f) }, ate = { Offset(width * .8f, height * .66f) })
     }
+    val achou by remember { derivedStateOf { caca().vendo?.coisa } }
+    // Quem não vê a coisa saltar ouve o que era.
+    achou?.let { Spacer(Modifier.size(1.dp).semantics { contentDescription = "Achou ${it.nome}"; liveRegion = LiveRegionMode.Polite }) }
     Box(
         Modifier.fillMaxSize()
             .semantics {
@@ -481,6 +532,7 @@ private fun Farejar(quintal: Quintal, caca: () -> Caca, mudar: (Caca) -> Unit, e
 @Composable
 private fun Cavar(
     quintal: Quintal, caca: () -> Caca, mudar: (Caca) -> Unit, ensinar: Boolean, aoAprender: () -> Unit, soltas: Particulas, dedo: MutableState<Offset?>,
+    relogio: () -> Float,
 ) {
     val u = quintal.u
     val tremor = LocalHapticFeedback.current
@@ -498,6 +550,7 @@ private fun Cavar(
             tremor.performHapticFeedback(HapticFeedbackType.Confirm)
             soltas.terra(quintal.cova, 14, 1.3f)
             Sons.tocar(Som.TERRA, .8f)
+            if (novo.pedra > 0) Sons.tocar(Som.TOQUE, .5f)
         } else soltas.terra(onde, 3, .8f)
         if (novo.etapa == EtapaDoTesouro.FECHADO) {
             dedo.value = null
@@ -506,11 +559,25 @@ private fun Cavar(
             aprendeu()
         }
     }
+    val pedra by remember { derivedStateOf { caca().pedra } }
+    val naPedra = quintal.cova - Offset(0f, u * .08f)
+    fun bateu() {
+        mudar(bater(caca()))
+        val quebrou = caca().pedra == 0
+        tremor.performHapticFeedback(if (quebrou) HapticFeedbackType.Confirm else HapticFeedbackType.ContextClick)
+        soltas.cacos(naPedra, if (quebrou) 20 else 6, if (quebrou) 1.4f else .8f)
+        Sons.tocar(Som.TOQUE, .5f)
+        if (quebrou) {
+            Sons.tocar(Som.TERRA, .7f)
+            Sons.tocar(Som.AU, volume = .7f)
+        }
+    }
     Box(
         Modifier.fillMaxSize()
             .semantics {
                 contentDescription = "Cavar"
-                onClick("Cavar") { repeat(4) { cavou(.5f, quintal.cova) }; true }
+                if (pedra > 0) stateDescription = "Tem uma pedra"
+                onClick("Cavar") { if (caca().pedra > 0) repeat(PEDRA_DURA) { bateu() } else repeat(4) { cavou(.5f, quintal.cova) }; true }
             }
             .pointerInput(quintal) {
                 awaitEachGesture {
@@ -518,9 +585,12 @@ private fun Cavar(
                     var antes = toque.position
                     var junto = 0f
                     dedo.value = antes
-                    // Só tocou: já sai um punhado.
-                    cavou(.2f, antes)
-                    Sons.tocar(Som.TERRA, 1.1f, .6f)
+                    if (caca().pedra > 0) bateu()
+                    else {
+                        // Só tocou: já sai um punhado.
+                        cavou(.2f, antes)
+                        Sons.tocar(Som.TERRA, 1.1f, .6f)
+                    }
                     while (true) {
                         val agora = awaitPointerEvent().changes.firstOrNull { it.id == toque.id } ?: break
                         junto += (agora.position - antes).getDistance() / quintal.tela.width
@@ -528,7 +598,7 @@ private fun Cavar(
                         dedo.value = antes
                         agora.consume()
                         if (!agora.pressed) break
-                        if (junto > .16f) {
+                        if (junto > .16f && caca().pedra == 0) {
                             cavou(junto, antes)
                             junto = 0f
                             tremor.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -546,6 +616,15 @@ private fun Cavar(
             desenharFigura(pazinha, ponta + Offset(l * .1f, -l * .42f), l, sin(ponta.x / u * 22) * 12)
         },
     )
+    // Quem segue esfregando não vê a pedra ceder: a mão mostra que é tocando.
+    var hesita by remember { mutableStateOf(false) }
+    LaunchedEffect(pedra) {
+        hesita = false
+        if (pedra == 0) return@LaunchedEffect
+        delay(1_100)
+        hesita = true
+    }
+    if (hesita) MaoTocando(naPedra + Offset(u * .08f, 0f), relogio)
 }
 
 @Composable
@@ -566,13 +645,16 @@ private fun TocarNoBau(quintal: Quintal, caca: () -> Caca, abrir: () -> Unit, re
     )
     // Quem hesita ganha a mão, sabendo ou não.
     val hesita by remember { derivedStateOf { caca().tempo > 1.6f } }
-    if (hesita) Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            val batida = abs(sin(relogio() * 3.4f))
-            luva(quintal.cova - Offset(-u * .1f, u * .12f - 16.dp.toPx() * batida), apertando = batida < .3f)
-        },
-    )
+    if (hesita) MaoTocando(quintal.cova + Offset(u * .1f, -u * .12f), relogio)
 }
+
+@Composable
+private fun MaoTocando(onde: Offset, relogio: () -> Float) = Spacer(
+    Modifier.fillMaxSize().drawBehind {
+        val batida = abs(sin(relogio() * 3.4f))
+        luva(onde + Offset(0f, 16.dp.toPx() * batida), apertando = batida < .3f)
+    },
+)
 
 /** O que saiu, sobre raios, subindo do baú, e a saída. */
 @Composable
@@ -699,22 +781,106 @@ private fun Termometro(t: Temperatura, modifier: Modifier) {
     }
 }
 
-/** O baú sai de dentro: abaixo do meio do buraco, só se vê o que cabe na boca dele. */
+/** A boca de um buraco de [lado], com o meio em [meio]. */
+private fun boca(meio: Offset, lado: Float) = Rect(meio + (BOCA_DO_BURACO.topLeft - Offset(.5f, .5f)) * lado, BOCA_DO_BURACO.size * lado)
+
+/** O que sai de dentro: abaixo do meio do buraco, só se vê o que cabe na [boca] dele. */
+private inline fun DrawScope.saindo(boca: Rect, desenho: DrawScope.() -> Unit) {
+    val visivel = Path().apply {
+        addRect(Rect(boca.left - boca.width, 0f, boca.right + boca.width, boca.center.y))
+        addOval(boca)
+    }
+    clipPath(visivel) { desenho() }
+}
+
 private fun DrawScope.buracoComBau(c: Caca, meio: Offset, lado: Float, buraco: Painter, bau: Painter?, sobe: Float, relogio: Float, u: Float) {
     desenharFigura(buraco, meio, lado)
     if (bau == null || c.cavado < .7f) return
-    val canto = meio - Offset(lado / 2, lado / 2)
-    val boca = Rect(canto + Offset(BOCA_DO_BURACO.left, BOCA_DO_BURACO.top) * lado, BOCA_DO_BURACO.size * lado)
-    val visivel = Path().apply {
-        addRect(Rect(boca.left - lado, 0f, boca.right + lado, boca.center.y))
-        addOval(boca)
-    }
+    val boca = boca(meio, lado)
     val l = u * .57f
     val treme = if (c.etapa == EtapaDoTesouro.ABRINDO) sin(relogio * 46) * 4 else sin(relogio * 2.6f) * 1.4f * sobe
     val espia = ((c.cavado - .7f) / .3f).coerceIn(0f, 1f) * .12f
     val centro = Offset(meio.x, boca.bottom + l * (.34f - espia - .5f * sobe))
     if (sobe > .3f) clarao(centro, u * .5f * sobe, relogio)
-    clipPath(visivel) { desenharFigura(bau, centro, l, treme) }
+    saindo(boca) { desenharFigura(bau, centro, l, treme) }
+}
+
+/** Os riscos de cada batida, em frações da figura da pedra. */
+private val RACHAS = listOf(
+    listOf(Offset(.36f, .2f), Offset(.43f, .33f), Offset(.35f, .45f), Offset(.45f, .58f), Offset(.41f, .72f)),
+    listOf(Offset(.43f, .33f), Offset(.57f, .36f), Offset(.63f, .5f), Offset(.77f, .55f)),
+)
+
+/** Presa na boca do buraco. Treme e racha a cada batida. */
+private fun DrawScope.pedraPresa(pedra: Painter, boca: Rect, lado: Float, surge: Float, batidas: Int, abalo: Float) = saindo(boca) {
+    val centro = Offset(boca.center.x, boca.bottom + lado * (.3f - .52f * surge + .05f * abalo))
+    rotate(sin(abalo * 26) * 7 * abalo, centro) {
+        desenharFigura(pedra, centro, lado)
+        val canto = centro - Offset(lado / 2, lado / 2)
+        val traco = Stroke(lado * .035f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        for (racha in RACHAS.take(batidas)) {
+            val risco = Path()
+            racha.forEachIndexed { i, ponto ->
+                val p = canto + ponto * lado
+                if (i == 0) risco.moveTo(p.x, p.y) else risco.lineTo(p.x, p.y)
+            }
+            // A luz na quina de baixo é o que faz o risco parecer fundo.
+            translate(lado * .012f, lado * .012f) { drawPath(risco, Color.White.copy(alpha = .45f), style = traco) }
+            drawPath(risco, Color(0xFF3E4156), style = traco)
+        }
+    }
+}
+
+/** Os montinhos e o que já saiu deles. O que está mais perto de quem olha passa na frente dele. */
+private fun DrawScope.montinhos(
+    c: Caca, quintal: Quintal, montinho: Painter, buraco: Painter, coisas: Map<Enterrado, Painter>, relogio: Float, naFrente: Boolean,
+) {
+    // Chegando perto para cavar, o resto do jardim sai de cena.
+    val alfa = 1 - c.perto
+    if (alfa <= 0f) return
+    val u = quintal.u
+    val vendo = c.vendo
+    c.montinhos.forEachIndexed { i, p ->
+        val tempo = if (p == vendo) c.tempo else MONTINHO_S
+        val pe = quintal.chao(p.onde)
+        if ((p.onde.y > c.ele.y) == naFrente) {
+            val e = u * encolhe(p.onde.y)
+            val aberto = if (p.achada) (tempo / SALTA_S).coerceAtMost(1f) else 0f
+            if (aberto > 0f) desenharFigura(buraco, pe, e * .25f * aberto, alfa = alfa)
+            if (aberto < 1f) {
+                // De tempos em tempos a terra mexe: ali tem coisa.
+                val mexe = (1 - abs((relogio + i * 1.3f) % 2.6f - .25f) / .25f).coerceAtLeast(0f)
+                sombra(pe, e * .2f, .5f * alfa * (1 - aberto))
+                desenharFigura(montinho, pe - Offset(0f, e * (.035f + .02f * mexe)), e * .22f * (1 - aberto), sin(relogio * 40) * 5 * mexe, alfa)
+            }
+        }
+        if (!p.achada || tempo < SALTA_S) return@forEachIndexed
+        val voo = ((tempo - SALTA_S) / (CAI_S - SALTA_S)).coerceAtMost(1f)
+        if ((voo < 1 || p.caiu.y > c.ele.y) != naFrente) return@forEachIndexed
+        val quica = ((tempo - CAI_S) / .24f).coerceIn(0f, 1f)
+        val lado = u * .21f * encolhe(p.caiu.y) * (.3f + 4 * voo).coerceAtMost(1f)
+        val alto = u * (1.7f * voo * (1 - voo) + .2f * quica * (1 - quica))
+        val onde = lerp(pe, quintal.chao(p.caiu), voo)
+        sombra(onde, lado * .8f, alfa * (1 - alto / (u * .6f)))
+        desenharFigura(coisas.getValue(p.coisa), onde - Offset(0f, lado * p.coisa.pe + alto), lado, (voo - 1) * 300, alfa)
+    }
+}
+
+/** Três fitas de cheiro bom, subindo de [pe]. */
+private fun DrawScope.cheiro(pe: Offset, u: Float, relogio: Float, forca: Float) = (-1..1).forEach { i ->
+    val alto = u * if (i == 0) .34f else .24f
+    val fita = Path()
+    for (k in 0..24) {
+        val sobe = k / 24f
+        val x = pe.x + u * (i * .085f + .02f * sin(sobe * 8 - relogio * 5 + i))
+        if (k == 0) fita.moveTo(x, pe.y) else fita.lineTo(x, pe.y - alto * sobe)
+    }
+    fun some(cor: Color) = Brush.verticalGradient(
+        0f to cor.copy(alpha = 0f), .35f to cor.copy(alpha = forca), .75f to cor.copy(alpha = forca), 1f to cor.copy(alpha = 0f),
+        startY = pe.y - alto, endY = pe.y,
+    )
+    drawPath(fita, some(Color.White), style = Stroke(u * .05f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(fita, some(Mel.face), style = Stroke(u * .028f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /** Raios de luz girando devagar atrás do que é precioso. */
@@ -740,15 +906,32 @@ private fun DrawScope.pegada(onde: Offset, rumo: Float, esquerda: Boolean, taman
 }
 
 private val TERRAS = listOf(Color(0xFF9A5630), Color(0xFFB46B3E), Color(0xFF7A4122))
+private val PEDRAS = listOf(Color(0xFF8D90A8), Color(0xFFA9ACC2), Color(0xFF6C6F88))
 
-private fun Particulas.terra(onde: Offset, quanta: Int, forca: Float) = repeat(quanta) { i ->
-    val rumo = Random.nextFloat() * 2 - 1
-    val alto = (90 + Random.nextInt(90)) * forca
-    val raio = 4 + Random.nextInt(7)
-    soltar(620) { t ->
-        val p = onde + Offset((rumo * 120 * forca * t).dp.toPx(), (-alto * 4 * t * (1 - t) * .7f + 60 * t * t).dp.toPx())
-        val some = ((1 - t) * 4).coerceAtMost(1f)
-        drawCircle(TERRAS[i % TERRAS.size], raio.dp.toPx(), p, alpha = some)
-        drawCircle(Color.White, raio.dp.toPx() * .3f, p - Offset(raio * .35f, raio * .4f) * density, alpha = .25f * some)
-    }
+private fun Particulas.terra(onde: Offset, quanta: Int, forca: Float) = jorrar(onde, quanta, forca) { i, p, raio, _, some ->
+    drawCircle(TERRAS[i % TERRAS.size], raio, p, alpha = some)
+    drawCircle(Color.White, raio * .3f, p - Offset(raio, raio) * .35f, alpha = .25f * some)
 }
+
+/** De quina: redondos, os cacos pareceriam bolhas. */
+private fun Particulas.cacos(onde: Offset, quantos: Int, forca: Float) = jorrar(onde, quantos, forca) { i, p, raio, t, some ->
+    val caco = Path().apply {
+        moveTo(p.x - raio, p.y + raio * .8f)
+        lineTo(p.x - raio * .3f, p.y - raio * (.9f + i % 3 * .3f))
+        lineTo(p.x + raio * (.9f + i % 2 * .5f), p.y + raio * .4f)
+        close()
+    }
+    rotate((if (i % 2 == 0) 420 else -420) * t + i * 50, p) { drawPath(caco, PEDRAS[i % PEDRAS.size], some) }
+}
+
+/** O que salta do chão em [onde] e cai para os lados. */
+private fun Particulas.jorrar(onde: Offset, quanto: Int, forca: Float, desenho: DrawScope.(i: Int, p: Offset, raio: Float, t: Float, some: Float) -> Unit) =
+    repeat(quanto) { i ->
+        val rumo = Random.nextFloat() * 2 - 1
+        val alto = (90 + Random.nextInt(90)) * forca
+        val raio = 4 + Random.nextInt(7)
+        soltar(620) { t ->
+            val p = onde + Offset((rumo * 120 * forca * t).dp.toPx(), (-alto * 4 * t * (1 - t) * .7f + 60 * t * t).dp.toPx())
+            desenho(i, p, raio.dp.toPx(), t, ((1 - t) * 4).coerceAtMost(1f))
+        }
+    }

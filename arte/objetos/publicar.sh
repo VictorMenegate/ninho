@@ -5,7 +5,7 @@ destino=$(git rev-parse --show-toplevel)/app/src/main/res/drawable-nodpi
 for png in "$1"/*.png; do
   nome=$(basename "$png" .png) pe=
   case $nome in
-    arvore | balde | bau | bau_aberto | buraco | casinha | correio_azul | correio_roxo | moita) lado=480 ;; # Aparecem grandes no jogo.
+    arvore | balde | bau | bau_aberto | buraco | casinha | correio_azul | correio_roxo | moita | pedra) lado=480 ;; # Aparecem grandes no jogo.
     abobora | cesta | fogueira | foguetes | pinheiro | rosas | tambor | urso) lado=480 pe=1 ;; # E estas no chão da casa: o pé delas encosta embaixo.
     *) lado=320 ;;
   esac
