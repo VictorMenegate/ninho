@@ -76,6 +76,7 @@ import com.victormenegate.ninho.filhote.casa.Ideia
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.lembrarFesta
 import com.victormenegate.ninho.filhote.casa.minutos
+import com.victormenegate.ninho.nuvem.SemResposta
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Folha
 import com.victormenegate.ninho.tela.Mel
@@ -175,7 +176,7 @@ fun BanhoConteudo(
                     tremor.performHapticFeedback(HapticFeedbackType.LongPress)
                     delay(480)
                 }
-                val premio = pedido.await() ?: error("sem resposta")
+                val premio = pedido.await() ?: throw SemResposta("passou do tempo")
                 premiado = true
                 passo = Passo.PRONTO
                 festa.comemorar(premio, nivel, palco.naTela(.5f, .55f))
@@ -253,7 +254,7 @@ fun BanhoConteudo(
                 if (pronto) {
                     if (jaCheiroso && falta > 0) Etiqueta("Outro banho em ${minutos(falta)}", cor = Color.White, icone = R.drawable.obj_esponja)
                     if (!premiado && !jaCheiroso) {
-                        Etiqueta(tarefa.erro ?: "Sem internet", cor = Color.White)
+                        Etiqueta(tarefa.erro ?: "Sem resposta", cor = Color.White)
                         BotaoGordo("De novo", { secar(palco) }, Modifier.widthIn(min = 220.dp), Mel)
                     } else BotaoGordo(if (premiado) "Oba!" else "Voltar", aoVoltar, Modifier.widthIn(min = 220.dp))
                 } else {

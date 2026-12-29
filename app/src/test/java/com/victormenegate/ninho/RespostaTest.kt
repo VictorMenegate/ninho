@@ -2,6 +2,7 @@ package com.victormenegate.ninho
 
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
 import com.victormenegate.ninho.nuvem.respostaDe
+import com.victormenegate.ninho.tela.pecas.porQueNaoFoi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -24,5 +25,12 @@ class RespostaTest {
     fun `regra que nao deixa traz o motivo, e defeito do servidor conta como falta de resposta`() {
         assertEquals("cheio", assertThrows(FalhaDeRegra::class.java) { respostaDe(chamada + ("erro" to "cheio")) }.motivo)
         assertThrows(IOException::class.java) { respostaDe(chamada + ("erro" to "servidor")) }
+    }
+
+    @Test
+    fun `quem nao respondeu nao leva a culpa para a internet`() {
+        val doServidor = assertThrows(IOException::class.java) { respostaDe(chamada + ("erro" to "servidor")) }
+        assertEquals("Sem resposta. Tente de novo.", porQueNaoFoi(doServidor))
+        assertEquals("Sem internet. Tente de novo.", porQueNaoFoi(IOException()))
     }
 }

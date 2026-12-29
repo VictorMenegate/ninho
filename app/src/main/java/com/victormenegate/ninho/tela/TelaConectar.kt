@@ -76,6 +76,7 @@ import com.victormenegate.ninho.tela.pecas.BotaoTexto
 import com.victormenegate.ninho.tela.pecas.Cabecalho
 import com.victormenegate.ninho.tela.pecas.Tecla
 import com.victormenegate.ninho.tela.pecas.pintura
+import com.victormenegate.ninho.tela.pecas.porQueNaoFoi
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
@@ -126,7 +127,7 @@ fun TelaConectar() {
             }
         } catch (e: Exception) {
             Log.w("TelaConectar", "convite", e)
-            erro = "Sem internet. Tente de novo."
+            erro = porQueNaoFoi(e)
         } finally {
             ocupado = false
         }

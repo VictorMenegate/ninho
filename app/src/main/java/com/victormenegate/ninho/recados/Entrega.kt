@@ -63,13 +63,13 @@ import com.victormenegate.ninho.filhote.casa.CamadaDe
 import com.victormenegate.ninho.filhote.casa.Cenario
 import com.victormenegate.ninho.filhote.casa.Particulas
 import com.victormenegate.ninho.filhote.casa.desenharFigura
+import com.victormenegate.ninho.nuvem.SemResposta
 import com.victormenegate.ninho.nuvem.Sessao
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.pecas.Som
 import com.victormenegate.ninho.tela.pecas.Sons
 import com.victormenegate.ninho.tela.pecas.imagem
 import com.victormenegate.ninho.tela.pecas.pintura
-import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -113,7 +113,7 @@ internal class Entrega {
                 esperando = pedido.isActive
                 pedido.await().getOrElse {
                     // O estouro do prazo é um cancelamento e passaria calado pela Tarefa.
-                    if (it is TimeoutCancellationException) throw IOException(it)
+                    if (it is TimeoutCancellationException) throw SemResposta("passou do tempo")
                     throw it
                 }
             }

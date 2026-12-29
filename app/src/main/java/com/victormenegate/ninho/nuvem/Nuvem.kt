@@ -15,9 +15,11 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.TransactionOptions
@@ -33,13 +35,13 @@ import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Ultimos
-import java.io.IOException
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -252,15 +255,34 @@ object Nuvem {
         mapOf("de" to uid, "funcao" to funcao, "dados" to dados, "em" to FieldValue.serverTimestamp())
 
     /**
-     * Deixa a chamada na fila e espera até 15 s pela resposta, que vem no mesmo documento.
+     * Deixa a chamada na fila e espera até 20 s pela resposta, que vem no mesmo documento.
      * Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo.
      */
-    suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = withTimeoutOrNull(15_000) {
+    suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = withTimeoutOrNull(20_000) {
         val chamada = fila.document()
-        // Transação porque ela falha sem internet. Um `set` ficaria guardado e chegaria depois de a pessoa ter desistido.
-        db.runTransaction(DUAS_VEZES) { it.set(chamada, naFila(nome, dados)); null }.await()
-        documento(chamada.path).mapNotNull { respostaDe(it.data.orEmpty()) }.first()
-    } ?: throw IOException("sem resposta")
+        // O normal é 1 s. Uma vez só: em rede lenta, mas viva, recomeçar sempre não deixaria chegar nunca.
+        val vigia = launch(Dispatchers.IO) {
+            delay(4_000)
+            val largadas = largarConexoes()
+            Log.i(TAG, "$nome sem resposta, larguei $largadas conexões")
+        }
+        try {
+            deixar(chamada, naFila(nome, dados))
+            documento(chamada.path).mapNotNull { respostaDe(it.data.orEmpty()) }.first()
+        } finally {
+            vigia.cancel()
+        }
+    } ?: throw SemResposta("passou do tempo")
+
+    private suspend fun deixar(chamada: DocumentReference, campos: Map<String, Any?>) {
+        try {
+            // Transação porque ela falha sem internet. Um `set` ficaria guardado e chegaria depois de a pessoa ter desistido.
+            db.runTransaction(DUAS_VEZES) { it.set(chamada, campos); null }.await()
+        } catch (e: FirebaseFirestoreException) {
+            // As regras só deixam criar: negar a segunda vez quer dizer que a primeira chegou, e a confirmação se perdeu.
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+        }
+    }
 
     private val DUAS_VEZES = TransactionOptions.Builder().setMaxAttempts(2).build()
 

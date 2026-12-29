@@ -271,7 +271,7 @@ fun CasaConteudo(
                     pedido.await()
                 }
                 dormindo = false
-                if (premio != null) festa.comemorar(premio, nivel, meioDele[0]) else contando = Legenda("Sem internet")
+                if (premio != null) festa.comemorar(premio, nivel, meioDele[0]) else contando = Legenda("Sem resposta")
             } finally {
                 dormindo = false
             }

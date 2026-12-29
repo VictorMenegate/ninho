@@ -199,7 +199,7 @@ fun ComerConteudo(
                         festa.comemorar(premio, nivel, boca)
                         ideia = DELICIA
                     } else {
-                        aviso = "Sem internet"
+                        aviso = "Sem resposta"
                     }
                 }
             } finally {

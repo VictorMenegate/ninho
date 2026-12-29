@@ -8,9 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.victormenegate.ninho.nuvem.FalhaDeRegra
+import com.victormenegate.ninho.nuvem.SemResposta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/** Com a internet funcionando, culpá-la faria a pessoa procurar defeito onde não tem. */
+internal fun porQueNaoFoi(e: Exception) = if (e is SemResposta) "Sem resposta. Tente de novo." else "Sem internet. Tente de novo."
 
 /** Uma chamada ao servidor por vez, com o que a tela precisa mostrar enquanto isso. */
 class Tarefa(private val escopo: CoroutineScope) {
@@ -32,7 +36,7 @@ class Tarefa(private val escopo: CoroutineScope) {
                 erro = explicar(e.motivo) ?: explicarGeral(e.motivo)
             } catch (e: Exception) {
                 Log.w("Tarefa", "chamando o servidor", e)
-                erro = "Sem internet. Tente de novo."
+                erro = porQueNaoFoi(e)
             } finally {
                 ocupada = false
             }

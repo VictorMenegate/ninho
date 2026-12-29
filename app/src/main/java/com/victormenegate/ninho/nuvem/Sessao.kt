@@ -40,11 +40,14 @@ data class DiasCuidados(val total: Int = 0, val ultimoDia: String? = null) {
 /** O servidor disse não, com um motivo que a tela sabe explicar. */
 class FalhaDeRegra(val motivo: String) : Exception(motivo)
 
+/** A chamada saiu, ou podia sair, e não voltou nada que sirva. Sem internet, quem falha é o próprio Firestore. */
+class SemResposta(porque: String) : IOException(porque)
+
 /** O que o servidor escreveu na [chamada]; `null` enquanto não responde. */
 @Suppress("UNCHECKED_CAST")
 fun respostaDe(chamada: Map<String, Any?>): Map<String, Any?>? = when (val erro = chamada["erro"]) {
     null -> chamada["resposta"] as? Map<String, Any?>
     // Um defeito dele, e não uma regra: pode ter feito metade, então conta como falta de resposta.
-    "servidor" -> throw IOException("o servidor falhou")
+    "servidor" -> throw SemResposta("o servidor falhou")
     else -> throw FalhaDeRegra(erro.toString())
 }
