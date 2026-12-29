@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.victormenegate.ninho.aviso.buscarAssimQueDer
 import com.victormenegate.ninho.filhote.casa.Saudade
+import com.victormenegate.ninho.nuvem.Nuvem
 import com.victormenegate.ninho.tela.App
 import com.victormenegate.ninho.tela.aquecer
 import com.victormenegate.ninho.tela.pecas.Musica
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Nuvem.acordar()
         naFrente = true
         Saudade.veioParaFrente(this)
     }
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         naFrente = false
+        Nuvem.foiParaTras()
         Saudade.foiParaTras(this)
         // O que a pessoa fez aqui dentro (cuidar, vestir, marcar data) aparece logo nos widgets dela.
         buscarAssimQueDer(this)

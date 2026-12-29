@@ -27,6 +27,7 @@ import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.victormenegate.ninho.BuildConfig
+import com.victormenegate.ninho.MainActivity
 import com.victormenegate.ninho.aviso.Recebido
 import com.victormenegate.ninho.desenho.BRANCO
 import com.victormenegate.ninho.desenho.Desenho
@@ -70,6 +71,24 @@ object Nuvem {
     private val db get() = FirebaseFirestore.getInstance()
 
     val uid: String? get() = auth.currentUser?.uid
+
+    /** A última vez em que o app saiu da frente ou leu algo com ele atrás. */
+    @Volatile private var usadaEm = 0L
+
+    fun foiParaTras() {
+        usadaEm = SystemClock.elapsedRealtime()
+    }
+
+    /**
+     * Antes de ler, com o app ainda atrás. Ali a conexão morre calada fácil, e quem volta veria a tela parada até o
+     * Firestore notar: a que ficou 30 s sem uso se refaz, o que custa menos de meio segundo.
+     */
+    fun acordar() {
+        if (MainActivity.naFrente) return
+        val agora = SystemClock.elapsedRealtime()
+        if (usadaEm > 0 && agora - usadaEm > 30_000) largarConexoes("sem uso há ${(agora - usadaEm) / 1_000} s")
+        usadaEm = agora
+    }
 
     fun iniciar(contexto: Context) {
         if (!BuildConfig.EMULADOR) return
@@ -225,6 +244,7 @@ object Nuvem {
     /** Leitura única, para quando o app acorda em segundo plano. */
     suspend fun sessaoAgora(): Sessao.Juntos? {
         val eu = uid ?: return null
+        acordar()
         val casalId = db.document("usuarios/$eu").get().await().getString("casalId") ?: return null
         return juntos(eu, db.document("casais/$casalId").get().await())
     }
@@ -265,8 +285,7 @@ object Nuvem {
         // O normal é 1 s. Uma vez só: em rede lenta, mas viva, recomeçar sempre não deixaria chegar nunca.
         val vigia = launch(Dispatchers.IO) {
             delay(4_000)
-            val largadas = largarConexoes()
-            Log.i(TAG, "$nome sem resposta, larguei $largadas conexões")
+            largarConexoes("$nome sem resposta")
         }
         try {
             deixar(chamada, naFila(nome, dados))
