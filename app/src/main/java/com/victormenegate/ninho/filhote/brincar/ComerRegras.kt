@@ -15,3 +15,6 @@ internal fun alcance(comida: Offset, boca: Offset, lado: Float): Alcance {
 }
 
 internal fun barrigaDepois(barriga: Int, efeito: Int): Int = (barriga + efeito).coerceIn(0, 100)
+
+/** Quantas mostrar com uma a caminho da boca. O servidor pode descontar no meio da mordida: [havia] evita contar a mesma duas vezes. */
+internal fun sobram(guardadas: Int, havia: Int): Int = minOf(guardadas, havia - 1)

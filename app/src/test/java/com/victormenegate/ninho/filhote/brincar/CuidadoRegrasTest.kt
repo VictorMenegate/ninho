@@ -19,6 +19,12 @@ class CuidadoRegrasTest {
         assertEquals(65, barrigaDepois(20, 45))
     }
 
+    @Test fun `a comida que vai para a boca sai da conta uma vez so`() {
+        assertEquals(2, sobram(guardadas = 3, havia = 3))
+        assertEquals("o servidor ja descontou", 2, sobram(guardadas = 2, havia = 3))
+        assertEquals("o outro deu uma junto", 1, sobram(guardadas = 1, havia = 3))
+    }
+
     @Test fun `esfregando o corpo todo ensaboa, e um canto so nao`() {
         assertFalse(ensaboado(esfregar(emptySet(), Offset(.5f, .5f))))
         assertTrue(ensaboado(passarPorTudo(emptySet(), ::esfregar)))

@@ -134,6 +134,7 @@ fun ComerConteudo(
     val mordeu = remember { booleanArrayOf(false) }
     var comendo by remember { mutableStateOf(false) }
     var voando by remember { mutableStateOf<Item?>(null) }
+    var havia by remember { mutableIntStateOf(0) }
     // Sem folga, a mola passa um segundo acertando centésimos de pixel antes da primeira mordida.
     val posicao = remember { Animatable(Offset.Zero, Offset.VectorConverter, Offset(4f, 4f)) }
     var tamanho by remember { mutableFloatStateOf(1f) }
@@ -172,6 +173,7 @@ fun ComerConteudo(
         aviso = null
         tarefa.fazer({ when (it) { "sem-comida" -> "Acabou!"; "cheio" -> "Ele está cheio"; else -> null } }) {
             voando = item
+            havia = filhote.mochila[item.id] ?: 0
             tamanho = 1f
             var serviu = false
             try {
@@ -211,6 +213,7 @@ fun ComerConteudo(
     fun devolver(item: Item, de: Offset, para: Offset) = escopo.launch {
         if (tarefa.ocupada) return@launch
         voando = item
+        havia = filhote.mochila[item.id] ?: 0
         tamanho = 1f
         posicao.snapTo(de)
         posicao.animateTo(para, spring(dampingRatio = .8f, stiffness = 500f))
@@ -261,8 +264,7 @@ fun ComerConteudo(
                         var lugar by remember { mutableStateOf(Offset.Zero) }
                         Comida(
                             item,
-                            // O que já está indo para a boca sai da conta na hora.
-                            tem = if (item.preco == 0) null else guardadas - (if (voando?.id == item.id) 1 else 0),
+                            tem = if (item.preco == 0) null else if (voando?.id == item.id) sobram(guardadas, havia) else guardadas,
                             falta = falta,
                             Modifier.weight(1f).onGloballyPositioned { lugar = it.boundsInRoot().center },
                             aoTocar = { if (falta) abrirLoja(item.id) else dar(item, lugar, palco.naTela(BOCA.x, BOCA.y)) },
