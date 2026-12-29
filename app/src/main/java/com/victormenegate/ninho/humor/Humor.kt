@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Os nomes servem para ela e para ele, sozinhos ou depois de "está". Os mesmos do aviso, em functions/src/humor. */
+/** Os nomes servem para ela e para ele, sozinhos ou depois de "está". Os mesmos do aviso, em servidor/src/humor. */
 enum class Humor(val id: String, val nome: String, @DrawableRes val figura: Int) {
     APAIXONADO("apaixonado", "Amando", R.drawable.humor_apaixonado),
     FELIZ("feliz", "Feliz", R.drawable.humor_feliz),
@@ -70,13 +70,15 @@ fun humores(s: Sessao.Juntos, dias: Long = 14): Flow<List<HumorDoDia>> =
         }.sortedByDescending { it.dia }
     }
 
-fun contarHumor(s: Sessao.Juntos, humor: Humor) {
+/** Quando a pessoa só [trocou] o de hoje, o celular do outro não toca de novo. */
+fun contarHumor(s: Sessao.Juntos, humor: Humor, trocou: Boolean) {
     val dia = hoje(s).toString()
+    // As regras exigem a frase.
+    val campos = mapOf("autor" to s.uid, "dia" to dia, "humor" to humor.id, "frase" to "", "em" to FieldValue.serverTimestamp())
     Nuvem.semEsperar(
         "contando humor",
-        Nuvem.noCasal(s, "humores").document("${dia}_${s.uid}").set(
-            // As regras exigem a frase.
-            mapOf("autor" to s.uid, "dia" to dia, "humor" to humor.id, "frase" to "", "em" to FieldValue.serverTimestamp()),
-        ),
+        Nuvem.avisando("avisarHumor", mapOf("dia" to dia, "trocou" to trocou)) {
+            set(Nuvem.noCasal(s, "humores").document("${dia}_${s.uid}"), campos)
+        },
     )
 }

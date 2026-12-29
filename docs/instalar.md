@@ -1,13 +1,12 @@
 # Usar de verdade
 
-O Ninho precisa de um projeto do Firebase seu. Para duas pessoas o uso fica dentro da faixa gratuita, mas as Cloud Functions exigem o plano Blaze, que pede um cartão. Ponha um alerta de orçamento baixo.
+Para só usar o app, baixe o APK no [último release](https://github.com/VictorMenegate/ninho/releases/latest). Este guia é para quem quer o próprio Ninho: um projeto do Firebase, no plano gratuito e sem cartão, e uma máquina com Docker que fique ligada.
 
 ## 1. Projeto
 
 1. Em [console.firebase.google.com](https://console.firebase.google.com), crie um projeto.
-2. Mude para o plano Blaze.
-3. **Authentication**: ative o Google.
-4. **Firestore Database**: crie em `southamerica-east1`, modo de produção.
+2. **Authentication**: ative o Google.
+3. **Firestore Database**: crie em modo de produção, na região mais perto da máquina do servidor. É ele quem faz mais idas e voltas ao banco, e a região não dá para trocar depois.
 
 ## 2. Chave do app
 
@@ -37,17 +36,23 @@ No console, adicione um app Android com o pacote `com.victormenegate.ninho` e as
 
 ## 4. Servidor
 
-Se o APK vai ficar num lugar público, diga em `functions/.env` quais contas do Google podem usar o servidor (o Git também ignora esse arquivo). Sem ele, vale qualquer conta.
-
-```
-PESSOAS=um@gmail.com,outro@gmail.com
-```
+Primeiro as regras e os índices do banco:
 
 ```bash
-cd functions && npm ci && cd ..
-functions/node_modules/.bin/firebase login
-functions/node_modules/.bin/firebase deploy --project <id-do-projeto>
+cd servidor && npm ci
+npx firebase login
+npx firebase deploy --only firestore --project <id-do-projeto>
 ```
+
+Depois o servidor. No console, em Configurações do projeto, Contas de serviço, gere uma chave privada. Quem tem esse arquivo manda no banco inteiro: ele não entra no Git nem na imagem.
+
+```bash
+docker build -t ninho servidor
+docker run -d --restart unless-stopped --name ninho -e CHAVE_DO_FIREBASE="$(base64 -w0 chave.json)" ninho
+docker logs ninho            # "atendendo"
+```
+
+Ele só faz conexões de saída, então não há porta para abrir nem domínio para apontar. Rode um só.
 
 ## 5. Publicar e instalar
 

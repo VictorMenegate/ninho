@@ -1,0 +1,25 @@
+{
+  "name": "ninho-servidor",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "emuladores": "firebase emulators:exec --only auth,firestore --project demo-ninho \"node src/index.ts\"",
+    "test": "vitest run",
+    "conferir": "tsc && firebase emulators:exec --only firestore --project demo-ninho \"vitest run\""
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22.20.8",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

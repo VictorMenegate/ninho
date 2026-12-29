@@ -146,7 +146,7 @@ alguém por cima do que estiver fazendo: em casa, é o que acontece assim que o 
 ### Um cenário novo
 
 Uma função em `arte/cenarios/` (`dentro`, `fora`, `estacoes`, `festa` ou `espaco`), o nome dela em `CENAS`, no `render.py`, e o item em
-`functions/src/contrato/filhote.json`: casa, cuidados, foto, widget e álbum leem dali. O servidor precisa receber o contrato novo
+`servidor/src/contrato/filhote.json`: casa, cuidados, foto, widget e álbum leem dali. O servidor precisa receber o contrato novo
 antes do app, porque é ele que aceita a compra, a mudança e a foto. Cada cenário com preço vira uma figurinha, e a parede do álbum só
 fecha com grupos múltiplos de três.
 

@@ -62,10 +62,12 @@ fun TelaHumor(s: Sessao.Juntos, nav: Navegador) {
     val hoje = lembrarHoje(s)
     val todos by aoVivo(s, "humores até $hoje", emptyList()) { humores(s) }
     HumorConteudo(s, hoje, todos, nav::voltar, { nav.abrir(Rota.RECADO) }) {
-        contarHumor(s, it)
+        contarHumor(s, it, trocou = todos.meuDe(s, hoje) != null)
         Sons.tocar(Som.CERTO)
     }
 }
+
+private fun List<HumorDoDia>.meuDe(s: Sessao.Juntos, dia: LocalDate) = firstOrNull { it.autor == s.uid && it.dia == dia }?.humor
 
 /** Tocar já conta. O escolhido é o que está gravado para hoje, e dá para trocar. */
 @Composable
@@ -77,7 +79,7 @@ fun HumorConteudo(
     aoMandarRecado: () -> Unit = {},
     aoContar: (Humor) -> Unit = {},
 ) {
-    val meu = humores.firstOrNull { it.autor == s.uid && it.dia == hoje }?.humor
+    val meu = humores.meuDe(s, hoje)
     val doOutro = humores.firstOrNull { it.autor == s.outroUid && it.dia == hoje }
 
     Column(

@@ -1,6 +1,7 @@
 package com.victormenegate.ninho.nuvem
 
 import com.victormenegate.ninho.tela.Paleta
+import java.io.IOException
 
 sealed interface Sessao {
     data object Carregando : Sessao
@@ -38,3 +39,12 @@ data class DiasCuidados(val total: Int = 0, val ultimoDia: String? = null) {
 
 /** O servidor disse não, com um motivo que a tela sabe explicar. */
 class FalhaDeRegra(val motivo: String) : Exception(motivo)
+
+/** O que o servidor escreveu na [chamada]; `null` enquanto não responde. */
+@Suppress("UNCHECKED_CAST")
+fun respostaDe(chamada: Map<String, Any?>): Map<String, Any?>? = when (val erro = chamada["erro"]) {
+    null -> chamada["resposta"] as? Map<String, Any?>
+    // Um defeito dele, e não uma regra: pode ter feito metade, então conta como falta de resposta.
+    "servidor" -> throw IOException("o servidor falhou")
+    else -> throw FalhaDeRegra(erro.toString())
+}

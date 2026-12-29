@@ -60,10 +60,12 @@ fun salvarData(s: Sessao.Juntos, data: Data) {
     val datas = Nuvem.noCasal(s, "datas")
     Nuvem.semEsperar(
         "salvando data",
-        if (data.id.isEmpty()) datas.document().set(campos + mapOf("autor" to s.uid, "em" to FieldValue.serverTimestamp()))
-        else datas.document(data.id).update(campos),
+        Nuvem.avisando("avisarData") {
+            if (data.id.isEmpty()) set(datas.document(), campos + mapOf("autor" to s.uid, "em" to FieldValue.serverTimestamp()))
+            else update(datas.document(data.id), campos)
+        },
     )
 }
 
 fun apagarData(s: Sessao.Juntos, id: String) =
-    Nuvem.semEsperar("apagando data", Nuvem.noCasal(s, "datas").document(id).delete())
+    Nuvem.semEsperar("apagando data", Nuvem.avisando("avisarData") { delete(Nuvem.noCasal(s, "datas").document(id)) })

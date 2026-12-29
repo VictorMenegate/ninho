@@ -2,7 +2,7 @@
 
 Um app Android só para duas pessoas: um filhote de golden que o casal cria junto, desenhos que aparecem na tela inicial do outro, humor do dia, datas especiais e pedidos que rendem ossinhos.
 
-Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Functions em TypeScript, FCM), arte e animação por código, testes automatizados e integração contínua.
+Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore e FCM), servidor em TypeScript, arte e animação por código, testes automatizados e integração contínua.
 
 ![Casa, a semana do Natal, desenhar, foto e hora de dormir](docs/inicio.webp)
 
@@ -31,25 +31,26 @@ Feito com Kotlin, Jetpack Compose, Glance, Firebase (Auth, Firestore, Cloud Func
 
 ## Como rodar
 
-Sem conta nenhuma: o app compila sem `google-services.json` e, nesse caso, conversa com os emuladores do Firebase e troca o login do Google por dois botões, “Sou Ana” e “Sou Beto”.
+Para usar, baixe o APK no [último release](https://github.com/VictorMenegate/ninho/releases/latest): serve para qualquer casal, a partir do Android 8.
+
+Para mexer no código não precisa de conta nenhuma: o app compila sem `google-services.json` e, nesse caso, conversa com os emuladores do Firebase e troca o login do Google por dois botões, “Sou Ana” e “Sou Beto”.
 
 Precisa de JDK 17 para o app, JDK 21 ou mais novo para os emuladores, Node 22 e o SDK do Android.
 
 ```bash
-cd functions && npm ci && npm run build && cd ..
-functions/node_modules/.bin/firebase emulators:start --project demo-ninho
+cd servidor && npm ci && npm run emuladores    # o banco, o login e o servidor
 ```
 
 Em outro terminal, com um aparelho ou emulador ligado:
 
 ```bash
-adb reverse tcp:9099 tcp:9099 && adb reverse tcp:8080 tcp:8080 && adb reverse tcp:5001 tcp:5001
+adb reverse tcp:9099 tcp:9099 && adb reverse tcp:8080 tcp:8080
 ./gradlew :app:installDebug
 ```
 
-Com um celular só, um script faz o papel da outra pessoa: `node functions/scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. Sem nada depois do nome, ele lista as ações. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
+Com um celular só, um script faz o papel da outra pessoa: `node servidor/scripts/parceiro.mjs aceitar 123456`, `desenhar`, `pedir`, `fazer`, `recado`. Sem nada depois do nome, ele lista as ações. O emulador não entrega push; lá o widget se atualiza ao abrir e fechar o app.
 
-Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.md). O APK dos releases fala com o servidor de um casal só, então não serve para outras pessoas.
+Para pôr no ar com o seu próprio Firebase e o seu servidor, veja [docs/instalar.md](docs/instalar.md).
 
 ## Decisões técnicas
 
@@ -59,17 +60,17 @@ Para usar de verdade, com login e avisos, veja [docs/instalar.md](docs/instalar.
 
 **Fome sem relógio no servidor.** Nenhuma tarefa agendada baixa a barriga dele. O banco guarda o valor e a hora da última mudança, e quem lê calcula quanto caiu. O app e o servidor fazem a mesma conta a partir do mesmo `filhote.json`, que também tem preços, efeitos e truques.
 
-**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam por Cloud Functions, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. No pedido que se repete, a mesma transação que paga abre o próximo, então não há como pagar sem abrir nem abrir dois. O que não vale ponto (datas, humor, afazeres, mercado, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
+**Ossinho só muda no servidor.** Cuidar, comprar, confirmar um pedido e trocar um vale passam pelo servidor, em transação. Dois toques ao mesmo tempo, um em cada celular, pagam uma vez só. Quem cuida, compra ou cava e fica sem resposta tenta de novo com o mesmo identificador, e o servidor devolve a resposta da primeira vez em vez de cobrar outra. Pedido e vale nem precisam disso: cada passo só vale a partir do estado anterior. No pedido que se repete, a mesma transação que paga abre o próximo, então não há como pagar sem abrir nem abrir dois. O que não vale ponto (datas, humor, afazeres, mercado, desenhos) é escrito direto no Firestore, funciona sem internet e é conferido pelas regras.
 
-**Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A Function avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
+**Um servidor sem porta.** O app nunca chama o servidor. Ele deixa a chamada num documento do Firestore, e um processo em Node, que só escuta essa fila, escreve a resposta no mesmo lugar. Não há endereço, certificado nem porta aberta para cuidar, qualquer máquina com internet serve, e o que chega enquanto ele reinicia continua lá. Chamada com mais de quinze segundos é largada, porque quem pediu já viu o erro. E o projeto inteiro cabe no plano gratuito do Firebase, sem cartão.
+
+**Desenho na hora, com rede de segurança.** O desenho é guardado como traços, não como imagem, e cabe em um documento. A notícia de que ele existe entra na fila no mesmo lote, então ou vão os dois ou nenhum, e sem internet esperam juntos. O servidor avisa o outro celular por push de alta prioridade, o app baixa o desenho e redesenha o widget sem abrir. Como o Android pode segurar o push para economizar bateria, uma busca de hora em hora cobre o que se perder.
 
 **A foto viaja como descrição.** A polaroide que vai num recado não é imagem: são a pose, o lugar, as roupas, a moldura e a legenda, e o outro celular a revela igual. O projeto não precisa guardar arquivo nenhum na nuvem.
 
-**Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal.
+**Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal. Dali em diante, as regras do Firestore conferem em cada leitura e escrita que quem pede é um dos dois.
 
 **Versão nova sem loja.** `scripts/lancar.sh` compila, assina e publica um release aqui no GitHub, com o APK e um `versao.json`. O app olha esse arquivo de tempos em tempos, baixa a versão nova e, do Android 12 em diante, se troca sozinho quando ninguém o está usando. O número da versão é a quantidade de commits, então não há como esquecer de aumentá-lo.
-
-**O APK é público, o servidor não.** Qualquer pessoa pode baixar o app do casal, mas as Functions só atendem as contas de uma lista que não está no repositório. As regras do Firestore fecham o resto: cada documento é só dos dois membros daquele casal.
 
 **Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender (`arte/objetos/render.py` e `arte/cenarios/render.py`), sem arquivo de modelo no repositório. Os comandos que refazem cada imagem estão em [arte/CONTRATO.md](arte/CONTRATO.md).
 
@@ -94,7 +95,7 @@ app/                     o app, um pacote por assunto
   ajustes                nome, cores, widgets, avisos e sons
   versao                 procura, baixa e instala a versão nova
   nuvem                  a conversa com o Firebase: sessão, leituras e chamadas
-functions/               Cloud Functions em TypeScript: `index.ts` publica, o arquivo ao lado tem a regra e recebe o banco
+servidor/                o processo que atende a fila: em cada pasta, `index.ts` confere a entrada e o arquivo ao lado tem a regra
 arte/                    scripts que geram tudo o que é imagem e som
 scripts/                 publicar uma versão
 firestore.rules          quem lê e escreve o quê
@@ -104,7 +105,7 @@ firestore.rules          quem lê e escreve o quê
 
 ```bash
 ./gradlew :app:testDebugUnitTest      # regras, gestos, física e fotos das telas em app/build/fotos
-cd functions && npm run conferir      # tipos, regras do Firestore e Functions nos emuladores
+cd servidor && npm run conferir       # tipos, regras do Firestore e servidor, no emulador
 ```
 
 As fotos das telas saem do Robolectric, sem aparelho, nas duas cores e nos estados que importam (vazio, cheio, tela baixa, texto comprido). Elas são geradas para olhar, não comparadas com uma referência.

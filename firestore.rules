@@ -6,7 +6,13 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    // casalId só é gravado pelas Functions: se o app pudesse, qualquer um entraria em qualquer casal.
+    // A fila do servidor: o app deixa a chamada e lê a resposta no mesmo documento. Só o servidor responde e apaga.
+    match /chamadas/{chamada} {
+      allow get: if euSou(resource.data.de);
+      allow create: if chamadaValida(request.resource.data);
+    }
+
+    // casalId só é gravado pelo servidor: se o app pudesse, qualquer um entraria em qualquer casal.
     match /usuarios/{uid} {
       allow read: if euSou(uid);
 
@@ -27,7 +33,7 @@ service cloud.firestore {
 
       allow get: if request.auth != null && request.auth.uid in resource.data.membros;
 
-      // O que mexe em ossinhos ou no filhote passa pelas Functions; o app só lê.
+      // O que mexe em ossinhos ou no filhote passa pelo servidor; o app só lê.
       match /filhote/{doc} { allow read: if souDoCasal(); }
       match /pedidos/{pedido} { allow read: if souDoCasal(); }
       match /guardados/{vale} { allow read: if souDoCasal(); }
@@ -74,6 +80,14 @@ service cloud.firestore {
         allow create: if souDoCasal() && desenhoValido(request.resource.data);
         allow delete: if souDoCasal() && resource.data.autor == request.auth.uid;
       }
+    }
+
+    function chamadaValida(d) {
+      return d.keys().hasOnly(['de', 'funcao', 'dados', 'em'])
+        && euSou(d.de)
+        && d.funcao is string
+        && d.dados is map
+        && d.em == request.time;
     }
 
     function texto(t, maximo) {

@@ -1,10 +1,8 @@
 {
-  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json", "location": "southamerica-east1" },
-  "functions": [{ "source": "functions", "codebase": "ninho", "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"], "ignore": ["node_modules", "test", "src", "*.log"] }],
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json", "location": "europe-west3" },
   "emulators": {
     "auth": { "port": 9099 },
     "firestore": { "port": 8080 },
-    "functions": { "port": 5001 },
     "ui": { "enabled": false },
     "singleProjectMode": true
   }

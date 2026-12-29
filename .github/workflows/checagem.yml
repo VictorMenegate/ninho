@@ -13,14 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: functions
+        working-directory: servidor
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-          cache-dependency-path: functions/package-lock.json
+          cache-dependency-path: servidor/package-lock.json
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

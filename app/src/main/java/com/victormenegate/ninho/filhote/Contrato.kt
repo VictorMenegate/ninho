@@ -39,7 +39,7 @@ data class Item(
 
 data class Truque(val id: String, val nome: String, val nivel: Int)
 
-/** O mesmo `filhote.json` que as Functions usam: preço e efeito têm uma fonte só. */
+/** O mesmo `filhote.json` que o servidor usa: preço e efeito têm uma fonte só. */
 class Contrato(json: JSONObject) {
     val horasAteZero: Map<Necessidade, Int> =
         json.getJSONObject("horasAteZero").let { h -> Necessidade.entries.associateWith { h.getInt(it.id) } }

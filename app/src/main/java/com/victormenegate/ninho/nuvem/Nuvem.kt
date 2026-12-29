@@ -20,8 +20,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
-import com.google.firebase.functions.FirebaseFunctions
-import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.firestore.TransactionOptions
+import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.victormenegate.ninho.BuildConfig
@@ -33,8 +33,8 @@ import com.victormenegate.ninho.desenho.lerTracos
 import com.victormenegate.ninho.desenho.paraTexto
 import com.victormenegate.ninho.tela.Paleta
 import com.victormenegate.ninho.tela.Ultimos
+import java.io.IOException
 import java.util.TimeZone
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -45,14 +45,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class DesenhoGuardado(val id: String, val autor: String, val em: Long, val desenho: Desenho)
 
@@ -61,7 +64,6 @@ object Nuvem {
 
     private val auth get() = FirebaseAuth.getInstance()
     private val db get() = FirebaseFirestore.getInstance()
-    private val funcoes get() = FirebaseFunctions.getInstance("southamerica-east1")
 
     val uid: String? get() = auth.currentUser?.uid
 
@@ -75,10 +77,9 @@ object Nuvem {
                 .setApiKey("demo")
                 .build(),
         )
-        // Vale no aparelho e no emulador, com `adb reverse` nas três portas.
+        // Vale no aparelho e no emulador, com `adb reverse` nas duas portas.
         auth.useEmulator("localhost", 9099)
         db.useEmulator("localhost", 8080)
-        funcoes.useEmulator("localhost", 5001)
     }
 
     // ---- entrada ----
@@ -185,6 +186,16 @@ object Nuvem {
         escrita.addOnFailureListener { Log.w(TAG, oque, it) }
     }
 
+    /**
+     * Escrita direta que o outro precisa ver na hora: a [noticia] entra na fila do servidor no mesmo lote.
+     * Ou vão as duas ou nenhuma, e sem internet as duas esperam juntas.
+     */
+    fun avisando(noticia: String, dados: Map<String, Any?> = emptyMap(), escrever: WriteBatch.() -> Unit): Task<Void> =
+        db.runBatch { lote ->
+            lote.escrever()
+            lote.set(fila.document(), naFila(noticia, dados))
+        }
+
     @Suppress("UNCHECKED_CAST")
     private fun juntos(uid: String, casal: DocumentSnapshot): Sessao.Juntos? {
         val outro = (casal.get("membros") as? List<String>)?.firstOrNull { it != uid } ?: return null
@@ -235,26 +246,37 @@ object Nuvem {
 
     // ---- servidor ----
 
-    /** Chama uma Function e espera até 15 s. Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo. */
-    @Suppress("UNCHECKED_CAST")
-    suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = try {
-        funcoes.getHttpsCallable(nome).withTimeout(15, TimeUnit.SECONDS).call(dados).await().data as? Map<String, Any?> ?: emptyMap()
-    } catch (e: FirebaseFunctionsException) {
-        val motivo = (e.details as? Map<String, Any?>)?.get("motivo") as? String
-        throw if (motivo != null) FalhaDeRegra(motivo) else e
-    }
+    private val fila get() = db.collection("chamadas")
+
+    private fun naFila(funcao: String, dados: Map<String, Any?>) =
+        mapOf("de" to uid, "funcao" to funcao, "dados" to dados, "em" to FieldValue.serverTimestamp())
+
+    /**
+     * Deixa a chamada na fila e espera até 15 s pela resposta, que vem no mesmo documento.
+     * Quando a regra do app não deixa, sai [FalhaDeRegra] com o motivo.
+     */
+    suspend fun chamar(nome: String, dados: Map<String, Any?> = emptyMap()): Map<String, Any?> = withTimeoutOrNull(15_000) {
+        val chamada = fila.document()
+        // Transação porque ela falha sem internet. Um `set` ficaria guardado e chegaria depois de a pessoa ter desistido.
+        db.runTransaction(DUAS_VEZES) { it.set(chamada, naFila(nome, dados)); null }.await()
+        documento(chamada.path).mapNotNull { respostaDe(it.data.orEmpty()) }.first()
+    } ?: throw IOException("sem resposta")
+
+    private val DUAS_VEZES = TransactionOptions.Builder().setMaxAttempts(2).build()
 
     // ---- desenhos ----
 
     /** A tarefa só termina quando o servidor recebe; sem internet, o Firestore guarda e manda depois. */
-    fun enviar(s: Sessao.Juntos, desenho: Desenho): Task<*> = noCasal(s, "desenhos").add(
-        mapOf(
+    fun enviar(s: Sessao.Juntos, desenho: Desenho): Task<*> {
+        val novo = noCasal(s, "desenhos").document()
+        val campos = mapOf(
             "autor" to s.uid,
             "papel" to desenho.papel,
             "tracos" to desenho.tracos.paraTexto(),
             "criadoEm" to FieldValue.serverTimestamp(),
-        ),
-    ).also { semEsperar("enviando desenho", it) }
+        )
+        return avisando("avisarDesenho", mapOf("desenho" to novo.id)) { set(novo, campos) }.also { semEsperar("enviando desenho", it) }
+    }
 
     fun recentes(s: Sessao.Juntos, quantos: Long = 30): Flow<List<DesenhoGuardado>> = flow {
         // Os traços de um desenho não mudam: ler de novo os 30 a cada aviso do banco travaria a tela.

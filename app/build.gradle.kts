@@ -61,8 +61,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Preços, efeitos e truques do filhote: o mesmo arquivo que as Functions usam.
-    sourceSets.getByName("main").assets.srcDir("../functions/src/contrato")
+    // Preços, efeitos e truques do filhote: o mesmo arquivo que o servidor usa.
+    sourceSets.getByName("main").assets.srcDir("../servidor/src/contrato")
 
     testOptions.unitTests {
         isIncludeAndroidResources = true
@@ -88,7 +88,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-functions")
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-installations")
 
