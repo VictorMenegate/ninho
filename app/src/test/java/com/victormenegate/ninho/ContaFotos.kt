@@ -144,7 +144,7 @@ class ContaFotos : Fotos() {
     @Test fun `o ninho de antes vale ate o prazo, e a tela diz o dia`() {
         val prazo = LocalDate.of(2027, 1, 28).atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val gravado = mapOf("casal" to "c", "ate" to Timestamp(Date(prazo)))
-        assertEquals(Antes.Guardado(prazo), Antes.de(gravado, prazo - 1))
+        assertEquals(Antes.Guardado(prazo, "c"), Antes.de(gravado, prazo - 1))
         assertNull(Antes.de(gravado, prazo))
         assertEquals(Antes.Apagado, Antes.de(mapOf("apagada" to true), prazo))
         assertNull(Antes.de(null, prazo))

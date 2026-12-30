@@ -37,8 +37,8 @@ sealed interface Sessao {
 
 /** Onde foi parar o ninho de quem ficou sem par. */
 sealed interface Antes {
-    /** Se os mesmos dois se juntarem até o instante [ate], ele volta. */
-    data class Guardado(val ate: Long) : Antes
+    /** Se os mesmos dois se juntarem até o instante [ate], ele volta, com o mesmo [casal]. */
+    data class Guardado(val ate: Long, val casal: String? = null) : Antes
 
     /** O par apagou a conta, e o ninho foi junto. */
     data object Apagado : Antes
@@ -46,7 +46,7 @@ sealed interface Antes {
     companion object {
         fun de(antes: Map<String, Any?>?, agora: Long = System.currentTimeMillis()): Antes? =
             if (antes?.get("apagada") == true) Apagado
-            else (antes?.get("ate") as? Timestamp)?.toDate()?.time?.takeIf { it > agora }?.let(::Guardado)
+            else (antes?.get("ate") as? Timestamp)?.toDate()?.time?.takeIf { it > agora }?.let { Guardado(it, antes?.get("casal") as? String) }
     }
 }
 

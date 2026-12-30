@@ -60,7 +60,7 @@ import com.victormenegate.ninho.tela.pecas.pintura
 /** Como ele nasce no servidor, até alguém escolher. */
 private const val SEM_NOME = "Golden"
 
-/** Vai por cima do app: a tela de conectar some no instante em que o casal nasce. Termina com o batizado. */
+/** Vai por cima do app: a tela de conectar some no instante em que o casal nasce. Termina com o batizado, se é a primeira vez. */
 @Composable
 fun FestaDoEncontro(s: Sessao.Juntos) {
     val filhote by filhoteAoVivo(s)
@@ -70,7 +70,7 @@ fun FestaDoEncontro(s: Sessao.Juntos) {
     var euDei by rememberSaveable { mutableStateOf<String?>(null) }
     val fechar = { esperandoPar = false }
     BackHandler(onBack = fechar)
-    if (!batizando) EncontroConteudo(s) { batizando = true }
+    if (!batizando) EncontroConteudo(s) { if (s.casalId == casalDeAntes) fechar() else batizando = true }
     else BatizadoConteudo(
         nome = euDei ?: filhote?.nome?.takeIf { it != SEM_NOME },
         quemDeu = s.outroNome.takeIf { euDei == null },

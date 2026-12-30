@@ -97,6 +97,9 @@ enum class Caminho { ESCOLHER, DIGITAR, MANDAR }
 /** Quem passou por [TelaConectar] e ganhou um casal merece a [FestaDoEncontro]; quem já entra conectado, não. */
 internal var esperandoPar by mutableStateOf(false)
 
+/** O casal que estava guardado. Se é ele que volta, o filhote já tem nome, e a festa não pergunta de novo. */
+internal var casalDeAntes: String? = null
+
 /** [antes] é o ninho que a pessoa tinha, se tinha. */
 @Composable
 fun TelaConectar(antes: Antes?) {
@@ -110,7 +113,12 @@ fun TelaConectar(antes: Antes?) {
     var ocupado by remember { mutableStateOf(false) }
     var agora by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
 
-    LaunchedEffect(Unit) { esperandoPar = true }
+    LaunchedEffect(antes) {
+        esperandoPar = true
+        casalDeAntes = (antes as? Antes.Guardado)?.casal
+        // Quem saiu foi o outro, e o aviso disso pode não ter chegado: o desenho dele não fica no widget.
+        if (antes != null) Nuvem.esquecerPar(contexto)
+    }
     LaunchedEffect(venceEm) {
         agora = SystemClock.elapsedRealtime()
         while (agora < venceEm) {
@@ -132,6 +140,7 @@ fun TelaConectar(antes: Antes?) {
                 "proprio-codigo" -> "Esse código é o seu."
                 "muitas-tentativas" -> "Muitas tentativas. Espere 1 hora."
                 "ja-tem-casal" -> "Você já tem par."
+                "lotado" -> "O Ninho está cheio agora. Tente outro dia."
                 else -> "Código errado ou vencido."
             }
         } catch (e: Exception) {

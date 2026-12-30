@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -143,8 +144,7 @@ object Nuvem {
         }
         uid?.let { Rascunho.arquivo(contexto, it).delete() }
         auth.signOut()
-        Recebido.esquecer(contexto)
-        Ultimos.esquecer()
+        esquecerPar(contexto)
         tentar("limpando credencial") {
             CredentialManager.create(contexto).clearCredentialState(ClearCredentialStateRequest())
         }
@@ -153,6 +153,11 @@ object Nuvem {
     /** Um deixa de ver e de mandar qualquer coisa ao outro. No servidor o ninho espera 30 dias; aqui não sobra nada dele. */
     suspend fun separar(contexto: Context) {
         chamar("separar")
+        esquecerPar(contexto)
+    }
+
+    /** Nem o desenho no widget, nem o aviso na gaveta, nem o que as telas já tinham lido. */
+    suspend fun esquecerPar(contexto: Context) {
         Recebido.esquecer(contexto)
         Ultimos.esquecer()
     }
@@ -194,7 +199,8 @@ object Nuvem {
             .distinctUntilChanged()
             .flatMapLatest { (casalId, antes) ->
                 if (casalId == null) flowOf(Sessao.SemCasal(uid, antes))
-                else documento("casais/$casalId").map { juntos(uid, it) ?: Sessao.Carregando }
+                // O par saiu: o ninho se fecha na hora, e a notícia disso no documento da pessoa pode vir bem depois.
+                else enquantoAberto("casais/$casalId").map { if (it == null) Sessao.SemCasal(uid) else juntos(uid, it) ?: Sessao.Carregando }
             }
     }.distinctUntilChanged()
 
@@ -204,14 +210,20 @@ object Nuvem {
         awaitClose { auth.removeAuthStateListener(ouvinte) }
     }.distinctUntilChanged()
 
-    fun documento(caminho: String): Flow<DocumentSnapshot> = callbackFlow {
+    fun documento(caminho: String): Flow<DocumentSnapshot> = enquantoAberto(caminho).filterNotNull()
+
+    /** Termina em `null` quando as regras deixam de dar acesso ao documento. */
+    private fun enquantoAberto(caminho: String): Flow<DocumentSnapshot?> = callbackFlow {
         val ouvinte = db.document(caminho).addSnapshotListener { d, erro ->
             if (erro != null) Log.w(TAG, "ouvindo $caminho", erro)
+            if (erro?.fechado == true) trySend(null)
             // Vazio vindo do cache só quer dizer que ainda não chegou do servidor.
             if (d != null && (d.exists() || !d.metadata.isFromCache)) trySend(d)
         }
         awaitClose { ouvinte.remove() }
     }
+
+    private val FirebaseFirestoreException.fechado get() = code == FirebaseFirestoreException.Code.PERMISSION_DENIED
 
     fun lista(consulta: Query): Flow<List<DocumentSnapshot>> = callbackFlow {
         val ouvinte = consulta.addSnapshotListener { q, erro ->
@@ -269,7 +281,11 @@ object Nuvem {
         val eu = uid ?: return null
         acordar()
         val casalId = db.document("usuarios/$eu").get().await().getString("casalId") ?: return null
-        return juntos(eu, db.document("casais/$casalId").get().await())
+        return try {
+            juntos(eu, db.document("casais/$casalId").get().await())
+        } catch (e: FirebaseFirestoreException) {
+            if (e.fechado) null else throw e
+        }
     }
 
     // ---- convite ----
@@ -324,7 +340,7 @@ object Nuvem {
             db.runTransaction(DUAS_VEZES) { it.set(chamada, campos); null }.await()
         } catch (e: FirebaseFirestoreException) {
             // As regras só deixam criar: negar a segunda vez quer dizer que a primeira chegou, e a confirmação se perdeu.
-            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            if (!e.fechado) throw e
         }
     }
 
