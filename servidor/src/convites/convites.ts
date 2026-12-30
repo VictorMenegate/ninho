@@ -10,7 +10,7 @@ export const VALIDADE_MS = 24 * 60 * 60_000;
 export const MAX_ERROS = 8;
 export const JANELA_ERROS_MS = 60 * 60_000;
 
-export type Motivo = 'ja-tem-casal' | 'codigo-invalido' | 'proprio-codigo' | 'muitas-tentativas';
+export type Motivo = 'ja-tem-casal' | 'codigo-invalido' | 'proprio-codigo' | 'muitas-tentativas' | 'lotado';
 
 export type Cor = 'azul' | 'roxo';
 
@@ -21,6 +21,15 @@ export interface ComNome extends Pessoa {
 export const primeiroNome = (nome = '') => (nome.trim().split(/\s+/)[0] || 'Amor').slice(0, 40);
 
 const sortear = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+
+/** Todos os casais dividem o mesmo teto diário do banco: passou dele, o app para para todos. Então quem espera é quem chega. */
+export async function exigirVaga(db: Firestore, { uid }: Pessoa, limite: number) {
+  const casais = await db.collection('casais').count().get();
+  if (casais.data().count < limite) return;
+  // Quem se separou há pouco ainda tem o ninho guardado, e ele já está na conta.
+  const antes = (await db.doc(`usuarios/${uid}`).get()).get('antes.casal');
+  if (!antes) throw new ErroDeRegra<Motivo>('lotado');
+}
 
 /** Quem já tem um código valendo recebe o mesmo, com o prazo renovado: o que o par tem na mão continua servindo. */
 export async function criarConvite(db: Firestore, eu: ComNome, agora = Date.now(), gerar = sortear) {

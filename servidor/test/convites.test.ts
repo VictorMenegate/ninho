@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  aceitarConvite, criarConvite, primeiroNome, trocarCores, JANELA_ERROS_MS, MAX_ERROS, VALIDADE_MS,
+  aceitarConvite, criarConvite, exigirVaga, primeiroNome, trocarCores, JANELA_ERROS_MS, MAX_ERROS, VALIDADE_MS,
 } from '../src/convites/convites.ts';
 import { ana, banco, beto, caio } from './banco.ts';
 
@@ -49,6 +49,16 @@ describe('convites', () => {
     await expect(aceitarConvite(db, beto, codigo, undefined, t0 + VALIDADE_MS)).rejects.toThrow('codigo-invalido');
     await aceitarConvite(db, beto, codigo, undefined, t0 + VALIDADE_MS - 1);
     await expect(criarConvite(db, ana)).rejects.toThrow('ja-tem-casal');
+  });
+
+  it('com o Ninho cheio, só volta quem ainda tem o ninho guardado', async () => {
+    await expect(exigirVaga(db, caio, 1)).resolves.toBeUndefined();
+    const { codigo } = await criarConvite(db, ana);
+    const { casalId } = await aceitarConvite(db, beto, codigo);
+    await expect(exigirVaga(db, caio, 2)).resolves.toBeUndefined();
+    await expect(exigirVaga(db, caio, 1)).rejects.toThrow('lotado');
+    await db.doc('usuarios/ana').set({ antes: { casal: casalId } });
+    await expect(exigirVaga(db, ana, 1)).resolves.toBeUndefined();
   });
 
   it('vale um dia, e o app conta a partir da chegada', async () => {

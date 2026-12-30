@@ -1,6 +1,6 @@
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 
-function coracao(semente) {
+export function coracao(semente) {
   const cores = ['ffe8655a', 'ff3f8fd2', 'ff8a5bb8', 'ff4f9d5b'];
   const pontos = [];
   for (let i = 0; i <= 60; i++) {

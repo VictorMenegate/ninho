@@ -9,7 +9,11 @@ async function comNome({ uid }: Pessoa): Promise<convites.ComNome> {
   return { uid, nome: convites.primeiroNome(displayName) };
 }
 
-export const criarConvite = chamavel(async (eu) => convites.criarConvite(getFirestore(), await comNome(eu)));
+export const criarConvite = chamavel(async (eu) => {
+  const limite = Number(process.env.LIMITE_DE_CASAIS);
+  if (limite) await convites.exigirVaga(getFirestore(), eu, limite);
+  return convites.criarConvite(getFirestore(), await comNome(eu));
+});
 
 export const aceitarConvite = chamavel(async (eu, dados) => {
   const codigo = String(dados.codigo ?? '');

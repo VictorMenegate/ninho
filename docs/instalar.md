@@ -73,3 +73,14 @@ Em cada celular, depois de conectar, em Ajustes:
 3. Toque em “Atualizar sozinho” e deixe. Daí em diante, cada release chega sem ninguém fazer nada. Em Android 11 ou mais antigo, chega um aviso e é preciso confirmar.
 
 Nas próximas versões, publique o servidor e as regras antes do app: a versão nova pode depender deles, e a antiga continua funcionando com eles.
+
+## 6. Se for abrir para outras pessoas
+
+O servidor aceita mais duas variáveis. `DONO` é o identificador da conta que recebe um aviso a cada denúncia. `LIMITE_DE_CASAIS` segura a entrada de gente nova: no plano gratuito, o banco para para todos depois de 50 mil leituras no dia.
+
+```bash
+cd servidor
+CHAVE=chave.json node scripts/denuncias.mjs    # as denúncias que esperam; no arquivo está o que mais ele faz
+```
+
+Os termos, a privacidade e a página de apagar a conta ficam em `docs/`, e os endereços deles, em `ajustes/Conta.kt`. Troque os dois, e a configuração do Firebase em `docs/apagar/apagar.js`: do jeito que estão, apontam para o Ninho daqui.
