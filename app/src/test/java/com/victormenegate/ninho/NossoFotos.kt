@@ -86,6 +86,15 @@ class NossoFotos : Fotos() {
         denovo("nosso-feitos")
     }
 
+    @Test fun osDois() = foto("nosso-dois", depoisMs = 1_500) {
+        ComBarra {
+            NossoConteudo(
+                ana, hoje, listOf(HumorDoDia("ana", hoje, Humor.FELIZ), HumorDoDia("beto", hoje, Humor.APAIXONADO)),
+                listOf(datas[2].copy(titulo = "Viagem para a praia"), datas[1]), planos,
+            )
+        }
+    }
+
     /** A Ana marca, o servidor paga, e os ossinhos voam da linha até a etiqueta, que só então sai. Amanhã tem outro. */
     @Test fun rende() {
         var ela by mutableStateOf(ana)
