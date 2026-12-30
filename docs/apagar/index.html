@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apagar a conta do Ninho</title>
+<meta name="description" content="Como apagar a sua conta do Ninho e o que some com ela, com ou sem o app.">
+<meta name="theme-color" content="#2f6bff">
+<link rel="icon" href="../estilo/icone.png">
+<link rel="stylesheet" href="../estilo/ninho.css">
+</head>
+<body>
+<header><div><a href="../">Ninho</a><h1>Apagar a conta</h1></div></header>
+<main>
+<p class="resumo">Some tudo o que é seu no Ninho, na hora, com ou sem o app no celular.</p>
+
+<h2>Pelo app</h2>
+<p>Na casa, toque no nome dele, lá no alto. Depois em Ajustes, Conta e Apagar conta.</p>
+
+<h2>Por aqui</h2>
+<div class="cartao">
+  <div id="entrar">
+    <p>Entre com a mesma conta do Google que você usa no Ninho. Entrar não apaga nada ainda.</p>
+    <button type="button" id="google">Entrar com Google</button>
+  </div>
+  <form id="apagar" hidden>
+    <p><strong id="quem"></strong></p>
+    <p>Some o filhote, os desenhos, os recados e o resto do ninho, para você e para o seu par. Não dá para desfazer.</p>
+    <label>Escreva “apagar”<input id="palavra" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20"></label>
+    <button class="apagar" disabled>Apagar tudo</button>
+  </form>
+  <p id="aviso" role="status"></p>
+</div>
+<noscript><p>Esta parte precisa de JavaScript. Sem ele, apague pelo app.</p></noscript>
+
+<h2>O que some na hora</h2>
+<ul>
+<li>A sua conta: nome, e-mail, foto de perfil e os celulares ligados a ela.</li>
+<li>O ninho inteiro, que era dos dois: filhote, desenhos, recados, humor, datas, planos, mercado, pedidos, vales e ossinhos.</li>
+</ul>
+<p>A conta do seu par continua, e serve para começar outro ninho.</p>
+
+<h2>O que ainda fica por um tempo</h2>
+<ul>
+<li>Denúncias, por 180 dias, porque podem ser a única prova de quem foi ameaçado.</li>
+<li>Cópias de segurança do Google, por até 180 dias.</li>
+</ul>
+<p>Os detalhes estão na <a href="../privacidade/">Privacidade</a>.</p>
+</main>
+<footer><a href="../termos/">Termos</a> <a href="../privacidade/">Privacidade</a></footer>
+<script type="module" src="apagar.js"></script>
+</body>
+</html>
