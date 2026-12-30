@@ -87,7 +87,7 @@ Para pôr no ar com o seu próprio Firebase e o seu servidor, veja [docs/instala
 
 **Cabe na tela que houver.** Celular fica em pé; tablet e dobrável giram à vontade. Dobrar, abrir ou dividir a tela não recria nada: um teste muda o tamanho no meio de cada jogo, de um desenho e de um recado, e o que estava na mão continua.
 
-O que não há: versão para iPhone e mais de duas pessoas por ninho.
+Ainda não há versão para iPhone: ela vem depois da Play Store. E o ninho é sempre de duas pessoas.
 
 ## Estrutura
 
