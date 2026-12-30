@@ -119,6 +119,6 @@ fun FolhaDaBateria(aparelho: Aparelho) {
 fun BateriaConteudo(naLoja: Boolean = BuildConfig.LOJA, aoPermitir: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
     // Deitado, ele deixa vazia a metade de cima do quadro.
     FilhoteAnimado(Animacao.DORMINDO, Modifier.height(130.dp).wrapContentSize(Alignment.BottomCenter, unbounded = true).size(220.dp))
-    Text(if (naLoja) "Toque em Bateria e deixe o Ninho sem restrição." else "Deixe o Ninho acordado para avisar.", textAlign = TextAlign.Center)
+    Text(if (naLoja) "Toque em bateria e escolha “Sem restrições”." else "Deixe o Ninho acordado para avisar.", textAlign = TextAlign.Center)
     BotaoGordo(if (naLoja) "Abrir" else "Permitir", aoPermitir, Modifier.fillMaxWidth().padding(top = 14.dp), Mel)
 }
