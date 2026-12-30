@@ -75,7 +75,9 @@ Para pôr no ar com o seu próprio Firebase e o seu servidor, veja [docs/instala
 
 **Conectar por código.** Seis números que valem um dia e um uso, e oito erros travam quem chuta por uma hora. O app conta o prazo a partir da chegada do código, e não pela hora do celular, que pode estar errada. O identificador do casal só é gravado pelo servidor: se o app pudesse gravá-lo, qualquer pessoa entraria em qualquer casal. Dali em diante, as regras do Firestore conferem em cada leitura e escrita que quem pede é um dos dois.
 
-**Versão nova sem loja.** `scripts/lancar.sh` compila, assina e publica um release aqui no GitHub, com o APK e um `versao.json`. O app olha esse arquivo de tempos em tempos, baixa a versão nova e, do Android 12 em diante, se troca sozinho quando ninguém o está usando. O número da versão é a quantidade de commits, então não há como esquecer de aumentá-lo.
+**Sair precisa ser tão fácil quanto entrar.** Qualquer um dos dois desconecta sozinho, sem o outro concordar, e na mesma hora ninguém mais lê o ninho: as regras olham um único campo do casal. Ele fica guardado por trinta dias, para o caso de os dois voltarem, e depois uma faxina do servidor o apaga. Apagar a conta leva tudo na hora, no app ou [pela internet](https://victormenegate.github.io/ninho/apagar/), que manda a mesma chamada pela mesma fila. E dá para denunciar, também depois de separados, sem que a outra pessoa saiba.
+
+**Versão nova sem loja.** `scripts/lancar.sh` compila, assina e publica um release aqui no GitHub, com o APK e um `versao.json`. O app olha esse arquivo de tempos em tempos, baixa a versão nova e, do Android 12 em diante, se troca sozinho quando ninguém o está usando. O número da versão é a quantidade de commits, então não há como esquecer de aumentá-lo. A Play Store não aceita app que se atualiza sozinho: para ela, `scripts/loja.sh` gera o mesmo app sem essa parte, com a mesma chave e o mesmo número, e confere que as permissões recusadas não voltaram.
 
 **Objetos e cenários por script.** As comidas, roupas e lugares são modelos 3D construídos em Python no Blender (`arte/objetos/render.py` e `arte/cenarios/render.py`), sem arquivo de modelo no repositório. Os comandos que refazem cada imagem estão em [arte/CONTRATO.md](arte/CONTRATO.md).
 
@@ -83,7 +85,9 @@ Para pôr no ar com o seu próprio Firebase e o seu servidor, veja [docs/instala
 
 **Música também por script, e a dança segue a música.** As cinco faixas são compostas em `arte/sons/musicas.py`, nota por nota, e emendam o fim no começo sem buraco. Elas se calam no silencioso e quando já há outra música tocando. No jogo de dança o relógio é o ponto em que a faixa está, e não o tempo da tela: se o som atrasa, as notas esperam por ele, e sem som o jogo anda sozinho.
 
-O que não há: versão para iPhone, mais de duas pessoas por ninho, e um jeito de separar o casal pelo app.
+**Cabe na tela que houver.** Celular fica em pé; tablet e dobrável giram à vontade. Dobrar, abrir ou dividir a tela não recria nada: um teste muda o tamanho no meio de cada jogo, de um desenho e de um recado, e o que estava na mão continua.
+
+O que não há: versão para iPhone e mais de duas pessoas por ninho.
 
 ## Estrutura
 
@@ -98,12 +102,13 @@ app/                     o app, um pacote por assunto
   widget, aviso          o que chega na tela inicial e na gaveta do outro
   pedidos, nosso, humor, datas, afazeres, mercado, loja
   tela                   tema, entrada, navegação e as peças que todas as telas usam
-  ajustes                nome, cores, widgets, avisos e sons
+  ajustes                nome, cores, widgets, avisos, sons e a conta
   versao                 procura, baixa e instala a versão nova
   nuvem                  a conversa com o Firebase: sessão, leituras e chamadas
 servidor/                o processo que atende a fila: em cada pasta, `index.ts` confere a entrada e o arquivo ao lado tem a regra
 arte/                    scripts que geram tudo o que é imagem e som
-scripts/                 publicar uma versão
+scripts/                 publicar uma versão, no GitHub ou para a Play Store
+docs/                    o site, com os termos, a privacidade e a página de apagar a conta
 firestore.rules          quem lê e escreve o quê
 ```
 
