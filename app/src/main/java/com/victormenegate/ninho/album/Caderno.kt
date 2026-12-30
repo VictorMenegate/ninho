@@ -98,7 +98,7 @@ fun lembrarAlbum(s: Sessao.Juntos, filhote: Filhote, contrato: Contrato, agora: 
 }
 
 private const val HORA_MS = 3_600_000L
-private const val DE_NOVO_MS = 120_000L
+private const val DE_NOVO_MS = 15 * 60_000L
 
 private class Contagem(val marcos: Map<Marco, Int>, val em: Long)
 

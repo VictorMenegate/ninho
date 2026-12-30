@@ -133,8 +133,8 @@ class AlbumTest {
         assertEquals(mapOf(Marco.DESENHO to 1), perguntar(1_000))
         assertEquals(mapOf(Marco.DESENHO to 1), perguntar(60_000))
         assertEquals(mapOf(Marco.DESENHO to 2), perguntar(61_000, conferir = true))
-        assertEquals(mapOf(Marco.DESENHO to 2), perguntar(120_000))
-        assertEquals(mapOf(Marco.DESENHO to 3), perguntar(200_000))
+        assertEquals(mapOf(Marco.DESENHO to 2), perguntar(900_000))
+        assertEquals(mapOf(Marco.DESENHO to 3), perguntar(961_000))
     }
 
     @Test fun `resposta pela metade nao fica valendo`() = runBlocking {

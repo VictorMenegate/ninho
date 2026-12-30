@@ -128,7 +128,7 @@ fun TelaCasa(s: Sessao.Juntos, nav: Navegador) {
     val datas by aoVivo(s, "datas", emptyList()) { datasDe(s) }
     // `null` enquanto não chegaram: até lá o balão espera, para não mostrar uma coisa e trocar logo por outra mais importante.
     val humoresDeHoje by aoVivo<List<HumorDoDia>?>(s, "humores $hoje", null) { humores(s, dias = 1) }
-    val bilhetes by aoVivo<List<Recado>?>(s, "recados", null) { recados(s) }
+    val bilhetes by aoVivo<List<Recado>?>(s, "recados de agora", null) { recados(s, quantos = 10) }
     val abertos = lembrarAbertos(s, bilhetes.orEmpty())
 
     val ele = filhote

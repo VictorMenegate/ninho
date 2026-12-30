@@ -86,8 +86,14 @@ fun ParaVoce.emLinhas(): List<Espera> =
         conferir.map { Espera(it.id, Espera.Tipo.CONFERIR, it.titulo) } +
         fazer.map { Espera(it.id, if (it.devolvido) Espera.Tipo.REFAZER else Espera.Tipo.FAZER, it.titulo) }
 
-fun oQueEspera(s: Sessao.Juntos, hoje: LocalDate): Flow<List<Espera>> =
-    combine(pedidosDe(s), guardadosDe(s)) { p, g -> paraVoce(s.uid, p, g, hoje).emLinhas() }.distinctUntilChanged()
+/** Fica à escuta com o app aberto. Só os pendentes: com os cem últimos junto, cada abertura leria a história toda outra vez. */
+fun oQueEspera(s: Sessao.Juntos, hoje: LocalDate): Flow<List<Espera>> {
+    fun <T> ouvir(colecao: String, pendente: Filter, ler: (DocumentSnapshot) -> T?): Flow<List<T>> =
+        Nuvem.lista(Nuvem.noCasal(s, colecao).where(pendente)).map { docs -> docs.sortedByDescending { it.em }.mapNotNull(ler) }
+    return combine(ouvir("pedidos", PEDIDO_PENDENTE, ::lerPedido), ouvir("guardados", VALE_PENDENTE, ::lerGuardado)) { p, g ->
+        paraVoce(s.uid, p, g, hoje).emLinhas()
+    }.distinctUntilChanged()
+}
 
 /** O mesmo, lido uma vez, para quando não há tela aberta. Só do servidor: sem ele, a leitura viria vazia e sem erro. */
 suspend fun oQueEsperaAgora(s: Sessao.Juntos): List<Espera> {

@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.map
 /** Bilhete que o filhote leva na boca até a outra pessoa. Com [foto], o texto pode vir vazio. */
 data class Recado(val id: String, val autor: String, val texto: String, val em: Long, val visto: Boolean, val foto: Cena? = null)
 
-fun recados(s: Sessao.Juntos): Flow<List<Recado>> =
-    Nuvem.lista(Nuvem.noCasal(s, "recados").orderBy("em", Query.Direction.DESCENDING).limit(30)).map { docs ->
+fun recados(s: Sessao.Juntos, quantos: Long = 30): Flow<List<Recado>> =
+    Nuvem.lista(Nuvem.noCasal(s, "recados").orderBy("em", Query.Direction.DESCENDING).limit(quantos)).map { docs ->
         docs.mapNotNull { d ->
             val autor = d.getString("autor") ?: return@mapNotNull null
             Recado(
